@@ -654,3 +654,30 @@ VERDICT: EMULATOR-VERIFIED
 - Android `:app:testDebugUnitTest :app:assembleDebug :bank-notif-test:assembleDebug :app:assembleRelease`: `24/24` passed (`0` failed, `0` skipped), `RECEIVE_SMS` present & `READ_SMS` absent, `0` test notifier entries in release APK, signed release APK verified by `apksigner`.
 
 VERDICT: INTEGRATION-READY
+
+
+---
+
+## PHASE 6 — Server Kit (`install.sh` + `resid.sh`) & Private GitHub Push
+
+### 1. Server Kit Summary
+- **`install.sh`** (repo root, LF): One-command interactive (`w-ui` Manual vs Automatic) & scriptable installer supporting `--repo`, `--branch`, `--domain` (`NAME`, `api.NAME`, `pay.NAME` with `domain_points_here` DNS check), `--email`, `--ip-cert` (6-day Let's Encrypt IP cert before Caddy with 6h `/opt/resid/renew-cert.sh` + `resid-cert-renew.timer` and clean `selfsigned` fallback), `--self-signed`, `--no-tls`, `--admin-email`, `--admin-password`, `--db-password`, `--telegram-token`, `--telegram-chat`, `--simulate-payments`, `-y/--yes`, `--uninstall`, `--purge`, `--local`, `-h/--help`. Reads interactive input from `/dev/tty` (fd 3) so `bash <(curl ...)` works safely.
+- **`resid.sh`** (repo root, LF -> `/usr/local/bin/resid`): `w-ui` boxed control menu + CLI subcommands (`start`, `stop`, `restart`, `status`, `logs [svc]`, `health`, `settings`, `backup`, `restore FILE`, `backups`, `reset-admin`, `cert [status|renew]`, `telegram`, `update [--local]`, `update-menu`, `install`, `uninstall`).
+- **Supporting fixes caught & verified**: Added `RESET_ADMIN_PASSWORD=true` support in [seed.ts](file:///d:/Project%20File/Cart/packages/db/src/seed.ts), updated [apps/api/Dockerfile](file:///d:/Project%20File/Cart/apps/api/Dockerfile) / [apps/admin/Dockerfile](file:///d:/Project%20File/Cart/apps/admin/Dockerfile) / [apps/checkout/Dockerfile](file:///d:/Project%20File/Cart/apps/checkout/Dockerfile) (all workspace `package.json` files + `npm install -g pnpm@12.26.0`), fixed single-host `/_next/*` static routing (`handle_response @not_found`) in [Caddyfile](file:///d:/Project%20File/Cart/Caddyfile) and `default_sni` + IP/localhost SAN in generated Caddyfiles, added [LICENSE](file:///d:/Project%20File/Cart/LICENSE) (MIT), [.gitattributes](file:///d:/Project%20File/Cart/.gitattributes), and [.gitignore](file:///d:/Project%20File/Cart/.gitignore) runtime exclusions.
+
+### 2. Docker-in-Docker Sandbox Verification (`ubuntu:24.04` + `docker:27-dind`)
+- **`T1`**: `bash -n install.sh && bash -n resid.sh` -> exited `0`.
+- **`T2`**: `shellcheck install.sh resid.sh` (`0.11.0`) -> exited `0` (`0` errors, `0` warnings).
+- **`T3`**: `install.sh --uninstall` on clean Ubuntu 24.04 without `/opt/resid` -> `[  OK ] Resid is not installed (/opt/resid does not exist). Nothing to remove.` (`exit 0`).
+- **`T4`**: `install.sh -y --self-signed --simulate-payments --local /src/resid` -> 6/6 containers up & healthy (`postgres`, `redis`, `api`, `admin`, `checkout`, `caddy`), `/api/readyz` returned `200 OK` (`{"status":"ready","postgres":"up","redis":"up"}`), seed succeeded, `/usr/local/bin/resid` (`-rwxr-xr-x`), `.env.prod` & `install-result.env` (`-rw-------` mode `600`).
+- **`T5`**: `resid health` (`6/6` containers, `/api/readyz 200 OK`, `pg_isready OK`, `redis PING -> PONG`, Caddy cert expiry, ended with `See admin panel: /devices, /unmatched, /webhooks`), `resid status`, `resid backup` (`10448` bytes `.sql.gz`), `resid settings` all verified.
+- **`T6`**: `resid restore` took pre-restore safety backup (`safety_resid_*.sql.gz`), stopped writers, restored SQL cleanly, brought stack back up healthy (`/api/readyz` `200 OK`).
+- **`T7`**: Re-running `install.sh -y --self-signed` upgraded in place with `0` prompts; `diff -s` & `sha256sum` confirmed `.env.prod` and `APP_ENCRYPTION_KEY` byte-for-byte unchanged (`790b2d82...`).
+- **`T8`**: Simulated upstream commit (`a40887b`) pulled via `resid update`, containers rebuilt/restarted healthy (`/api/readyz 200`), `.env.prod` SHA-256 unchanged.
+- **`T9`**: Created payment link (`jmrDCKhYwgC4ik9TRDxW1hbV`, `total_amount_rial: 351608`) via Merchant HMAC over `https://127.0.0.1/api/v1/payment-links`, verified `GET https://127.0.0.1/p/jmrDCKhYwgC4ik9TRDxW1hbV` returned `HTTP/2 200` (`21754` bytes HTML with strict security headers). DinD sandbox torn down cleanly afterward.
+
+### 3. Private GitHub Push
+- Pre-push hygiene: `.env`, `.env.prod`, `install-result.env`, `docker-compose.override.yml`, `*.jks`, `keystore.properties`, `certs/*`, `backups/`, `__pycache__/` verified ignored via `git check-ignore -v`; secret scan (`tracked files` + `git log -p`) returned `0` hits.
+- Remote created & pushed cleanly: `https://github.com/AbolfazlTafakori/resid` (`visibility: PRIVATE`, `isPrivate: true`, branch `main`).
+
+VERDICT: KIT-READY-AND-PUSHED

@@ -4,15 +4,19 @@ Automated card-to-card payment confirmation gateway for Iran built as a strict T
 
 ## One-Command Server Install (Ubuntu / Debian / RHEL / Fedora)
 
+Repository: `https://github.com/AbolfazlTafakori/resid` (`PRIVATE`)
+
+If the repository is public, run directly:
+
 ```bash
 bash <(curl -fsSL https://raw.githubusercontent.com/AbolfazlTafakori/resid/main/install.sh)
 ```
 
-For private repositories, export your token in memory first (`RESID_GH_TOKEN`):
+For this **private** repository, pass your GitHub PAT once via `RESID_GH_TOKEN`:
 
 ```bash
 export RESID_GH_TOKEN="ghp_your_token"
-bash <(curl -fsSL https://raw.githubusercontent.com/AbolfazlTafakori/resid/main/install.sh)
+bash <(curl -fsSL -H "Authorization: Bearer $RESID_GH_TOKEN" https://raw.githubusercontent.com/AbolfazlTafakori/resid/main/install.sh)
 ```
 
 After installation, manage the gateway anytime using:
@@ -27,7 +31,8 @@ resid health   # container status, /api/readyz, PostgreSQL, Redis & TLS cert che
 نصب تک‌دستوری روی سرور لینوکس (پشتیبانی از دامنه، گواهی IP شش‌روزه Let's Encrypt، گواهی Self-Signed و حالت بدون TLS):
 
 ```bash
-bash <(curl -fsSL https://raw.githubusercontent.com/AbolfazlTafakori/resid/main/install.sh)
+export RESID_GH_TOKEN="ghp_your_token"
+bash <(curl -fsSL -H "Authorization: Bearer $RESID_GH_TOKEN" https://raw.githubusercontent.com/AbolfazlTafakori/resid/main/install.sh)
 ```
 
 - **حالت خودکار (Automatic)**: تنها با ۳ سؤال (دامنه، گواهی IP، و تایید دیتابیس PostgreSQL داخل Docker) کل پشته (`api`, `admin`, `checkout`, `caddy`, `postgres`, `redis`) را راه‌اندازی می‌کند.
