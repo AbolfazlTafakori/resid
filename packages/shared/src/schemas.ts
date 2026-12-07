@@ -1,5 +1,7 @@
 import { z } from 'zod';
 import {
+  BRAND_LOGO_POSITIONS,
+  BRAND_RADIUS_VALUES,
   MAX_BANK_PATTERN_REGEX_LENGTH,
   MAX_ORDER_AMOUNT_RIAL,
   PAYMENT_LINK_DEFAULT_TTL_SECONDS,
@@ -31,6 +33,11 @@ export const merchantSettingsSchema = z.object({
   exposeCardNumber: z.boolean().optional(),
   supportTelegram: z.string().trim().max(64).nullable().optional(),
   supportPhone: z.string().trim().max(32).nullable().optional(),
+  supportUrl: z.string().trim().max(255).nullable().optional(),
+  callbackUrl: z.url().nullable().optional(),
+  callbackButtonText: z.string().trim().max(64).nullable().optional(),
+  successText: z.string().trim().max(500).nullable().optional(),
+  maxAutoConfirmRial: z.number().int().positive().max(MAX_ORDER_AMOUNT_RIAL).nullable().optional(),
   hidePoweredBy: z.boolean().optional(),
 });
 export type MerchantSettings = z.infer<typeof merchantSettingsSchema>;
@@ -398,9 +405,23 @@ export const createPaymentLinkResponseSchema = z.object({
 });
 export type CreatePaymentLinkResponse = z.infer<typeof createPaymentLinkResponseSchema>;
 
+export const publicBrandSchema = z.object({
+  accent: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  bg: z.string().regex(/^#[0-9a-fA-F]{6}$/).nullable(),
+  radius: z.enum(BRAND_RADIUS_VALUES),
+  font_scale: z.number().min(0.85).max(1.25),
+  logo_url: z.string().nullable(),
+  logo_position: z.enum(BRAND_LOGO_POSITIONS),
+  instructions_text: z.string().nullable(),
+  success_text: z.string().nullable(),
+  show_powered_by: z.boolean(),
+  support_url: z.string().nullable(),
+});
+export type PublicBrand = z.infer<typeof publicBrandSchema>;
+
 export const publicPaymentLinkSchema = z.object({
   id: z.string(),
-  status: z.enum(['pending', 'paid', 'expired', 'cancelled']),
+  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cancelled']),
   order_ref: z.string(),
   base_amount_rial: z.number().int().positive(),
   code: z.number().int().positive(),
@@ -418,6 +439,9 @@ export const publicPaymentLinkSchema = z.object({
   support_phone: z.string().nullable(),
   hide_powered_by: z.boolean(),
   callback_url: z.string().nullable(),
+  signed_callback_url: z.string().nullable().optional(),
+  callback_button_text: z.string().nullable().optional(),
+  brand: publicBrandSchema,
   expires_at: z.iso.datetime(),
   paid_at: z.iso.datetime().nullable(),
   updated_at: z.iso.datetime(),
@@ -427,12 +451,13 @@ export type PublicPaymentLink = z.infer<typeof publicPaymentLinkSchema>;
 
 export const paymentLinkStatusResponseSchema = z.object({
   id: z.string(),
-  status: z.enum(['pending', 'paid', 'expired', 'cancelled']),
+  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cancelled']),
   paid_at: z.iso.datetime().nullable(),
   expires_at: z.iso.datetime(),
   total_rial: z.number().int().positive(),
   order_ref: z.string(),
   inbound_source: z.enum(['sms', 'notification', 'manual']).nullable(),
+  signed_callback_url: z.string().nullable().optional(),
 });
 export type PaymentLinkStatusResponse = z.infer<typeof paymentLinkStatusResponseSchema>;
 
@@ -478,3 +503,90 @@ export const webhookEventEnvelopeSchema = z.object({
   }),
 });
 export type WebhookEventEnvelope = z.infer<typeof webhookEventEnvelopeSchema>;
+
+// Phase 7: Merchant Accounts, Brand Profiles, Plans, Whitelist Proposals & Self-Service Settings
+export const hexColorSchema = z.string().trim().regex(/^#[0-9a-fA-F]{6}$/, 'Color must be #RRGGBB');
+
+export const updateMerchantBrandSchema = z.object({
+  accent_color: hexColorSchema.optional(),
+  bg_color: hexColorSchema.nullable().optional(),
+  radius: z.enum(BRAND_RADIUS_VALUES).optional(),
+  font_scale: z.coerce.number().min(0.85).max(1.25).optional(),
+  logo_position: z.enum(BRAND_LOGO_POSITIONS).optional(),
+  instructions_text: z.string().trim().max(500).nullable().optional(),
+  success_text: z.string().trim().max(500).nullable().optional(),
+  show_powered_by: z.boolean().optional(),
+  logo_url: z.string().trim().max(500).nullable().optional(),
+});
+export type UpdateMerchantBrandInput = z.infer<typeof updateMerchantBrandSchema>;
+
+export const createPlanSchema = z.object({
+  name: z.string().trim().min(2).max(64).regex(/^[a-z0-9_-]+$/),
+  display_name_fa: z.string().trim().min(2).max(120),
+  fee_percent: z.coerce.number().min(0).max(50),
+  min_amount_rial: z.coerce.number().int().min(1000).max(MAX_ORDER_AMOUNT_RIAL),
+  max_amount_rial: z.coerce.number().int().min(1000).max(MAX_ORDER_AMOUNT_RIAL),
+  auto_confirm_limit_rial: z.coerce.number().int().positive().max(MAX_ORDER_AMOUNT_RIAL).nullable().optional(),
+  features: z.record(z.string(), z.unknown()).optional().default({}),
+  active: z.boolean().optional().default(true),
+});
+export type CreatePlanInput = z.infer<typeof createPlanSchema>;
+
+export const updatePlanSchema = z.object({
+  display_name_fa: z.string().trim().min(2).max(120).optional(),
+  fee_percent: z.coerce.number().min(0).max(50).optional(),
+  min_amount_rial: z.coerce.number().int().min(1000).max(MAX_ORDER_AMOUNT_RIAL).optional(),
+  max_amount_rial: z.coerce.number().int().min(1000).max(MAX_ORDER_AMOUNT_RIAL).optional(),
+  auto_confirm_limit_rial: z.coerce.number().int().positive().max(MAX_ORDER_AMOUNT_RIAL).nullable().optional(),
+  features: z.record(z.string(), z.unknown()).optional(),
+  active: z.boolean().optional(),
+});
+export type UpdatePlanInput = z.infer<typeof updatePlanSchema>;
+
+export const assignMerchantPlanSchema = z.object({
+  plan_id: uuidSchema.nullable(),
+});
+export type AssignMerchantPlanInput = z.infer<typeof assignMerchantPlanSchema>;
+
+export const inviteMerchantAccountSchema = z.object({
+  email: z.email().trim(),
+  role: z.enum(['owner', 'admin', 'support']).optional().default('owner'),
+});
+export type InviteMerchantAccountInput = z.infer<typeof inviteMerchantAccountSchema>;
+
+export const updateMerchantSettingsSelfSchema = z.object({
+  name: z.string().trim().min(2).max(120).optional(),
+  callback_url: z
+    .url()
+    .refine((v) => v.startsWith('http://') || v.startsWith('https://'), {
+      error: 'callback_url must use http or https scheme',
+    })
+    .nullable()
+    .optional(),
+  callback_button_text: z.string().trim().max(64).nullable().optional(),
+  success_text: z.string().trim().max(500).nullable().optional(),
+  support_url: z.string().trim().max(255).nullable().optional(),
+  support_telegram: z.string().trim().max(64).nullable().optional(),
+  support_phone: z.string().trim().max(32).nullable().optional(),
+  max_auto_confirm_rial: z.number().int().positive().max(MAX_ORDER_AMOUNT_RIAL).nullable().optional(),
+  order_ttl_minutes: z.number().int().min(1).max(120).optional(),
+  cooldown_minutes: z.number().int().min(1).max(240).optional(),
+  expose_card_holder: z.boolean().optional(),
+  expose_card_number: z.boolean().optional(),
+  rotate_webhook_secret: z.boolean().optional(),
+});
+export type UpdateMerchantSettingsSelfInput = z.infer<typeof updateMerchantSettingsSelfSchema>;
+
+export const createSenderProposalSchema = z.object({
+  inbound_id: uuidSchema.optional(),
+  bank_code: z.string().trim().min(2).max(32),
+  sender: z.string().trim().min(1).max(64),
+  note: z.string().trim().max(500).optional(),
+});
+export type CreateSenderProposalInput = z.infer<typeof createSenderProposalSchema>;
+
+export const reviewSenderProposalSchema = z.object({
+  action: z.enum(['approve', 'reject']),
+  note: z.string().trim().max(500).optional(),
+});
+export type ReviewSenderProposalInput = z.infer<typeof reviewSenderProposalSchema>;

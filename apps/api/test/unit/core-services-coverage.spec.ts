@@ -188,6 +188,7 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
         ],
       })),
       cancelIfPending: vi.fn(async () => cancelResult),
+      findMerchantPlanFeeAndBounds: vi.fn(async () => null),
       findPaginated: vi.fn(async () => ({
         items: [{ order: orderPending, cardMasked: '6037-99**-****-1234', bankCode: 'melli' }],
         total: 1,
@@ -331,6 +332,8 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
       markOrderPaid: vi.fn(async () => markOrderPaidReturn),
       updateInboundStatus: vi.fn(async () => undefined),
       findMerchantWebhookUrl: vi.fn(async () => 'https://shop.test/hook'),
+      findAutoConfirmLimits: vi.fn(async () => ({ planLimit: null, settings: {} })),
+      insertPaidReviewAlertInTx: vi.fn(async () => undefined),
       createWebhookDelivery: vi.fn(async () => ({ id: 'del-9' })),
       findPaginated: vi.fn(async () => ({ items: [inboundRow], total: 1 })),
       findById: vi.fn(async (id: string) => (id === 'missing' ? null : inboundRow)),

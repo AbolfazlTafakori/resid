@@ -201,6 +201,38 @@
 </article>
 <article class="card">
   <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/users/merchant-account</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>Invite a self-service merchant account (returns single-use temporary password)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/users/{userId}/reset-password</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>Generate a fresh temporary password and force password reset</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/users/{userId}/disable</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>Disable a merchant portal user and revoke sessions</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/users/{userId}/enable</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>Re-enable a merchant portal user</p>
+</article>
+<article class="card">
+  <div class="row">
     <span class="badge m-patch">PATCH</span>
     <code>/v1/admin/merchants/{merchantId}/users/{userId}</code>
     <span class="tags">admin/users</span>
@@ -546,6 +578,14 @@
 <article class="card">
   <div class="row">
     <span class="badge m-post">POST</span>
+    <code>/v1/admin/orders/{id}/confirm-review</code>
+    <span class="tags">Orders, admin/orders</span>
+  </div>
+  <p>Approve a paid_review order above auto-confirm threshold</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
     <code>/v1/payment-links</code>
     <span class="tags">PaymentLinks, payment-links</span>
   </div>
@@ -878,6 +918,590 @@
     <span class="tags">AppReleases, admin/app-releases</span>
   </div>
   <p>Update release flags (active/force/min_supported_version_code/notes)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/dl/latest.json</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Get latest active APK metadata for public /download page</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/dl/latest.apk</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Redirect to latest active versioned Android APK</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/dl/{version}/resid.apk</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Download a specific published Android APK safely</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-put">PUT</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-options">OPTIONS</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-head">HEAD</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-search">SEARCH</span>
+    <code>/dl/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Reject unknown or path-traversal /dl requests with 404</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/plans</code>
+    <span class="tags">admin/plans</span>
+  </div>
+  <p>List subscription/fee plans and attached merchant counts</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/plans</code>
+    <span class="tags">admin/plans</span>
+  </div>
+  <p>Create a new pricing/auto-confirm plan</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/plans/{id}</code>
+    <span class="tags">admin/plans</span>
+  </div>
+  <p>Update a plan fee percentage, bounds, or auto-confirm limit</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/merchants/{merchantId}/plan</code>
+    <span class="tags">admin/plans</span>
+  </div>
+  <p>Assign a merchant to a pricing plan</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/settlement</code>
+    <span class="tags">admin/plans</span>
+  </div>
+  <p>Aggregate merchant paid revenue, gateway fees, and net settlement</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/brand/{merchantId}/{filename}</code>
+    <span class="tags">public</span>
+  </div>
+  <p>Serve immutable merchant checkout logo asset (PNG/SVG/WebP)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-put">PUT</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-options">OPTIONS</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-head">HEAD</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-search">SEARCH</span>
+    <code>/brand/{path}</code>
+    <span class="tags">public</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/sender-proposals</code>
+    <span class="tags">admin/sender-proposals</span>
+  </div>
+  <p>List merchant SMS sender-whitelist proposals pending owner review</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/sender-proposals/{id}/review</code>
+    <span class="tags">admin/sender-proposals</span>
+  </div>
+  <p>Approve or reject a merchant sender-whitelist proposal</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/summary</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p>Merchant-scoped KPI &amp; chart summary for /panel dashboard</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/bank-catalog</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p>Safe public bank catalog without parser regex rules</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/brand</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/merchant/brand</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/brand/logo</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/settings</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/merchant/settings</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/app-download</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/orders</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/orders/{id}</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/orders/{id}/cancel</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/orders/{id}/confirm-review</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/orders/{id}/escalate-review</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/orders/{id}/replay-webhook</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/inbound</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/inbound/{id}/raw</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/inbound/{id}/replay</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/inbound/propose-sender</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p>Submit a bank SMS sender-whitelist proposal to owner review queue</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/sender-proposals</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/unmatched</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/unmatched/{id}/confirm</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/unmatched/{id}/ignore</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/cards</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/cards</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/merchant/cards/{id}</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/merchant/cards/{id}</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/devices</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/devices</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/devices/{id}/disable</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/devices/{id}/enable</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/devices/{id}/re-pair</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/devices/{id}/diagnostics</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/devices/{id}/dev-override</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p>Self-toggle developer HTTP override on merchant own test device</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/webhooks/endpoints</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/webhooks/endpoints</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/merchant/webhooks/endpoints/{id}</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/merchant/webhooks/endpoints/{id}</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/webhooks/endpoints/{id}/test</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/webhooks/deliveries</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/webhooks/events</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/webhooks/deliveries/{id}/replay</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/webhooks/events/{id}/replay</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/merchant/api-keys</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/api-keys</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/api-keys/{id}/rotate</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/merchant/api-keys/{id}/revoke</code>
+    <span class="tags">merchant-portal</span>
+  </div>
+  <p></p>
 </article>
 <article class="card">
   <div class="row">

@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { cards, inboundMessages, orders, webhookDeliveries } from '@resid/db';
+import { cards, inboundMessages, merchants, orders, plans, webhookDeliveries } from '@resid/db';
+import type { OrderStatus } from '@resid/shared';
 import {
   and,
   asc,
@@ -22,6 +23,25 @@ import { createEmptyOrderSummary, fetchAndBuildOrderSummary } from './orders-sum
 @Injectable()
 export class OrdersRepository {
   constructor(private readonly drizzle: DrizzleService) {}
+
+  async runInTransaction<T>(fn: (tx: Parameters<Parameters<DrizzleService['db']['transaction']>[0]>[0]) => Promise<T>): Promise<T> {
+    return this.drizzle.db.transaction(fn);
+  }
+
+  async findMerchantPlanFeeAndBounds(merchantId: string) {
+    const rows = await this.drizzle.db
+      .select({
+        feePercent: plans.feePercent,
+        minAmountRial: plans.minAmountRial,
+        maxAmountRial: plans.maxAmountRial,
+        planActive: plans.active,
+      })
+      .from(merchants)
+      .leftJoin(plans, eq(merchants.planId, plans.id))
+      .where(and(eq(merchants.id, merchantId), isNull(merchants.deletedAt)))
+      .limit(1);
+    return rows[0] ?? null;
+  }
 
   async findActiveCard(merchantId: string, cardId?: string) {
     const conditions: SQL[] = [
@@ -57,6 +77,8 @@ export class OrdersRepository {
     baseAmountRial: bigint;
     code: number;
     totalAmountRial: bigint;
+    feeRial?: bigint;
+    netRial?: bigint;
     reservedAt: Date;
     expiresAt: Date;
     cooldownUntil: Date;
@@ -71,6 +93,8 @@ export class OrdersRepository {
         baseAmountRial: params.baseAmountRial,
         code: params.code,
         totalAmountRial: params.totalAmountRial,
+        feeRial: params.feeRial ?? 0n,
+        netRial: params.netRial ?? params.totalAmountRial,
         status: 'pending',
         reservedAt: params.reservedAt,
         expiresAt: params.expiresAt,
@@ -172,7 +196,7 @@ export class OrdersRepository {
   private buildOrdersWhere(params: {
     allowedMerchantIds: string[];
     merchantId?: string;
-    status?: 'pending' | 'paid' | 'expired' | 'cooling' | 'cancelled';
+    status?: OrderStatus;
     cardId?: string;
     amountRial?: number;
     minAmountRial?: number;
@@ -198,7 +222,7 @@ export class OrdersRepository {
   async findPaginated(params: {
     allowedMerchantIds: string[];
     merchantId?: string;
-    status?: 'pending' | 'paid' | 'expired' | 'cooling' | 'cancelled';
+    status?: OrderStatus;
     cardId?: string;
     amountRial?: number;
     minAmountRial?: number;

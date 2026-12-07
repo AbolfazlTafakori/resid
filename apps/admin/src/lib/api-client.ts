@@ -11,7 +11,8 @@ export class BffApiError extends Error {
   }
 }
 
-export async function bffFetch<T>(
+async function rawBffFetch<T>(
+  prefixPath: '/api/bff' | '/api/merchant-bff',
   path: string,
   init: RequestInit = {},
 ): Promise<T> {
@@ -21,7 +22,7 @@ export async function bffFetch<T>(
     headers.set('Content-Type', 'application/json');
   }
 
-  const res = await fetch(`/api/bff/${path.replace(/^\/+/, '')}`, {
+  const res = await fetch(`${prefixPath}/${path.replace(/^\/+/, '')}`, {
     ...init,
     headers,
   });
@@ -42,14 +43,27 @@ export async function bffFetch<T>(
   return (await res.json()) as T;
 }
 
-export async function bffUploadForm<T>(path: string, formData: FormData): Promise<T> {
-  return bffFetch<T>(path, {
-    method: 'POST',
-    body: formData,
-  });
+export async function bffFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return rawBffFetch<T>('/api/bff', path, init);
 }
 
-export function buildBffCsvUrl(path: string, params: Record<string, string | number | undefined>): string {
+export async function merchantBffFetch<T>(path: string, init: RequestInit = {}): Promise<T> {
+  return rawBffFetch<T>('/api/merchant-bff', path, init);
+}
+
+export async function bffUploadForm<T>(path: string, formData: FormData): Promise<T> {
+  return bffFetch<T>(path, { method: 'POST', body: formData });
+}
+
+export async function merchantUploadForm<T>(path: string, formData: FormData): Promise<T> {
+  return merchantBffFetch<T>(path, { method: 'POST', body: formData });
+}
+
+function buildCsvWithPrefix(
+  prefix: '/api/bff' | '/api/merchant-bff',
+  path: string,
+  params: Record<string, string | number | undefined>,
+): string {
   const qs = new URLSearchParams();
   for (const [k, v] of Object.entries(params)) {
     if (v !== undefined && v !== '') {
@@ -57,5 +71,19 @@ export function buildBffCsvUrl(path: string, params: Record<string, string | num
     }
   }
   qs.set('export', 'csv');
-  return `/api/bff/${path.replace(/^\/+/, '')}?${qs.toString()}`;
+  return `${prefix}/${path.replace(/^\/+/, '')}?${qs.toString()}`;
+}
+
+export function buildBffCsvUrl(
+  path: string,
+  params: Record<string, string | number | undefined>,
+): string {
+  return buildCsvWithPrefix('/api/bff', path, params);
+}
+
+export function buildMerchantCsvUrl(
+  path: string,
+  params: Record<string, string | number | undefined>,
+): string {
+  return buildCsvWithPrefix('/api/merchant-bff', path, params);
 }

@@ -7,7 +7,8 @@ import { cn } from '@/lib/format';
 export function MerchantTabs({ merchantId }: { merchantId: string }) {
   const pathname = usePathname();
   const tabs = [
-    { href: `/merchants/${merchantId}`, label: 'نمای کلی و کاربران', exact: true },
+    { href: `/merchants/${merchantId}`, label: 'نمای کلی', exact: true },
+    { href: `/merchants/${merchantId}/users`, label: 'کاربران پذیرنده', exact: false },
     { href: `/merchants/${merchantId}/cards`, label: 'کارت‌های بانکی', exact: false },
     { href: `/merchants/${merchantId}/devices`, label: 'دستگاه‌ها', exact: false },
     { href: `/merchants/${merchantId}/api-keys`, label: 'کلیدهای API', exact: false },

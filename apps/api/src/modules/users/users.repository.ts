@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { merchantUsers, users } from '@resid/db';
-import type { MerchantRole } from '@resid/shared';
+import type { MerchantRole, UserRole, UserStatus } from '@resid/shared';
 import { and, eq } from 'drizzle-orm';
 import { DrizzleService } from '../../common/db/drizzle.service';
 
@@ -13,8 +13,11 @@ export class UsersRepository {
       .select({
         userId: users.id,
         email: users.email,
+        userRole: users.role,
         status: users.status,
         totpSecret: users.totpSecret,
+        mustChangePassword: users.mustChangePassword,
+        totpRequired: users.totpRequired,
         role: merchantUsers.role,
         createdAt: merchantUsers.createdAt,
       })
@@ -46,6 +49,9 @@ export class UsersRepository {
     passwordHash: string;
     merchantId: string;
     role: MerchantRole;
+    userRole?: UserRole;
+    mustChangePassword?: boolean;
+    totpRequired?: boolean;
   }) {
     return this.drizzle.db.transaction(async (tx) => {
       const inserted = await tx
@@ -53,6 +59,9 @@ export class UsersRepository {
         .values({
           email: params.email.toLowerCase(),
           passwordHash: params.passwordHash,
+          role: params.userRole ?? 'owner',
+          mustChangePassword: params.mustChangePassword ?? false,
+          totpRequired: params.totpRequired ?? false,
           status: 'active',
         })
         .returning();
@@ -67,6 +76,33 @@ export class UsersRepository {
       });
       return user;
     });
+  }
+
+  async findUserById(userId: string) {
+    const rows = await this.drizzle.db.select().from(users).where(eq(users.id, userId)).limit(1);
+    return rows[0] ?? null;
+  }
+
+  async resetTempPassword(userId: string, passwordHash: string) {
+    const updated = await this.drizzle.db
+      .update(users)
+      .set({
+        passwordHash,
+        mustChangePassword: true,
+        updatedAt: new Date(),
+      })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated[0] ?? null;
+  }
+
+  async setUserStatus(userId: string, status: UserStatus) {
+    const updated = await this.drizzle.db
+      .update(users)
+      .set({ status, updatedAt: new Date() })
+      .where(eq(users.id, userId))
+      .returning();
+    return updated[0] ?? null;
   }
 
   async addMembership(merchantId: string, userId: string, role: MerchantRole) {

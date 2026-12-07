@@ -4,6 +4,7 @@ import {
   type CreatePaymentLinkInput,
   type CreatePaymentLinkResponse,
   ERROR_CODES,
+  type PaymentLinkStatus,
 } from '@resid/shared';
 import { generateBase62Token } from '@resid/shared/server';
 import { AppConfigService } from '../../common/config/app-config.service';
@@ -27,7 +28,7 @@ export function serializeMerchantLinkSummary(row: {
     baseAmountRial: bigint;
     code: number;
     totalAmountRial: bigint;
-    status: 'pending' | 'paid' | 'expired' | 'cancelled';
+    status: PaymentLinkStatus;
     expiresAt: Date;
     viewedAt: Date | null;
     paidAt: Date | null;
@@ -88,6 +89,7 @@ export class PaymentLinksService {
     orderId: string;
     cardId: string;
     orderRef: string;
+    callbackUrl?: string | null;
     input: CreatePaymentLinkInput;
     totalAmountRial: number;
     code: number;
@@ -101,7 +103,7 @@ export class PaymentLinksService {
         cardId: params.cardId,
         orderRef: params.orderRef,
         customerRef: params.input.customer_ref ?? null,
-        callbackUrl: params.input.callback_url ?? null,
+        callbackUrl: params.callbackUrl ?? params.input.callback_url ?? null,
         baseAmountRial: BigInt(params.input.base_amount_rial),
         code: params.code,
         totalAmountRial: BigInt(params.totalAmountRial),
@@ -162,32 +164,42 @@ export class PaymentLinksService {
       };
     }
 
-    const orderCard = await this.repo.findOrderCardRow(reserved.order_id);
+    return this.createAndDispatchLink({ merchant, publicId, orderRef, reserved, input });
+  }
+
+  private async createAndDispatchLink(params: {
+    merchant: MerchantAuthContext;
+    publicId: string;
+    orderRef: string;
+    reserved: Awaited<ReturnType<OrdersService['reserveOrder']>>;
+    input: CreatePaymentLinkInput;
+  }): Promise<CreatePaymentLinkResponse> {
+    const orderCard = await this.repo.findOrderCardRow(params.reserved.order_id);
     if (!orderCard) throw new Error('Reserved order missing from database');
     const txRes = await this.persistPaymentLinkRecord({
-      merchantId: merchant.merchantId,
-      publicId,
-      orderId: reserved.order_id,
+      merchantId: params.merchant.merchantId,
+      publicId: params.publicId,
+      orderId: params.reserved.order_id,
       cardId: orderCard.card.id,
-      orderRef,
-      input,
-      totalAmountRial: reserved.total_amount_rial,
-      code: reserved.code,
-      expiresAtIso: reserved.expires_at,
+      orderRef: params.orderRef,
+      callbackUrl: params.input.callback_url ?? params.merchant.settings.callbackUrl ?? null,
+      input: params.input,
+      totalAmountRial: params.reserved.total_amount_rial,
+      code: params.reserved.code,
+      expiresAtIso: params.reserved.expires_at,
     });
-
     await this.effects.enqueueWebhookDeliveries(txRes.deliveryIds, true);
-    patchRequestContext({ orderId: reserved.order_id });
+    patchRequestContext({ orderId: params.reserved.order_id });
     return {
-      id: publicId,
-      url: this.buildCheckoutUrl(publicId),
-      order_id: reserved.order_id,
-      order_ref: orderRef,
-      base_amount_rial: input.base_amount_rial,
-      total_amount_rial: reserved.total_amount_rial,
-      code: reserved.code,
-      expires_at: reserved.expires_at,
-      card_number_masked: reserved.card_number_masked,
+      id: params.publicId,
+      url: this.buildCheckoutUrl(params.publicId),
+      order_id: params.reserved.order_id,
+      order_ref: params.orderRef,
+      base_amount_rial: params.input.base_amount_rial,
+      total_amount_rial: params.reserved.total_amount_rial,
+      code: params.reserved.code,
+      expires_at: params.reserved.expires_at,
+      card_number_masked: params.reserved.card_number_masked,
     };
   }
 

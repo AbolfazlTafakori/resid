@@ -45,6 +45,16 @@ export const CurrentAdmin = createParamDecorator(
   },
 );
 
+export const CurrentMerchantScope = createParamDecorator(
+  (_data: unknown, ctx: ExecutionContext): string => {
+    const req = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
+    if (!req.merchantScopeId) {
+      throw new Error('merchantScopeId missing on request');
+    }
+    return req.merchantScopeId;
+  },
+);
+
 export const ClientIp = createParamDecorator((_data: unknown, ctx: ExecutionContext): string => {
   const req = ctx.switchToHttp().getRequest<AuthenticatedRequest>();
   const forwarded = req.header('x-forwarded-for');

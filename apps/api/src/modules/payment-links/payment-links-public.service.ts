@@ -4,9 +4,10 @@ import {
   ERROR_CODES,
   findBankEntry,
   PUBLIC_LINK_POLL_MAX_WAIT_MS,
+  type PublicBrand,
   type PublicPaymentLink,
 } from '@resid/shared';
-import { openSecret } from '@resid/shared/server';
+import { buildSignedReturnUrl, openSecret } from '@resid/shared/server';
 import type { Response } from 'express';
 import { AppConfigService } from '../../common/config/app-config.service';
 import { AppProblemException } from '../../common/errors/problem.exception';
@@ -107,6 +108,104 @@ export class PaymentLinksPublicService {
     return viewTx.viewedAt;
   }
 
+  private buildPublicBrand(joined: JoinedPublicRow): PublicBrand {
+    const settings = joined.merchantSettings;
+    const hideBySetting = Boolean(settings.hidePoweredBy);
+    const b = joined.brand;
+    if (!b) {
+      return {
+        accent: '#047857',
+        bg: null,
+        radius: 'lg',
+        font_scale: 1,
+        logo_url: null,
+        logo_position: 'top',
+        instructions_text: null,
+        success_text: settings.successText ?? null,
+        show_powered_by: !hideBySetting,
+        support_url: settings.supportUrl ?? null,
+      };
+    }
+    return {
+      accent: b.accentColor,
+      bg: b.bgColor,
+      radius: b.radius,
+      font_scale: Number(b.fontScale),
+      logo_url: b.logoUrl,
+      logo_position: b.logoPosition,
+      instructions_text: b.instructionsText,
+      success_text: b.successText ?? settings.successText ?? null,
+      show_powered_by: b.showPoweredBy && !hideBySetting,
+      support_url: settings.supportUrl ?? null,
+    };
+  }
+
+  private buildSignedCallback(joined: JoinedPublicRow, totalRial: number): string | null {
+    if (joined.link.status !== 'paid') return null;
+    const targetUrl = joined.link.callbackUrl ?? joined.merchantSettings.callbackUrl ?? null;
+    if (!targetUrl || !joined.merchantWebhookSecret) return null;
+    try {
+      const secret = openSecret(
+        joined.merchantWebhookSecret,
+        this.config.env.APP_ENCRYPTION_KEY,
+        this.config.previousEncryptionKeys,
+      );
+      return buildSignedReturnUrl(
+        targetUrl,
+        { orderRef: joined.link.orderRef, status: 'paid', totalRial },
+        secret,
+      );
+    } catch {
+      return null;
+    }
+  }
+
+  private resolveSupportAndCallbacks(joined: JoinedPublicRow, totalRial: number, hidePoweredBy: boolean) {
+    const s = joined.merchantSettings;
+    return {
+      support_telegram: s.supportTelegram ?? null,
+      support_phone: s.supportPhone ?? null,
+      hide_powered_by: hidePoweredBy,
+      callback_url: joined.link.callbackUrl ?? s.callbackUrl ?? null,
+      signed_callback_url: this.buildSignedCallback(joined, totalRial),
+      callback_button_text: s.callbackButtonText ?? null,
+    };
+  }
+
+  private serializePublicLinkPayload(
+    joined: JoinedPublicRow,
+    viewedAt: Date | null,
+  ): PublicPaymentLink {
+    const cardFields = this.resolvePublicCardFields(joined);
+    const totalRial = bigIntRialToSafeNumber(joined.link.totalAmountRial);
+    const bank = findBankEntry(joined.bankCode);
+    const brand = this.buildPublicBrand(joined);
+
+    return {
+      id: joined.link.publicId,
+      status: joined.link.status,
+      order_ref: joined.link.orderRef,
+      base_amount_rial: bigIntRialToSafeNumber(joined.link.baseAmountRial),
+      code: joined.link.code,
+      total_amount_rial: totalRial,
+      total_toman: Math.floor(totalRial / 10),
+      card_number: cardFields.cardNumber,
+      card_number_masked: joined.cardMasked,
+      is_card_masked: cardFields.isMasked,
+      card_holder_name: cardFields.cardHolderName,
+      bank_code: joined.bankCode,
+      bank_name_fa: bank?.nameFa ?? joined.bankCode,
+      bank_logo_key: bank?.bankCode ?? 'unknown',
+      merchant_name: joined.merchantName,
+      ...this.resolveSupportAndCallbacks(joined, totalRial, !brand.show_powered_by),
+      brand,
+      expires_at: joined.link.expiresAt.toISOString(),
+      paid_at: joined.link.paidAt?.toISOString() ?? null,
+      updated_at: joined.link.updatedAt.toISOString(),
+      viewed_at: viewedAt?.toISOString() ?? null,
+    };
+  }
+
   async getPublicLink(publicId: string): Promise<PublicPaymentLink> {
     const joined = await this.repo.findPublicJoinByPublicId(publicId);
     if (!joined) {
@@ -117,41 +216,12 @@ export class PaymentLinksPublicService {
         detail: 'Payment link does not exist',
       });
     }
-
     const viewedAt = await this.recordFirstViewIfNeeded(joined);
-    const { cardNumber, isMasked, cardHolderName } = this.resolvePublicCardFields(joined);
-    const totalRial = bigIntRialToSafeNumber(joined.link.totalAmountRial);
-    const bank = findBankEntry(joined.bankCode);
-    const settings = joined.merchantSettings;
-
-    return {
-      id: joined.link.publicId,
-      status: joined.link.status,
-      order_ref: joined.link.orderRef,
-      base_amount_rial: bigIntRialToSafeNumber(joined.link.baseAmountRial),
-      code: joined.link.code,
-      total_amount_rial: totalRial,
-      total_toman: Math.floor(totalRial / 10),
-      card_number: cardNumber,
-      card_number_masked: joined.cardMasked,
-      is_card_masked: isMasked,
-      card_holder_name: cardHolderName,
-      bank_code: joined.bankCode,
-      bank_name_fa: bank?.nameFa ?? joined.bankCode,
-      bank_logo_key: bank?.bankCode ?? 'unknown',
-      merchant_name: joined.merchantName,
-      support_telegram: settings.supportTelegram ?? null,
-      support_phone: settings.supportPhone ?? null,
-      hide_powered_by: Boolean(settings.hidePoweredBy),
-      callback_url: joined.link.callbackUrl,
-      expires_at: joined.link.expiresAt.toISOString(),
-      paid_at: joined.link.paidAt?.toISOString() ?? null,
-      updated_at: joined.link.updatedAt.toISOString(),
-      viewed_at: viewedAt?.toISOString() ?? null,
-    };
+    return this.serializePublicLinkPayload(joined, viewedAt);
   }
 
   private buildPollResponse(row: JoinedPublicRow) {
+    const totalRial = bigIntRialToSafeNumber(row.link.totalAmountRial);
     return {
       changed: true,
       id: row.link.publicId,
@@ -159,8 +229,9 @@ export class PaymentLinksPublicService {
       paid_at: row.link.paidAt?.toISOString() ?? null,
       expires_at: row.link.expiresAt.toISOString(),
       updated_at: row.link.updatedAt.toISOString(),
-      total_rial: bigIntRialToSafeNumber(row.link.totalAmountRial),
+      total_rial: totalRial,
       inbound_source: row.link.inboundSource,
+      signed_callback_url: this.buildSignedCallback(row, totalRial),
     };
   }
 

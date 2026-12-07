@@ -598,6 +598,31 @@ export class DevicesService {
     return serialized;
   }
 
+  async setDevOverride(
+    admin: AdminAuthContext,
+    deviceId: string,
+    enabled: boolean,
+    ip: string,
+  ) {
+    const before = await this.requireScopedDevice(admin, deviceId);
+    const code = before.devOverrideCode ?? generateDevOverrideCode();
+    const updated = await this.repo.setDevOverrideFlag(deviceId, enabled, code);
+    const serialized = updated ? serializeDevice(updated) : serializeDevice(before);
+
+    await this.audit.log({
+      actorUserId: admin.userId,
+      merchantId: before.merchantId,
+      action: enabled ? 'device.dev_override_enable' : 'device.dev_override_disable',
+      entity: 'device',
+      entityId: deviceId,
+      before: { dev_override: before.devOverride },
+      after: { dev_override: serialized.dev_override },
+      ip,
+    });
+
+    return serialized;
+  }
+
   async setStatus(
     admin: AdminAuthContext,
     deviceId: string,

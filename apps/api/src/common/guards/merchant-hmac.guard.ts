@@ -151,6 +151,19 @@ export class MerchantHmacGuard implements CanActivate {
     }
   }
 
+  private hasScope(grantedScopes: string[], requiredScope: string): boolean {
+    if (grantedScopes.includes('*') || grantedScopes.includes(requiredScope)) {
+      return true;
+    }
+    if (
+      (requiredScope === 'payment_links:write' || requiredScope === 'webhooks:manage') &&
+      grantedScopes.includes('orders:write')
+    ) {
+      return true;
+    }
+    return false;
+  }
+
   private assertScopes(context: ExecutionContext, grantedScopes: string[]): void {
     const required =
       this.reflector.getAllAndOverride<string[] | undefined>(SCOPES_METADATA_KEY, [
@@ -158,7 +171,7 @@ export class MerchantHmacGuard implements CanActivate {
         context.getClass(),
       ]) ?? [];
     for (const scope of required) {
-      if (!grantedScopes.includes(scope) && !grantedScopes.includes('*')) {
+      if (!this.hasScope(grantedScopes, scope)) {
         throw new AppProblemException({
           status: HttpStatus.FORBIDDEN,
           code: ERROR_CODES.FORBIDDEN,

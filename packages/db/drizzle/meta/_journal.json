@@ -36,6 +36,13 @@
       "when": 1796620200831,
       "tag": "0004_modern_black_bolt",
       "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1796683092360,
+      "tag": "0005_black_zodiak",
+      "breakpoints": true
     }
   ]
 }

@@ -63,7 +63,7 @@ export class PaymentLinksController {
   @Post('payment-links')
   @HttpCode(HttpStatus.CREATED)
   @UseGuards(MerchantHmacGuard)
-  @RequireScopes('orders:write')
+  @RequireScopes('payment_links:write')
   @ApiTags('payment-links')
   @ApiSecurity('merchant-hmac')
   @ApiHeader({ name: 'X-Idempotency-Key', required: false })

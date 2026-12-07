@@ -5,6 +5,7 @@ import {
   index,
   integer,
   jsonb,
+  numeric,
   pgEnum,
   pgTable,
   primaryKey,
@@ -18,12 +19,14 @@ import type { BankPatternFields, MerchantSettings, ParsedInboundData } from '@re
 
 export const merchantStatusEnum = pgEnum('merchant_status', ['active', 'suspended']);
 export const userStatusEnum = pgEnum('user_status', ['active', 'disabled']);
+export const userRoleEnum = pgEnum('user_role', ['owner', 'merchant']);
 export const merchantRoleEnum = pgEnum('merchant_role', ['owner', 'admin', 'support']);
 export const cardStatusEnum = pgEnum('card_status', ['active', 'inactive']);
 export const deviceStatusEnum = pgEnum('device_status', ['pending', 'active', 'disabled']);
 export const orderStatusEnum = pgEnum('order_status', [
   'pending',
   'paid',
+  'paid_review',
   'expired',
   'cooling',
   'cancelled',
@@ -44,15 +47,40 @@ export const webhookDeliveryStatusEnum = pgEnum('webhook_delivery_status', [
 export const paymentLinkStatusEnum = pgEnum('payment_link_status', [
   'pending',
   'paid',
+  'paid_review',
   'expired',
   'cancelled',
 ]);
+export const brandRadiusEnum = pgEnum('brand_radius', ['sm', 'md', 'lg', 'full']);
+export const brandLogoPositionEnum = pgEnum('brand_logo_position', ['top', 'center', 'inline']);
+export const senderProposalStatusEnum = pgEnum('sender_proposal_status', [
+  'pending',
+  'approved',
+  'rejected',
+]);
+
+export const plans = pgTable('plans', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull().unique(),
+  displayNameFa: text('display_name_fa').notNull(),
+  feePercent: numeric('fee_percent', { precision: 5, scale: 2 }).notNull().default('2.00'),
+  minAmountRial: bigint('min_amount_rial', { mode: 'bigint' }).notNull().default(sql`10000`),
+  maxAmountRial: bigint('max_amount_rial', { mode: 'bigint' })
+    .notNull()
+    .default(sql`2000000000`),
+  autoConfirmLimitRial: bigint('auto_confirm_limit_rial', { mode: 'bigint' }),
+  features: jsonb('features').$type<Record<string, unknown>>().notNull().default({}),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
 
 export const merchants = pgTable('merchants', {
   id: uuid('id').defaultRandom().primaryKey(),
   name: text('name').notNull(),
   slug: text('slug').notNull().unique(),
   status: merchantStatusEnum('status').notNull().default('active'),
+  planId: uuid('plan_id').references(() => plans.id, { onDelete: 'set null' }),
   webhookUrl: text('webhook_url'),
   webhookSecret: text('webhook_secret'),
   settings: jsonb('settings').$type<MerchantSettings>().notNull().default({}),
@@ -65,6 +93,7 @@ export const users = pgTable('users', {
   id: uuid('id').defaultRandom().primaryKey(),
   email: text('email').notNull().unique(),
   passwordHash: text('password_hash').notNull(),
+  role: userRoleEnum('role').notNull().default('owner'),
   totpSecret: text('totp_secret'),
   mustChangePassword: boolean('must_change_password').notNull().default(false),
   totpRequired: boolean('totp_required').notNull().default(false),
@@ -169,11 +198,14 @@ export const orders = pgTable(
     baseAmountRial: bigint('base_amount_rial', { mode: 'bigint' }).notNull(),
     code: integer('code').notNull(),
     totalAmountRial: bigint('total_amount_rial', { mode: 'bigint' }).notNull(),
+    feeRial: bigint('fee_rial', { mode: 'bigint' }).notNull().default(sql`0`),
+    netRial: bigint('net_rial', { mode: 'bigint' }).notNull().default(sql`0`),
     status: orderStatusEnum('status').notNull().default('pending'),
     reservedAt: timestamp('reserved_at', { withTimezone: true }).notNull().defaultNow(),
     expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
     cooldownUntil: timestamp('cooldown_until', { withTimezone: true }).notNull(),
     paidAt: timestamp('paid_at', { withTimezone: true }),
+    escalatedAt: timestamp('escalated_at', { withTimezone: true }),
     matchedInboundId: uuid('matched_inbound_id'),
     metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
@@ -416,5 +448,49 @@ export const alerts = pgTable(
   (t) => [
     index('idx_alerts_dedupe_created').on(t.dedupeKey, t.createdAt),
     index('idx_alerts_unread_created').on(t.readAt, t.createdAt),
+  ],
+);
+
+export const merchantBrands = pgTable('merchant_brands', {
+  merchantId: uuid('merchant_id')
+    .primaryKey()
+    .references(() => merchants.id, { onDelete: 'cascade' }),
+  logoUrl: text('logo_url'),
+  accentColor: text('accent_color').notNull().default('#047857'),
+  bgColor: text('bg_color'),
+  radius: brandRadiusEnum('radius').notNull().default('lg'),
+  fontScale: numeric('font_scale', { precision: 3, scale: 2 }).notNull().default('1.00'),
+  logoPosition: brandLogoPositionEnum('logo_position').notNull().default('top'),
+  instructionsText: text('instructions_text'),
+  successText: text('success_text'),
+  showPoweredBy: boolean('show_powered_by').notNull().default(true),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const senderWhitelistProposals = pgTable(
+  'sender_whitelist_proposals',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    inboundId: uuid('inbound_id').references(() => inboundMessages.id, { onDelete: 'set null' }),
+    bankCode: text('bank_code').notNull(),
+    sender: text('sender').notNull(),
+    note: text('note'),
+    status: senderProposalStatusEnum('status').notNull().default('pending'),
+    proposedByUserId: uuid('proposed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    reviewedByUserId: uuid('reviewed_by_user_id').references(() => users.id, {
+      onDelete: 'set null',
+    }),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_sender_proposals_status_created').on(t.status, t.createdAt),
+    index('idx_sender_proposals_merchant_created').on(t.merchantId, t.createdAt),
   ],
 );

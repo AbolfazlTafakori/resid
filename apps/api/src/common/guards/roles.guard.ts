@@ -39,6 +39,15 @@ export class RolesGuard implements CanActivate {
       });
     }
 
+    if (admin.role === 'merchant') {
+      throw new AppProblemException({
+        status: HttpStatus.FORBIDDEN,
+        code: ERROR_CODES.FORBIDDEN,
+        title: 'Forbidden',
+        detail: 'Owner console endpoint cannot be accessed with a merchant account',
+      });
+    }
+
     const paramMerchantId =
       typeof req.params.merchantId === 'string'
         ? req.params.merchantId

@@ -52,6 +52,13 @@ const REGEX_VM_SCRIPT = new vm.Script(`
   })()
 `);
 
+// Warm V8 RegExp/Unicode engine inside the VM context once so first bank check avoids cold-JIT timeout.
+(() => {
+  (REGEX_VM_CONTEXT as Record<string, unknown>).pattern = '(?<amount>[0-9\\u06F0-\\u06F9]+)';
+  (REGEX_VM_CONTEXT as Record<string, unknown>).input = 'بانک ۱۲۳';
+  REGEX_VM_SCRIPT.runInContext(REGEX_VM_CONTEXT);
+})();
+
 function isQuantifierChar(ch: string | undefined): boolean {
   return ch === '+' || ch === '*';
 }
@@ -211,7 +218,7 @@ export function validatePatternSafety(regex: string): RegexSafetyResult {
   }
   const probes = ['a'.repeat(32) + '!', '0'.repeat(32) + '!', ' '.repeat(32) + '!'];
   for (const probe of probes) {
-    const res = execRegexBounded(regex, probe, 150);
+    const res = execRegexBounded(regex, probe, 500);
     if (!res.ok) {
       return { ok: false, reason: 'Pattern exceeded ReDoS execution time budget during validation' };
     }
@@ -294,7 +301,7 @@ export function parseSinglePattern(params: {
     return { ok: false, reason: kwError };
   }
 
-  const timeoutMs = hasNestedUnboundedQuantifiers(params.pattern.regex) ? 50 : 150;
+  const timeoutMs = hasNestedUnboundedQuantifiers(params.pattern.regex) ? 50 : 500;
   const execRes = execRegexBounded(params.pattern.regex, params.normalizedBody, timeoutMs);
   if (!execRes.ok) {
     return { ok: false, reason: execRes.reason };

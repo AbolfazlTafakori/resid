@@ -3,9 +3,11 @@ import crypto from 'node:crypto';
 import { createRequire } from 'node:module';
 import test from 'node:test';
 import {
+  buildReturnUrl,
   computeHmacSha256Hex,
   constantTimeEqual,
   ResidClient,
+  verifyReturnSig,
   verifyTelegramWebAppData,
   verifyWebhookSignature,
 } from '../dist/esm/index.js';
@@ -169,4 +171,33 @@ test('ResidClient creates/polls/cancels links using merchant HMAC headers and CJ
 
   const cancelled = await resid.cancelLink(link.id);
   assert.equal(cancelled.status, 'cancelled');
+});
+
+test('buildReturnUrl and verifyReturnSig produce & validate signed callback query strings', () => {
+  const secret = 'rwh_return_test_secret_12345';
+  const signedUrl = buildReturnUrl(
+    'https://shop.ir/callback?foo=1',
+    { orderRef: 'ORD-9001', status: 'paid', totalRial: 150045 },
+    secret,
+  );
+  const parsed = new URL(signedUrl);
+  assert.equal(parsed.searchParams.get('foo'), '1');
+  assert.equal(parsed.searchParams.get('order_ref'), 'ORD-9001');
+  assert.equal(parsed.searchParams.get('status'), 'paid');
+  assert.equal(parsed.searchParams.get('total_rial'), '150045');
+  assert.equal(verifyReturnSig(signedUrl, secret), true);
+  assert.equal(
+    verifyReturnSig(
+      {
+        order_ref: 'ORD-9001',
+        status: 'paid',
+        total_rial: 150045,
+        sig: parsed.searchParams.get('sig'),
+      },
+      secret,
+    ),
+    true,
+  );
+  assert.equal(verifyReturnSig(signedUrl.replace('150045', '150046'), secret), false);
+  assert.equal(verifyReturnSig(signedUrl, 'wrong_secret'), false);
 });

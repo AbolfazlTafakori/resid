@@ -1231,7 +1231,7 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     const token = await adminLogin();
     const orderRes = await merchantPost('/v1/orders', {
       merchant_order_ref: `D1-RACE-${Date.now()}`,
-      base_amount_rial: 15_000_000,
+      base_amount_rial: 1_500_000,
     });
     expect(orderRes.status).toBe(201);
     const order = (await orderRes.json()) as { order_id: string; total_amount_rial: number };

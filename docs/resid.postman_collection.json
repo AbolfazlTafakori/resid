@@ -594,6 +594,117 @@
       }
     },
     {
+      "name": "POST /v1/admin/merchants/{merchantId}/users/merchant-account",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users/merchant-account",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users",
+            "merchant-account"
+          ]
+        },
+        "description": "Invite a self-service merchant account (returns single-use temporary password)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/users/{userId}/reset-password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users/{userId}/reset-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users",
+            "{userId}",
+            "reset-password"
+          ]
+        },
+        "description": "Generate a fresh temporary password and force password reset"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/users/{userId}/disable",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users/{userId}/disable",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users",
+            "{userId}",
+            "disable"
+          ]
+        },
+        "description": "Disable a merchant portal user and revoke sessions"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/users/{userId}/enable",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users/{userId}/enable",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users",
+            "{userId}",
+            "enable"
+          ]
+        },
+        "description": "Re-enable a merchant portal user"
+      }
+    },
+    {
       "name": "PATCH /v1/admin/merchants/{merchantId}/users/{userId}",
       "request": {
         "method": "PATCH",
@@ -1687,6 +1798,32 @@
       }
     },
     {
+      "name": "POST /v1/admin/orders/{id}/confirm-review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/orders/{id}/confirm-review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "orders",
+            "{id}",
+            "confirm-review"
+          ]
+        },
+        "description": "Approve a paid_review order above auto-confirm threshold"
+      }
+    },
+    {
       "name": "POST /v1/payment-links",
       "request": {
         "method": "POST",
@@ -2729,6 +2866,1797 @@
           ]
         },
         "description": "Update release flags (active/force/min_supported_version_code/notes)"
+      }
+    },
+    {
+      "name": "GET /dl/latest.json",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/latest.json",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "latest.json"
+          ]
+        },
+        "description": "Get latest active APK metadata for public /download page"
+      }
+    },
+    {
+      "name": "GET /dl/latest.apk",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/latest.apk",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "latest.apk"
+          ]
+        },
+        "description": "Redirect to latest active versioned Android APK"
+      }
+    },
+    {
+      "name": "GET /dl/{version}/resid.apk",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{version}/resid.apk",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{version}",
+            "resid.apk"
+          ]
+        },
+        "description": "Download a specific published Android APK safely"
+      }
+    },
+    {
+      "name": "GET /dl/{path}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "POST /dl/{path}",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "PUT /dl/{path}",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "DELETE /dl/{path}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "PATCH /dl/{path}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "OPTIONS /dl/{path}",
+      "request": {
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "HEAD /dl/{path}",
+      "request": {
+        "method": "HEAD",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "SEARCH /dl/{path}",
+      "request": {
+        "method": "SEARCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/dl/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "dl",
+            "{path}"
+          ]
+        },
+        "description": "Reject unknown or path-traversal /dl requests with 404"
+      }
+    },
+    {
+      "name": "GET /v1/admin/plans",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/plans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "plans"
+          ]
+        },
+        "description": "List subscription/fee plans and attached merchant counts"
+      }
+    },
+    {
+      "name": "POST /v1/admin/plans",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/plans",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "plans"
+          ]
+        },
+        "description": "Create a new pricing/auto-confirm plan"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/plans/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/plans/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "plans",
+            "{id}"
+          ]
+        },
+        "description": "Update a plan fee percentage, bounds, or auto-confirm limit"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/merchants/{merchantId}/plan",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/plan",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "plan"
+          ]
+        },
+        "description": "Assign a merchant to a pricing plan"
+      }
+    },
+    {
+      "name": "GET /v1/admin/settlement",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/settlement",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "settlement"
+          ]
+        },
+        "description": "Aggregate merchant paid revenue, gateway fees, and net settlement"
+      }
+    },
+    {
+      "name": "GET /brand/{merchantId}/{filename}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{merchantId}/{filename}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{merchantId}",
+            "{filename}"
+          ]
+        },
+        "description": "Serve immutable merchant checkout logo asset (PNG/SVG/WebP)"
+      }
+    },
+    {
+      "name": "GET /brand/{path}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /brand/{path}",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "PUT /brand/{path}",
+      "request": {
+        "method": "PUT",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "DELETE /brand/{path}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "PATCH /brand/{path}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "OPTIONS /brand/{path}",
+      "request": {
+        "method": "OPTIONS",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "HEAD /brand/{path}",
+      "request": {
+        "method": "HEAD",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "SEARCH /brand/{path}",
+      "request": {
+        "method": "SEARCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/brand/{path}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "brand",
+            "{path}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/admin/sender-proposals",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/sender-proposals",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "sender-proposals"
+          ]
+        },
+        "description": "List merchant SMS sender-whitelist proposals pending owner review"
+      }
+    },
+    {
+      "name": "POST /v1/admin/sender-proposals/{id}/review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/sender-proposals/{id}/review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "sender-proposals",
+            "{id}",
+            "review"
+          ]
+        },
+        "description": "Approve or reject a merchant sender-whitelist proposal"
+      }
+    },
+    {
+      "name": "GET /v1/merchant/summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "summary"
+          ]
+        },
+        "description": "Merchant-scoped KPI & chart summary for /panel dashboard"
+      }
+    },
+    {
+      "name": "GET /v1/merchant/bank-catalog",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/bank-catalog",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "bank-catalog"
+          ]
+        },
+        "description": "Safe public bank catalog without parser regex rules"
+      }
+    },
+    {
+      "name": "GET /v1/merchant/brand",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/brand",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "brand"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "PATCH /v1/merchant/brand",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/brand",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "brand"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/brand/logo",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/brand/logo",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "brand",
+            "logo"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/settings",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "settings"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "PATCH /v1/merchant/settings",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "settings"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/app-download",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/app-download",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "app-download"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/orders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "orders"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/orders/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/orders/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "orders",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/orders/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/orders/{id}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "orders",
+            "{id}",
+            "cancel"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/orders/{id}/confirm-review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/orders/{id}/confirm-review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "orders",
+            "{id}",
+            "confirm-review"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/orders/{id}/escalate-review",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/orders/{id}/escalate-review",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "orders",
+            "{id}",
+            "escalate-review"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/orders/{id}/replay-webhook",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/orders/{id}/replay-webhook",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "orders",
+            "{id}",
+            "replay-webhook"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/inbound",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/inbound",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "inbound"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/inbound/{id}/raw",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/inbound/{id}/raw",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "inbound",
+            "{id}",
+            "raw"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/inbound/{id}/replay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/inbound/{id}/replay",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "inbound",
+            "{id}",
+            "replay"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/inbound/propose-sender",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/inbound/propose-sender",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "inbound",
+            "propose-sender"
+          ]
+        },
+        "description": "Submit a bank SMS sender-whitelist proposal to owner review queue"
+      }
+    },
+    {
+      "name": "GET /v1/merchant/sender-proposals",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/sender-proposals",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "sender-proposals"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/unmatched",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/unmatched",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "unmatched"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/unmatched/{id}/confirm",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/unmatched/{id}/confirm",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "unmatched",
+            "{id}",
+            "confirm"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/unmatched/{id}/ignore",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/unmatched/{id}/ignore",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "unmatched",
+            "{id}",
+            "ignore"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/cards",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "cards"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/cards",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "cards"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "PATCH /v1/merchant/cards/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/cards/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "cards",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "DELETE /v1/merchant/cards/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/cards/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "cards",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/devices",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "devices"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/devices",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "devices"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/devices/{id}/disable",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/devices/{id}/disable",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "devices",
+            "{id}",
+            "disable"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/devices/{id}/enable",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/devices/{id}/enable",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "devices",
+            "{id}",
+            "enable"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/devices/{id}/re-pair",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/devices/{id}/re-pair",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "devices",
+            "{id}",
+            "re-pair"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/devices/{id}/diagnostics",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/devices/{id}/diagnostics",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "devices",
+            "{id}",
+            "diagnostics"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/devices/{id}/dev-override",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/devices/{id}/dev-override",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "devices",
+            "{id}",
+            "dev-override"
+          ]
+        },
+        "description": "Self-toggle developer HTTP override on merchant own test device"
+      }
+    },
+    {
+      "name": "GET /v1/merchant/webhooks/endpoints",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/endpoints",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "endpoints"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/webhooks/endpoints",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/endpoints",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "endpoints"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "PATCH /v1/merchant/webhooks/endpoints/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/endpoints/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "endpoints",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "DELETE /v1/merchant/webhooks/endpoints/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/endpoints/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "endpoints",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/webhooks/endpoints/{id}/test",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/endpoints/{id}/test",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "endpoints",
+            "{id}",
+            "test"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/webhooks/deliveries",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/deliveries",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "deliveries"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/webhooks/events",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "events"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/webhooks/deliveries/{id}/replay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/deliveries/{id}/replay",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "deliveries",
+            "{id}",
+            "replay"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/webhooks/events/{id}/replay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/webhooks/events/{id}/replay",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "webhooks",
+            "events",
+            "{id}",
+            "replay"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/merchant/api-keys",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/api-keys",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "api-keys"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/api-keys",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/api-keys",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "api-keys"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/api-keys/{id}/rotate",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/api-keys/{id}/rotate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "api-keys",
+            "{id}",
+            "rotate"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/merchant/api-keys/{id}/revoke",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/merchant/api-keys/{id}/revoke",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "merchant",
+            "api-keys",
+            "{id}",
+            "revoke"
+          ]
+        },
+        "description": ""
       }
     },
     {

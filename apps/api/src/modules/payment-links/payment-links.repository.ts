@@ -3,6 +3,7 @@ import {
   cards,
   devices,
   events,
+  merchantBrands,
   merchants,
   orders,
   paymentLinks,
@@ -50,6 +51,8 @@ export class PaymentLinksRepository {
         link: paymentLinks,
         merchantName: merchants.name,
         merchantSettings: merchants.settings,
+        merchantWebhookSecret: merchants.webhookSecret,
+        brand: merchantBrands,
         cardMasked: cards.cardNumberMasked,
         cardEncrypted: cards.cardNumberEncrypted,
         bankCode: cards.bankCode,
@@ -58,6 +61,7 @@ export class PaymentLinksRepository {
       .from(paymentLinks)
       .innerJoin(merchants, eq(paymentLinks.merchantId, merchants.id))
       .innerJoin(cards, eq(paymentLinks.cardId, cards.id))
+      .leftJoin(merchantBrands, eq(merchants.id, merchantBrands.merchantId))
       .where(eq(paymentLinks.publicId, publicId))
       .limit(1);
     return rows[0] ?? null;

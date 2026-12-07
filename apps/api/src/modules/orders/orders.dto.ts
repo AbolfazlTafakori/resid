@@ -9,7 +9,7 @@ export type OrdersSummaryQueryInput = z.infer<typeof ordersSummaryQuerySchema>;
 
 export const ordersQuerySchema = paginationQuerySchema.extend({
   merchant_id: z.uuid().optional(),
-  status: z.enum(['pending', 'paid', 'expired', 'cooling', 'cancelled']).optional(),
+  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cooling', 'cancelled']).optional(),
   card_id: z.uuid().optional(),
   amount_rial: z.coerce.number().int().positive().optional(),
   min_amount_rial: z.coerce.number().int().nonnegative().optional(),
@@ -27,8 +27,8 @@ export class OrdersQueryDto implements OrdersQueryInput {
   limit!: number;
   @ApiPropertyOptional()
   merchant_id?: string;
-  @ApiPropertyOptional({ enum: ['pending', 'paid', 'expired', 'cooling', 'cancelled'] })
-  status?: 'pending' | 'paid' | 'expired' | 'cooling' | 'cancelled';
+  @ApiPropertyOptional({ enum: ['pending', 'paid', 'paid_review', 'expired', 'cooling', 'cancelled'] })
+  status?: 'pending' | 'paid' | 'paid_review' | 'expired' | 'cooling' | 'cancelled';
   @ApiPropertyOptional()
   card_id?: string;
   @ApiPropertyOptional()

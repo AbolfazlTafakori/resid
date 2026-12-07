@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { merchants, merchantUsers } from '@resid/db';
+import { merchantBrands, merchants, merchantUsers, plans } from '@resid/db';
 import type { MerchantSettings } from '@resid/shared';
 import { and, count, desc, eq, ilike, inArray, isNull, or, type SQL } from 'drizzle-orm';
 import { DrizzleService } from '../../common/db/drizzle.service';
@@ -85,12 +85,19 @@ export class MerchantsRepository {
     ownerUserId: string;
   }) {
     return this.drizzle.db.transaction(async (tx) => {
+      const starterPlans = await tx
+        .select({ id: plans.id })
+        .from(plans)
+        .where(eq(plans.name, 'starter'))
+        .limit(1);
+
       const inserted = await tx
         .insert(merchants)
         .values({
           name: params.name,
           slug: params.slug,
           status: 'active',
+          planId: starterPlans[0]?.id ?? null,
           webhookUrl: params.webhookUrl,
           webhookSecret: params.sealedWebhookSecret,
           settings: params.settings,
@@ -108,6 +115,11 @@ export class MerchantsRepository {
         role: 'owner',
       });
 
+      await tx
+        .insert(merchantBrands)
+        .values({ merchantId: merchant.id })
+        .onConflictDoNothing({ target: merchantBrands.merchantId });
+
       return merchant;
     });
   }
@@ -117,6 +129,7 @@ export class MerchantsRepository {
     patch: Partial<{
       name: string;
       status: 'active' | 'suspended';
+      planId: string | null;
       webhookUrl: string | null;
       webhookSecret: string | null;
       settings: MerchantSettings;

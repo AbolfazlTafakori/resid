@@ -328,7 +328,7 @@ domain_points_here() {
 
   for host in "$domain" "api.$domain" "pay.$domain"; do
     resolved="$(resolve_ipv4_list "$host")"
-    if printf '%s\n' "$resolved" | grep -qx "$server_ip"; then
+    if grep -qx "$server_ip" <<< "$resolved"; then
       ok "DNS check passed: $host -> $server_ip"
     else
       warn "DNS check warning: '$host' resolved to [${resolved:-NONE}], expected server IP '$server_ip'"
@@ -380,7 +380,7 @@ get_env_val() {
 
 is_placeholder_secret() {
   local val="$1"
-  [ -z "$val" ] || printf '%s' "$val" | grep -qE 'CHANGE_ME|REPLACE_WITH|change-me'
+  [ -z "$val" ] || grep -qE 'CHANGE_ME|REPLACE_WITH|change-me' <<< "$val"
 }
 
 generate_hex_secret() {
@@ -417,7 +417,7 @@ sync_repo() {
   elif [ -d "$INSTALL_DIR/.git" ]; then
     info "Updating existing checkout in $INSTALL_DIR (branch: $RESID_BRANCH)..."
     local pull_url
-    if printf '%s' "$RESID_REPO" | grep -qE '^(https?://|git@|file://)'; then
+    if grep -qE '^(https?://|git@|file://)' <<< "$RESID_REPO"; then
       pull_url="$RESID_REPO"
     elif [ -n "$RESID_GH_TOKEN" ]; then
       pull_url="https://x-access-token:${RESID_GH_TOKEN}@github.com/${RESID_REPO}.git"
@@ -432,7 +432,7 @@ sync_repo() {
     git -C "$INSTALL_DIR" remote set-url origin "https://github.com/${RESID_REPO}.git" 2>/dev/null || true
   else
     local clone_url=""
-    if printf '%s' "$RESID_REPO" | grep -qE '^(https?://|git@|file://)'; then
+    if grep -qE '^(https?://|git@|file://)' <<< "$RESID_REPO"; then
       clone_url="$RESID_REPO"
     elif [ -n "$RESID_GH_TOKEN" ]; then
       clone_url="https://x-access-token:${RESID_GH_TOKEN}@github.com/${RESID_REPO}.git"
@@ -452,7 +452,7 @@ Fallbacks if GitHub is blocked or repository is private:
 EOF
       exit 1
     fi
-    if ! printf '%s' "$RESID_REPO" | grep -qE '^(https?://|git@|file://)'; then
+    if ! grep -qE '^(https?://|git@|file://)' <<< "$RESID_REPO"; then
       git -C "$INSTALL_DIR" remote set-url origin "https://github.com/${RESID_REPO}.git"
     fi
   fi
@@ -567,8 +567,14 @@ run_wizard() {
 }
 
 ensure_compose_override() {
+  mkdir -p "$INSTALL_DIR/data/releases" "$INSTALL_DIR/data/brands"
+  chown -R 1000:1000 "$INSTALL_DIR/data" 2>/dev/null || chmod -R a+rwX "$INSTALL_DIR/data"
   cat > "$INSTALL_DIR/docker-compose.override.yml" <<'EOF'
 services:
+  api:
+    volumes:
+      - ./data/releases:/app/apps/api/data/releases
+      - ./data/brands:/app/apps/api/data/brands
   caddy:
     ports:
       - "80:80"
@@ -739,8 +745,18 @@ write_caddyfile() {
 		header Cache-Control "private, no-store"
 		reverse_proxy api:3001
 	}
+	@public_assets path /dl/* /brand/*
+	handle @public_assets {
+		reverse_proxy api:3001
+	}
+	@checkout_preview path /p/preview
+	handle @checkout_preview {
+		header -X-Frame-Options
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; base-uri 'self'; form-action 'self'; object-src 'none'"
+		reverse_proxy checkout:3002
+	}
 	handle {
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 }
@@ -750,13 +766,19 @@ write_caddyfile() {
 	handle @metrics {
 		respond "Forbidden" 403
 	}
-	@admin_api path /api/auth/* /api/bff/*
+	@admin_api path /api/auth/* /api/bff/* /api/merchant-bff/*
 	handle @admin_api {
 		reverse_proxy admin:3000
 	}
-	@checkout_paths path /p/* /api/poll/* /api-reference.html /openapi.json /docs
+	@checkout_preview path /p/preview
+	handle @checkout_preview {
+		header -X-Frame-Options
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		reverse_proxy checkout:3002
+	}
+	@checkout_paths path /p/* /download /api/poll/* /api-reference.html /openapi.json /docs
 	handle @checkout_paths {
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 	@next_static path /_next/* /icon.svg
@@ -768,7 +790,7 @@ write_caddyfile() {
 			}
 		}
 	}
-	@direct_api path /v1/* /healthz /readyz
+	@direct_api path /v1/* /dl/* /brand/* /healthz /readyz
 	handle @direct_api {
 		reverse_proxy api:3001
 	}
@@ -1028,7 +1050,7 @@ run_seed_safely() {
     return 0
   fi
 
-  if printf '%s' "$seed_output" | grep -q "(existing user unchanged)"; then
+  if grep -q "(existing user unchanged)" <<< "$seed_output"; then
     ok "Existing database preserved (admin user unchanged)."
     if [ -f "$INSTALL_DIR/install-result.env" ]; then
       local prev_email

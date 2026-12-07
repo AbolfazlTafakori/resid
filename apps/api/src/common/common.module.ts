@@ -6,6 +6,7 @@ import { DeviceHmacGuard } from './guards/device-hmac.guard';
 import { MerchantHmacGuard } from './guards/merchant-hmac.guard';
 import { MetricsTokenGuard } from './guards/metrics-token.guard';
 import { RolesGuard } from './guards/roles.guard';
+import { TenancyGuard } from './guards/tenancy.guard';
 import { LoggingInterceptor } from './interceptors/logging.interceptor';
 import { PinoLoggerService } from './logger/pino-logger.service';
 import { MetricsService } from './metrics/metrics.service';
@@ -26,6 +27,7 @@ import { TenancyService } from './tenancy/tenancy.service';
     DeviceHmacGuard,
     AdminJwtGuard,
     RolesGuard,
+    TenancyGuard,
     MetricsTokenGuard,
   ],
   exports: [
@@ -40,6 +42,7 @@ import { TenancyService } from './tenancy/tenancy.service';
     DeviceHmacGuard,
     AdminJwtGuard,
     RolesGuard,
+    TenancyGuard,
     MetricsTokenGuard,
   ],
 })

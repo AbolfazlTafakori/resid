@@ -42,8 +42,20 @@
 		reverse_proxy api:3001
 	}
 
+	@public_assets path /dl/* /brand/*
+	handle @public_assets {
+		reverse_proxy api:3001
+	}
+
+	@checkout_preview path /p/preview
+	handle @checkout_preview {
+		header -X-Frame-Options
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; base-uri 'self'; form-action 'self'; object-src 'none'"
+		reverse_proxy checkout:3002
+	}
+
 	handle {
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 }
@@ -58,15 +70,22 @@
 	}
 
 	# Next.js Admin BFF & Auth Cookie Routes MUST stay on admin:3000
-	@admin_api path /api/auth/* /api/bff/*
+	@admin_api path /api/auth/* /api/bff/* /api/merchant-bff/*
 	handle @admin_api {
 		reverse_proxy admin:3000
 	}
 
-	# Checkout paths when accessed via single-hostname LAN fallback
-	@checkout_fallback path /p/* /api/poll/* /api-reference.html /openapi.json /docs
+	@checkout_preview path /p/preview
+	handle @checkout_preview {
+		header -X-Frame-Options
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		reverse_proxy checkout:3002
+	}
+
+	# Checkout paths & /download when accessed via single-hostname LAN fallback
+	@checkout_fallback path /p/* /download /api/poll/* /api-reference.html /openapi.json /docs
 	handle @checkout_fallback {
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 
@@ -81,8 +100,8 @@
 		}
 	}
 
-	# Direct API & Relay Routes
-	@direct_api path /v1/* /healthz /readyz
+	# Direct API, Relay, APK Download & Brand Asset Routes
+	@direct_api path /v1/* /dl/* /brand/* /healthz /readyz
 	handle @direct_api {
 		reverse_proxy api:3001
 	}

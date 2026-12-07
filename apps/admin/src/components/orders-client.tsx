@@ -82,6 +82,7 @@ interface MeMembershipResponse {
 const STATUS_CHIPS = [
   { value: '', label: 'همه' },
   { value: 'pending', label: 'در انتظار' },
+  { value: 'paid_review', label: 'نیازمند بررسی' },
   { value: 'paid', label: 'پرداخت‌شده' },
   { value: 'cooling', label: 'کول‌داون' },
   { value: 'expired', label: 'منقضی' },

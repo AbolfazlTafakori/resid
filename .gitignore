@@ -35,6 +35,7 @@ apps/android/local.properties
 *.keystore
 keystore.properties
 apps/api/data/
+/data/
 backups/
 *.iml
 .idea/

@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { HttpStatus, Injectable } from '@nestjs/common';
-import { type ChangePasswordInput, ERROR_CODES, type LoginInput } from '@resid/shared';
+import { type ChangePasswordInput, ERROR_CODES, type LoginInput, type UserRole } from '@resid/shared';
 import { hashPassword, openSecret, sealSecret, verifyPassword } from '@resid/shared/server';
 import jwt from 'jsonwebtoken';
 import QRCode from 'qrcode';
@@ -39,6 +39,7 @@ export class AuthService {
     user: {
       id: string;
       email: string;
+      role?: UserRole;
       totpSecret: string | null;
       mustChangePassword: boolean;
       totpRequired: boolean;
@@ -53,6 +54,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        role: user.role,
         totp_enabled: Boolean(user.totpSecret),
         must_change_password: user.mustChangePassword,
         totp_required: user.totpRequired,
@@ -185,9 +187,17 @@ export class AuthService {
       await this.verifyLoginTotp({ id: user.id, email: user.email, totpSecret: user.totpSecret }, input.totp_code, ip, userAgent);
     }
 
+    const memberships = await this.repo.findMembershipsByUserId(user.id);
+    if (user.role === 'merchant' && !memberships.some((m) => m.merchantStatus === 'active')) {
+      throw new AppProblemException({
+        status: HttpStatus.FORBIDDEN,
+        code: ERROR_CODES.FORBIDDEN,
+        title: 'Merchant Account Suspended',
+        detail: 'No active merchant binding exists for this account',
+      });
+    }
     const rememberMe = input.remember_me;
     const familyId = crypto.randomUUID();
-    const memberships = await this.repo.findMembershipsByUserId(user.id);
     const tokens = await this.issueTokens(user.id, user.email, rememberMe, familyId);
 
     await this.audit.log({
@@ -380,6 +390,7 @@ export class AuthService {
       user: {
         id: user.id,
         email: user.email,
+        role: user.role,
         totp_enabled: Boolean(user.totpSecret),
         must_change_password: user.mustChangePassword,
         totp_required: user.totpRequired,

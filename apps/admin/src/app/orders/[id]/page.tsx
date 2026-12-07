@@ -114,6 +114,16 @@ export default function OrderDetailPage() {
     onError: (err) => toast.error(err.message),
   });
 
+  const confirmReviewMutation = useMutation({
+    mutationFn: () => bffFetch(`orders/${id}/confirm-review`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success('سفارش بررسی‌شده تایید نهایی شد و وب‌هوک پرداخت ارسال می‌شود');
+      void qc.invalidateQueries({ queryKey: ['order-detail', id] });
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   const data = detailQuery.data;
   const o = data?.order;
 
@@ -189,6 +199,17 @@ export default function OrderDetailPage() {
               variant="outline"
               showText
             />
+            {o.status === 'paid_review' && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={confirmReviewMutation.isPending}
+                onClick={() => confirmReviewMutation.mutate()}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>تایید نهایی پرداخت (بررسی دستی)</span>
+              </Button>
+            )}
             {o.status === 'pending' && (
               <Button
                 type="button"

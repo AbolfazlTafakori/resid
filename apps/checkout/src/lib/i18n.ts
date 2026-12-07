@@ -20,6 +20,9 @@ export interface CheckoutStrings {
   stillWaiting: string;
   paidTitle: string;
   paidSubtitle: string;
+  paidReviewTitle: string;
+  paidReviewSubtitle: string;
+  supportWebsite: string;
   expiredTitle: string;
   expiredSubtitle: string;
   cancelledTitle: string;
@@ -69,6 +72,10 @@ const FA_STRINGS: CheckoutStrings = {
   stillWaiting: 'هنوز پیامک واریز دریافت نشده؛ به محض واریز صفحه خودکار تایید می‌شود.',
   paidTitle: 'پرداخت با موفقیت تأیید شد',
   paidSubtitle: 'تراکنش شما به‌صورت خودکار شناسایی و ثبت گردید.',
+  paidReviewTitle: 'پرداخت دریافت شد — در انتظار تأیید نهایی',
+  paidReviewSubtitle:
+    'مبلغ واریزی با موفقیت ثبت شد و به‌دلیل بالا بودن مبلغ، در حال بررسی نهایی توسط پذیرنده است.',
+  supportWebsite: 'پشتیبانی وب‌سایت',
   expiredTitle: 'مهلت پرداخت به پایان رسید',
   expiredSubtitle: 'لطفاً به فروشگاه بازگردید و یک لینک پرداخت جدید ایجاد کنید.',
   cancelledTitle: 'لینک پرداخت لغو شد',
@@ -126,6 +133,10 @@ const EN_STRINGS: CheckoutStrings = {
   stillWaiting: 'No bank credit detected yet; waiting for automatic confirmation.',
   paidTitle: 'Payment Confirmed',
   paidSubtitle: 'Your card-to-card transfer has been automatically verified.',
+  paidReviewTitle: 'Transfer Received — Pending Merchant Review',
+  paidReviewSubtitle:
+    'Your transfer was detected and is awaiting final verification from the merchant.',
+  supportWebsite: 'Support Desk',
   expiredTitle: 'Payment Link Expired',
   expiredSubtitle: 'Please return to the merchant to request a fresh payment link.',
   cancelledTitle: 'Payment Link Cancelled',

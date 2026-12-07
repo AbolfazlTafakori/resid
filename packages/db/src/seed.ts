@@ -14,8 +14,10 @@ import {
   bankSenders,
   cards,
   devices,
+  merchantBrands,
   merchants,
   merchantUsers,
+  plans,
   users,
 } from './schema.js';
 
@@ -50,13 +52,53 @@ export async function seedDatabase(
     const webhookSecret =
       process.env.SEED_WEBHOOK_SECRET ?? `rwh_${crypto.randomBytes(24).toString('hex')}`;
 
+    const defaultPlans = [
+      {
+        name: 'starter',
+        displayNameFa: 'پایه (Starter)',
+        feePercent: '2.00',
+        minAmountRial: 1_000n,
+        maxAmountRial: 50_000_000n,
+        autoConfirmLimitRial: 2_000_000n,
+        features: { custom_brand: false, webhooks: true, manual_flag: false },
+        active: true,
+      },
+      {
+        name: 'business',
+        displayNameFa: 'حرفه‌ای (Business)',
+        feePercent: '1.50',
+        minAmountRial: 1_000n,
+        maxAmountRial: 500_000_000n,
+        autoConfirmLimitRial: 10_000_000n,
+        features: { custom_brand: true, webhooks: true, manual_flag: false },
+        active: true,
+      },
+      {
+        name: 'enterprise',
+        displayNameFa: 'سازمانی (Enterprise)',
+        feePercent: '1.00',
+        minAmountRial: 1_000n,
+        maxAmountRial: 2_000_000_000n,
+        autoConfirmLimitRial: null,
+        features: { custom_brand: true, webhooks: true, manual_flag: true },
+        active: true,
+      },
+    ];
+    await db.insert(plans).values(defaultPlans).onConflictDoNothing({ target: plans.name });
+    const starterPlanRows = await db
+      .select()
+      .from(plans)
+      .where(eq(plans.name, 'starter'))
+      .limit(1);
+    const starterPlan = starterPlanRows[0];
+
     const existingMerchants = await db
       .select()
       .from(merchants)
       .where(eq(merchants.slug, 'demo-store'))
       .limit(1);
 
-    const merchant =
+    let merchant =
       existingMerchants[0] ??
       (
         await db
@@ -65,6 +107,7 @@ export async function seedDatabase(
             name: 'فروشگاه نمونه رسید',
             slug: 'demo-store',
             status: 'active',
+            planId: starterPlan?.id ?? null,
             webhookUrl: process.env.SEED_WEBHOOK_URL ?? 'http://localhost:4010/webhook',
             webhookSecret: sealSecret(webhookSecret, encryptionKey),
             settings: {
@@ -77,9 +120,32 @@ export async function seedDatabase(
           .returning()
       )[0];
 
+    if (merchant && !merchant.planId && starterPlan) {
+      merchant =
+        (
+          await db
+            .update(merchants)
+            .set({ planId: starterPlan.id })
+            .where(eq(merchants.id, merchant.id))
+            .returning()
+        )[0] ?? merchant;
+    }
+
     if (!merchant) {
       throw new Error('Failed to insert or load demo merchant');
     }
+
+    await db
+      .insert(merchantBrands)
+      .values({
+        merchantId: merchant.id,
+        accentColor: '#047857',
+        radius: 'lg',
+        fontScale: '1.00',
+        logoPosition: 'top',
+        showPoweredBy: true,
+      })
+      .onConflictDoNothing({ target: merchantBrands.merchantId });
 
     const existingUsers = await db.select().from(users).where(eq(users.email, adminEmail)).limit(1);
     const shouldResetAdmin =
@@ -93,6 +159,7 @@ export async function seedDatabase(
           .values({
             email: adminEmail,
             passwordHash: hashPassword(adminPassword),
+            role: 'owner',
             mustChangePassword: true,
             totpRequired: true,
             status: 'active',

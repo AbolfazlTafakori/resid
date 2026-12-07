@@ -90,7 +90,12 @@ async function fetchRawSummaryQueries(db: DrizzleDb, scopeIds: string[]) {
     db
       .select({ totalCount: count() })
       .from(orders)
-      .where(and(inArray(orders.merchantId, scopeIds), inArray(orders.status, ['paid', 'expired', 'cooling']))),
+      .where(
+        and(
+          inArray(orders.merchantId, scopeIds),
+          inArray(orders.status, ['paid', 'paid_review', 'expired', 'cooling']),
+        ),
+      ),
     db
       .select({ totalCount: count() })
       .from(orders)

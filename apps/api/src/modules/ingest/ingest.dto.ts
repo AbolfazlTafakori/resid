@@ -63,4 +63,6 @@ export class IngestResponseDto {
   match_status!: string;
   @ApiPropertyOptional({ nullable: true, format: 'uuid' })
   order_id!: string | null;
+  @ApiPropertyOptional({ enum: ['paid', 'paid_review'], nullable: true })
+  order_status?: 'paid' | 'paid_review';
 }

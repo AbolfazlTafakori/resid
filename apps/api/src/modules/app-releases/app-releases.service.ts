@@ -5,7 +5,7 @@ import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { appReleases } from '@resid/db';
 import { ERROR_CODES, type PublishAppReleaseInput } from '@resid/shared';
 import { hmacSha256Hex, timingSafeEqualHex } from '@resid/shared/server';
-import { desc, eq } from 'drizzle-orm';
+import { and, desc, eq } from 'drizzle-orm';
 import { AppConfigService } from '../../common/config/app-config.service';
 import { DrizzleService } from '../../common/db/drizzle.service';
 import { AppProblemException } from '../../common/errors/problem.exception';
@@ -370,5 +370,71 @@ export class AppReleasesService {
 
   verifyDownloadToken(releaseId: string, token: string, nowMs = Date.now()): boolean {
     return this.parseAndVerifyDownloadToken(releaseId, token, nowMs) !== null;
+  }
+
+  async getLatestPublicMetadata() {
+    const rows = await this.drizzle.db
+      .select()
+      .from(appReleases)
+      .where(eq(appReleases.active, true))
+      .orderBy(desc(appReleases.versionCode))
+      .limit(1);
+    const latest = rows[0];
+    if (!latest) return null;
+    return {
+      version_code: latest.versionCode,
+      version_name: latest.versionName,
+      min_supported_version_code: latest.minSupportedVersionCode,
+      sha256: latest.sha256,
+      file_size_bytes: Number(latest.fileSizeBytes),
+      notes: latest.notes,
+      published_at: latest.publishedAt.toISOString(),
+      download_url: '/dl/latest.apk',
+      versioned_url: `/dl/${encodeURIComponent(latest.versionName)}/resid.apk`,
+    };
+  }
+
+  async resolvePublicApkByVersion(rawVersion: string): Promise<{
+    bytes: Buffer;
+    filename: string;
+    sha256: string;
+  }> {
+    const clean = rawVersion.trim();
+    if (
+      !clean ||
+      clean.includes('..') ||
+      !/^[a-zA-Z0-9][a-zA-Z0-9._-]{0,63}$/.test(clean)
+    ) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Release Not Found',
+        detail: 'Requested APK version is invalid',
+      });
+    }
+
+    const rows = await this.drizzle.db
+      .select()
+      .from(appReleases)
+      .where(and(eq(appReleases.versionName, clean), eq(appReleases.active, true)))
+      .orderBy(desc(appReleases.versionCode))
+      .limit(1);
+
+    const release = rows[0];
+    if (!release) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Release Not Found',
+        detail: 'Requested APK version does not exist',
+      });
+    }
+
+    const bytes = await this.loadAndVerifyApkBytes(release.storageFilename, release.sha256);
+    return {
+      bytes,
+      filename: `resid-${clean}.apk`,
+      sha256: release.sha256,
+    };
   }
 }

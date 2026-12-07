@@ -7,7 +7,9 @@ from urllib.parse import urlencode
 from resid_sdk import (
     ResidApiError,
     ResidClient,
+    build_return_url,
     compute_hmac_sha256_hex,
+    verify_return_sig,
     verify_telegram_web_app_data,
     verify_webhook_signature,
 )
@@ -107,6 +109,19 @@ class ResidSdkPythonTest(unittest.TestCase):
         with self.assertRaises(ResidApiError) as ctx:
             client.get_status("err")
         self.assertEqual(ctx.exception.code, "PAYMENT_LINK_NOT_FOUND")
+
+    def test_build_and_verify_return_url(self) -> None:
+        secret = "rwh_return_test_secret_12345"
+        signed = build_return_url(
+            "https://shop.ir/callback?foo=1",
+            order_ref="ORD-9001",
+            status="paid",
+            total_rial=150045,
+            webhook_secret=secret,
+        )
+        self.assertTrue(verify_return_sig(signed, secret))
+        self.assertFalse(verify_return_sig(signed.replace("150045", "150046"), secret))
+        self.assertFalse(verify_return_sig(signed, "wrong_secret"))
 
 
 if __name__ == "__main__":

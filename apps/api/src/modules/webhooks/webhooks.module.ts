@@ -8,6 +8,6 @@ import { WebhooksService } from './webhooks.service';
 @Module({
   controllers: [WebhooksController, WebhookEndpointsController],
   providers: [WebhooksRepository, WebhooksService, WebhookEndpointsService],
-  exports: [WebhookEndpointsService],
+  exports: [WebhooksService, WebhookEndpointsService],
 })
 export class WebhooksModule {}

@@ -35,6 +35,11 @@ const envSchema = z.object({
     .trim()
     .min(1)
     .default(path.resolve(process.cwd(), 'data/releases')),
+  APP_BRANDS_DIR: z
+    .string()
+    .trim()
+    .min(1)
+    .default(path.resolve(process.cwd(), 'data/brands')),
   PUBLIC_BASE_URL: z.string().trim().optional().or(z.literal('')),
   CHECKOUT_BASE_URL: z.string().trim().default('http://localhost:3002'),
   ALLOW_SIMULATE_PAYMENT: z

@@ -11,12 +11,15 @@ import {
   ChevronsRight,
   Download,
   FileText,
+  Layers,
   LayoutDashboard,
   Link2,
+  ListChecks,
   LogOut,
   Menu,
   MessageSquare,
   Moon,
+  Receipt,
   Regex,
   Search,
   ShieldCheck,
@@ -48,6 +51,7 @@ interface MeResponse {
   user: {
     id: string;
     email: string;
+    role?: 'owner' | 'merchant';
     totp_enabled: boolean;
     must_change_password?: boolean;
     totp_required?: boolean;
@@ -86,11 +90,14 @@ const NAV_ITEMS = [
   { href: '/payment-links', label: 'لینک‌های پرداخت', icon: Link2 },
   { href: '/unmatched', label: 'صف مغایرت‌ها', icon: AlertTriangle, badgeKey: 'unmatched' as const },
   { href: '/inbound', label: 'پیامک‌های دریافتی', icon: MessageSquare },
+  { href: '/sender-proposals', label: 'پیشنهاد سرشماره', icon: ListChecks },
   { href: '/webhooks', label: 'وب‌هوک‌ها و رویدادها', icon: Webhook },
   { href: '/bank-patterns', label: 'الگوها و بانک‌ها', icon: Regex },
   { href: '/devices', label: 'سلامت دستگاه‌ها', icon: Smartphone, badgeKey: 'devices' as const },
   { href: '/releases', label: 'انتشار اپلیکیشن', icon: Download },
   { href: '/merchants', label: 'فروشندگان', icon: Store },
+  { href: '/plans', label: 'پلن‌ها و تعرفه', icon: Layers },
+  { href: '/settlement', label: 'گزارش تسویه', icon: Receipt },
   { href: '/audit', label: 'گزارش ممیزی', icon: FileText },
 ];
 
@@ -100,12 +107,16 @@ const SEGMENT_LABELS: Record<string, string> = {
   'payment-links': 'لینک‌های پرداخت',
   unmatched: 'صف مغایرت‌ها',
   inbound: 'پیامک‌های دریافتی',
+  'sender-proposals': 'پیشنهاد سرشماره',
   webhooks: 'وب‌هوک‌ها و رویدادها',
   'bank-patterns': 'الگوها و بانک‌ها',
   devices: 'سلامت دستگاه‌ها',
   releases: 'انتشار اپلیکیشن',
   'first-setup': 'امنیت اولیه',
   merchants: 'فروشندگان',
+  users: 'کاربران پذیرنده',
+  plans: 'پلن‌ها و تعرفه',
+  settlement: 'گزارش تسویه',
   audit: 'گزارش ممیزی',
   cards: 'کارت‌های بانکی',
   'api-keys': 'کلیدهای API',
@@ -189,10 +200,11 @@ export function AdminShell({
   });
 
   const securityReady = Boolean(meQuery.data && !meQuery.data.requires_security_setup);
+  const isOwnerRole = meQuery.data?.user.role !== 'merchant';
 
   const countsQuery = useQuery({
     queryKey: ['orders', 'summary', merchantId],
-    enabled: securityReady,
+    enabled: securityReady && isOwnerRole,
     queryFn: () => {
       const qs = merchantId ? `?merchant_id=${encodeURIComponent(merchantId)}` : '';
       return bffFetch<ShellCounts>(`orders/summary${qs}`);
@@ -202,7 +214,7 @@ export function AdminShell({
 
   const alertsQuery = useQuery({
     queryKey: ['admin-alerts', merchantId],
-    enabled: securityReady,
+    enabled: securityReady && isOwnerRole,
     queryFn: () => {
       const qs = new URLSearchParams({ page: '1', limit: '10' });
       if (merchantId) qs.set('merchant_id', merchantId);
@@ -225,34 +237,6 @@ export function AdminShell({
     },
   });
 
-  React.useEffect(() => {
-    if (meQuery.error instanceof BffApiError && meQuery.error.status === 401) {
-      router.replace('/login?reason=expired');
-    } else if (meQuery.data?.requires_security_setup) {
-      router.replace('/first-setup');
-    } else if (
-      countsQuery.error instanceof BffApiError &&
-      countsQuery.error.status === 403 &&
-      (countsQuery.error.code === 'PASSWORD_CHANGE_REQUIRED' ||
-        countsQuery.error.code === 'TOTP_ENROLLMENT_REQUIRED')
-    ) {
-      router.replace('/first-setup');
-    }
-  }, [meQuery.error, meQuery.data?.requires_security_setup, countsQuery.error, router]);
-
-  const memberships = meQuery.data?.memberships ?? [];
-  React.useEffect(() => {
-    if (meQuery.data?.tenancy_mode === 'single' && memberships.length > 0 && !merchantId) {
-      const first = memberships[0];
-      if (first) setMerchantId(first.merchantId);
-    }
-  }, [meQuery.data?.tenancy_mode, memberships, merchantId, setMerchantId]);
-
-  const handleLogout = async () => {
-    await fetch('/api/auth/logout', { method: 'POST' });
-    router.replace('/login');
-  };
-
   const breadcrumbs = React.useMemo(() => {
     const parts = pathname.split('/').filter(Boolean);
     const items: Array<{ href: string; label: string }> = [{ href: '/dashboard', label: 'خانه' }];
@@ -267,6 +251,60 @@ export function AdminShell({
     }
     return items;
   }, [pathname]);
+
+  React.useEffect(() => {
+    if (meQuery.error instanceof BffApiError && meQuery.error.status === 401) {
+      router.replace('/login?reason=expired');
+    } else if (meQuery.data?.requires_security_setup) {
+      router.replace('/first-setup');
+    } else if (meQuery.data?.user.role === 'merchant') {
+      router.replace('/panel');
+    } else if (
+      countsQuery.error instanceof BffApiError &&
+      countsQuery.error.status === 403 &&
+      (countsQuery.error.code === 'PASSWORD_CHANGE_REQUIRED' ||
+        countsQuery.error.code === 'TOTP_ENROLLMENT_REQUIRED')
+    ) {
+      router.replace('/first-setup');
+    }
+  }, [meQuery.error, meQuery.data?.requires_security_setup, meQuery.data?.user.role, countsQuery.error, router]);
+
+  const memberships = meQuery.data?.memberships ?? [];
+  React.useEffect(() => {
+    if (meQuery.data?.tenancy_mode === 'single' && memberships.length > 0 && !merchantId) {
+      const first = memberships[0];
+      if (first) setMerchantId(first.merchantId);
+    }
+  }, [meQuery.data?.tenancy_mode, memberships, merchantId, setMerchantId]);
+
+  const handleLogout = async () => {
+    await fetch('/api/auth/logout', { method: 'POST' });
+    router.replace('/login');
+  };
+
+  if (meQuery.data?.user.role === 'merchant') {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background p-6">
+        <div className="max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
+          <h1 className="text-lg font-bold text-foreground">دسترسی محدود به مالک سامانه</h1>
+          <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
+            حساب شما از نوع پذیرنده است و اجازه ورود به بخش مدیریت کل را ندارد.
+          </p>
+          <div className="mt-5 flex justify-center gap-2">
+            <Link
+              href="/panel"
+              className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground"
+            >
+              رفتن به پنل پذیرنده
+            </Link>
+            <Button type="button" variant="outline" size="sm" onClick={handleLogout}>
+              خروج
+            </Button>
+          </div>
+        </div>
+      </div>
+    );
+  }
 
   const unmatchedCount = countsQuery.data?.unmatched_count ?? 0;
   const offlineDevices =

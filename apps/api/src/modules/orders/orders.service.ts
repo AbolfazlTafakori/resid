@@ -4,17 +4,23 @@ import {
   addRial,
   bigIntRialToSafeNumber,
   computeCodeMax,
+  computeOrderFeeRial,
   type CreateOrderInput,
   type CreateOrderResponse,
   ERROR_CODES,
   ORDER_COOLDOWN_MINUTES,
   ORDER_TTL_MINUTES,
+  type OrderStatus,
   type Rial,
   toRial,
 } from '@resid/shared';
 import { sha256Hex } from '@resid/shared/server';
+import { alerts, merchants, orders, paymentLinks, webhookDeliveries } from '@resid/db';
+import { and, eq } from 'drizzle-orm';
 import { AppProblemException } from '../../common/errors/problem.exception';
+import { recordOutboxEventInTx } from '../../common/events/outbox-event.util';
 import { patchRequestContext } from '../../common/logger/request-context';
+import { buildOrderPaidWebhookPayload } from '../../common/orders/order-paid-webhook.util';
 import { RedisService } from '../../common/redis/redis.service';
 import { TenancyService } from '../../common/tenancy/tenancy.service';
 import type { AdminAuthContext, MerchantAuthContext } from '../../common/types/auth.types';
@@ -45,11 +51,14 @@ function serializeOrder(
     baseAmountRial: bigint;
     code: number;
     totalAmountRial: bigint;
-    status: 'pending' | 'paid' | 'expired' | 'cooling' | 'cancelled';
+    feeRial?: bigint;
+    netRial?: bigint;
+    status: OrderStatus;
     reservedAt: Date;
     expiresAt: Date;
     cooldownUntil: Date;
     paidAt: Date | null;
+    escalatedAt?: Date | null;
     matchedInboundId: string | null;
     metadata: Record<string, unknown>;
     createdAt: Date;
@@ -65,11 +74,14 @@ function serializeOrder(
     base_amount_rial: bigIntRialToSafeNumber(order.baseAmountRial),
     code: order.code,
     total_amount_rial: bigIntRialToSafeNumber(order.totalAmountRial),
+    fee_rial: bigIntRialToSafeNumber(order.feeRial ?? 0n),
+    net_rial: bigIntRialToSafeNumber(order.netRial ?? order.totalAmountRial),
     status: order.status,
     reserved_at: order.reservedAt.toISOString(),
     expires_at: order.expiresAt.toISOString(),
     cooldown_until: order.cooldownUntil.toISOString(),
     paid_at: order.paidAt?.toISOString() ?? null,
+    escalated_at: order.escalatedAt?.toISOString() ?? null,
     matched_inbound_id: order.matchedInboundId,
     metadata: order.metadata,
     created_at: order.createdAt.toISOString(),
@@ -140,6 +152,7 @@ export class OrdersService {
     cardId: string;
     input: CreateOrderInput;
     baseBig: Rial;
+    feePercent: string;
     ttlMs: number;
     cooldownMs: number;
     randomIntFn: (min: number, maxExclusive: number) => number;
@@ -152,6 +165,7 @@ export class OrdersService {
     for (let attempt = 0; attempt < 5; attempt++) {
       const code = params.randomIntFn(1, codeMax + 1);
       const totalAmountRial: Rial = addRial(params.baseBig, toRial(code));
+      const { feeRial, netRial } = computeOrderFeeRial(totalAmountRial, params.feePercent);
       try {
         const inserted = await this.repo.tryInsertReservation({
           merchantId: params.merchantId,
@@ -160,6 +174,8 @@ export class OrdersService {
           baseAmountRial: params.baseBig,
           code,
           totalAmountRial,
+          feeRial,
+          netRial,
           reservedAt: now,
           expiresAt,
           cooldownUntil,
@@ -187,6 +203,22 @@ export class OrdersService {
     });
   }
 
+  private async assertPlanOrderBounds(merchantId: string, baseBig: bigint): Promise<string> {
+    const planInfo = await this.repo.findMerchantPlanFeeAndBounds(merchantId);
+    if (!planInfo?.planActive || planInfo.minAmountRial === null || planInfo.maxAmountRial === null) {
+      return planInfo?.feePercent ?? '0.00';
+    }
+    if (baseBig < planInfo.minAmountRial || baseBig > planInfo.maxAmountRial) {
+      throw new AppProblemException({
+        status: HttpStatus.BAD_REQUEST,
+        code: ERROR_CODES.VALIDATION_ERROR,
+        title: 'Amount Outside Plan Limits',
+        detail: `Order base amount must be between ${planInfo.minAmountRial} and ${planInfo.maxAmountRial} Rial for your current plan`,
+      });
+    }
+    return planInfo.feePercent ?? '0.00';
+  }
+
   async reserveOrder(
     merchant: MerchantAuthContext,
     input: CreateOrderInput,
@@ -199,6 +231,8 @@ export class OrdersService {
     const cached = await this.lookupIdempotentReserve(merchant.merchantId, idempotencyKey, reqHash);
     if (cached) return cached;
 
+    const baseBig = toRial(input.base_amount_rial);
+    const feePercent = await this.assertPlanOrderBounds(merchant.merchantId, baseBig);
     const card = await this.resolveCardAndAssertUniqueRef(merchant.merchantId, input);
     const ttlMinutes = merchant.settings.orderTtlMinutes ?? ORDER_TTL_MINUTES;
     const ttlMs = ttlSecondsOverride ? ttlSecondsOverride * 1000 : ttlMinutes * 60_000;
@@ -208,7 +242,8 @@ export class OrdersService {
       merchantId: merchant.merchantId,
       cardId: card.id,
       input,
-      baseBig: toRial(input.base_amount_rial),
+      baseBig,
+      feePercent,
       ttlMs,
       cooldownMs,
       randomIntFn,
@@ -386,6 +421,218 @@ export class OrdersService {
       ip,
     });
     return serializeOrder(cancelled, {
+      cardMasked: existing.cardMasked,
+      bankCode: existing.bankCode,
+    });
+  }
+
+  private async executeConfirmPaidReviewTx(params: {
+    tx: Parameters<Parameters<OrdersRepository['runInTransaction']>[0]>[0];
+    orderId: string;
+    merchantId: string;
+    now: Date;
+  }) {
+    const lockedRows = await params.tx
+      .select()
+      .from(orders)
+      .where(and(eq(orders.id, params.orderId), eq(orders.merchantId, params.merchantId)))
+      .for('update')
+      .limit(1);
+    const locked = lockedRows[0];
+    if (!locked || locked.status !== 'paid_review') {
+      throw new AppProblemException({
+        status: HttpStatus.CONFLICT,
+        code: ERROR_CODES.ORDER_NOT_PENDING,
+        title: 'Order Not In Review',
+        detail: `Order cannot be confirmed from status "${locked?.status ?? 'unknown'}"`,
+      });
+    }
+    const updatedOrderRows = await params.tx
+      .update(orders)
+      .set({ status: 'paid', escalatedAt: null, updatedAt: params.now })
+      .where(eq(orders.id, params.orderId))
+      .returning();
+    const updatedLinks = await params.tx
+      .update(paymentLinks)
+      .set({ status: 'paid', updatedAt: params.now })
+      .where(and(eq(paymentLinks.orderId, params.orderId), eq(paymentLinks.status, 'paid_review')))
+      .returning({ publicId: paymentLinks.publicId, orderRef: paymentLinks.orderRef });
+
+    const outbox = await this.emitReviewApprovedWebhooksInTx(params.tx, {
+      order: locked,
+      paymentLink: updatedLinks[0] ?? null,
+      now: params.now,
+    });
+    return {
+      updatedOrder: updatedOrderRows[0] ?? locked,
+      publicId: updatedLinks[0]?.publicId ?? null,
+      ...outbox,
+    };
+  }
+
+  async confirmPaidReviewOrder(
+    allowedMerchantIds: string[],
+    orderId: string,
+    actorUserId: string,
+    ip: string,
+  ) {
+    const existing = await this.repo.findByIdScoped(orderId, allowedMerchantIds);
+    if (!existing) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.ORDER_NOT_FOUND,
+        title: 'Order Not Found',
+        detail: 'Order does not exist',
+      });
+    }
+    const now = new Date();
+    const txOut = await this.repo.runInTransaction((tx) =>
+      this.executeConfirmPaidReviewTx({
+        tx,
+        orderId,
+        merchantId: existing.order.merchantId,
+        now,
+      }),
+    );
+
+    await this.effects.enqueueWebhookDelivery(txOut.legacyDeliveryId);
+    await this.effects.enqueueWebhookDeliveries(txOut.outboxDeliveryIds, true);
+    await this.effects.publishPaymentLinkStatus(txOut.publicId, 'paid');
+    await this.audit.log({
+      actorUserId,
+      merchantId: existing.order.merchantId,
+      action: 'order.paid_review_confirm',
+      entity: 'order',
+      entityId: orderId,
+      before: { status: 'paid_review' },
+      after: { status: 'paid' },
+      ip,
+    });
+    return serializeOrder(txOut.updatedOrder, {
+      cardMasked: existing.cardMasked,
+      bankCode: existing.bankCode,
+    });
+  }
+
+  private async emitReviewApprovedWebhooksInTx(
+    tx: Parameters<Parameters<OrdersRepository['runInTransaction']>[0]>[0],
+    params: {
+      order: typeof orders.$inferSelect;
+      paymentLink: { publicId: string; orderRef: string } | null;
+      now: Date;
+    },
+  ) {
+    let outboxDeliveryIds: string[] = [];
+    if (params.paymentLink) {
+      const outbox = await recordOutboxEventInTx(tx, {
+        merchantId: params.order.merchantId,
+        paymentLinkId: params.paymentLink.publicId,
+        orderId: params.order.id,
+        event: 'payment_link.paid',
+        createdAt: params.now,
+        data: {
+          payment_link_id: params.paymentLink.publicId,
+          order_ref: params.paymentLink.orderRef,
+          total_rial: bigIntRialToSafeNumber(params.order.totalAmountRial),
+          status: 'paid',
+          paid_at: (params.order.paidAt ?? params.now).toISOString(),
+          inbound_source: 'manual',
+        },
+      });
+      outboxDeliveryIds = outbox.deliveryIds;
+    }
+
+    const mRows = await tx
+      .select({ webhookUrl: merchants.webhookUrl })
+      .from(merchants)
+      .where(eq(merchants.id, params.order.merchantId))
+      .limit(1);
+    let legacyDeliveryId: string | null = null;
+    if (mRows[0]?.webhookUrl) {
+      const del = await tx
+        .insert(webhookDeliveries)
+        .values({
+          merchantId: params.order.merchantId,
+          orderId: params.order.id,
+          event: 'order.paid',
+          status: 'pending',
+          payload: buildOrderPaidWebhookPayload({
+            order: params.order,
+            inboundId: params.order.matchedInboundId ?? params.order.id,
+            paidAt: params.order.paidAt ?? params.now,
+            manualConfirmation: true,
+          }),
+        })
+        .returning({ id: webhookDeliveries.id });
+      legacyDeliveryId = del[0]?.id ?? null;
+    }
+    return { outboxDeliveryIds, legacyDeliveryId };
+  }
+
+  private async commitEscalateOrderInTx(
+    order: typeof orders.$inferSelect,
+    now: Date,
+  ) {
+    return this.repo.runInTransaction(async (tx) => {
+      const rows = await tx
+        .update(orders)
+        .set({ escalatedAt: now, updatedAt: now })
+        .where(eq(orders.id, order.id))
+        .returning();
+      await tx.insert(alerts).values({
+        merchantId: order.merchantId,
+        rule: 'unmatched_waiting',
+        severity: 'warning',
+        entityId: order.id,
+        dedupeKey: `paid_review:${order.id}`,
+        title: 'سفارش نیازمند بررسی ارجاع شد',
+        message: `سفارش ${order.merchantOrderRef} به مبلغ ${order.totalAmountRial.toString()} ریال توسط پذیرنده به مالک سامانه ارجاع شد.`,
+        metadata: {
+          order_id: order.id,
+          merchant_order_ref: order.merchantOrderRef,
+          total_amount_rial: Number(order.totalAmountRial),
+        },
+      });
+      return rows[0] ?? order;
+    });
+  }
+
+  async escalatePaidReviewOrder(
+    allowedMerchantIds: string[],
+    orderId: string,
+    actorUserId: string,
+    ip: string,
+  ) {
+    const existing = await this.repo.findByIdScoped(orderId, allowedMerchantIds);
+    if (!existing) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.ORDER_NOT_FOUND,
+        title: 'Order Not Found',
+        detail: 'Order does not exist',
+      });
+    }
+    if (existing.order.status !== 'paid_review') {
+      throw new AppProblemException({
+        status: HttpStatus.CONFLICT,
+        code: ERROR_CODES.ORDER_NOT_PENDING,
+        title: 'Order Not In Review',
+        detail: `Only paid_review orders can be escalated (status: "${existing.order.status}")`,
+      });
+    }
+    const now = new Date();
+    const updated = await this.commitEscalateOrderInTx(existing.order, now);
+    await this.audit.log({
+      actorUserId,
+      merchantId: existing.order.merchantId,
+      action: 'order.paid_review_escalate',
+      entity: 'order',
+      entityId: orderId,
+      before: { escalated_at: existing.order.escalatedAt?.toISOString() ?? null },
+      after: { escalated_at: now.toISOString() },
+      ip,
+    });
+    return serializeOrder(updated, {
       cardMasked: existing.cardMasked,
       bankCode: existing.bankCode,
     });

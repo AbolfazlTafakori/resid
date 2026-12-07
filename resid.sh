@@ -250,8 +250,20 @@ cmd_health() {
     err "redis PING -> ${redis_pong:-FAILED}"
   fi
 
+  local apk_row
+  apk_row="$(compose_cmd exec -T postgres psql -U "$pg_user" -d "$pg_db" -tAc "SELECT version_name || ' (code ' || version_code || ')' FROM app_releases WHERE active = true ORDER BY version_code DESC LIMIT 1" 2>/dev/null | tr -d '\r' || true)"
+  if [ -n "$apk_row" ]; then
+    ok "Latest APK release: $apk_row"
+  else
+    warn "Latest APK release: none published yet (upload via /releases)"
+  fi
+
+  if [ -d "$INSTALL_DIR/data/releases" ] && [ -d "$INSTALL_DIR/data/brands" ]; then
+    ok "Data dirs: $INSTALL_DIR/data/{releases,brands} present"
+  fi
+
   show_cert_expiry
-  printf '\n%s\n\n' "See admin panel: /devices, /unmatched, /webhooks"
+  printf '\n%s\n\n' "See admin panel: /devices, /unmatched, /webhooks, /plans, /settlement"
 }
 
 cmd_settings() {

@@ -681,3 +681,54 @@ VERDICT: INTEGRATION-READY
 - Remote created & pushed cleanly: `https://github.com/AbolfazlTafakori/resid` (`visibility: PRIVATE`, `isPrivate: true`, branch `main`).
 
 VERDICT: KIT-READY-AND-PUSHED
+
+
+---
+
+## PHASE 7 — Multi-Merchant Productization, Branding, Plans, Settlement & Public APK
+
+### 1. Architecture & Multi-Merchant Hardening Summary
+- **Role-Based Auth & Single TenancyGuard (`apps/api`, `apps/admin`)**:
+  - `users.role` (`'owner' | 'merchant'`) added in schema & migration `0005_black_zodiak.sql`; `RolesGuard` enforces `role !== 'merchant'` on `/v1/admin/*`; single authoritative `TenancyGuard` enforces `users.role === 'merchant'` + single active membership + anti-IDOR query/body rejection across every `/v1/merchant/*` endpoint (`3` modular controllers: `merchant-portal`, `merchant-portal-ops`, `merchant-portal-resources`).
+  - No-email merchant onboarding in Owner `/merchants/[id]/users`: one-time generated temporary password (with reset/resend + disable/enable) triggering mandatory `/first-setup` password change + TOTP enrollment.
+- **Self-Service Merchant Panel (`/panel/*`)**:
+  - Built inside `apps/admin` using `MerchantShell` restricted strictly to the 11 sidebar sections (`/panel`, `/panel/orders`, `/panel/inbound`, `/panel/unmatched`, `/panel/cards`, `/panel/devices`, `/panel/webhooks`, `/panel/api-keys`, `/panel/brand`, `/panel/settings`, `/panel/download`) plus `/panel/login`; `AdminShell` and `MerchantShell` cross-redirect cleanly without hook ordering errors.
+- **Brand Profile, Live Preview & Signed Return Callbacks (`@resid/sdk`, `resid-sdk`, `apps/checkout`)**:
+  - `merchant_brands` + logo upload (`PNG/SVG/WebP <= 500 KB`, SVG script/XSS sanitizer) served immutable at `/brand/<merchant_id>/logo.<ext>`, wired into `/p/[id]` CSS tokens (`--brand-accent`, `--brand-bg`, `--brand-radius`, `--brand-font-scale`, WCAG text contrast) and `/panel/brand` live `<iframe src="/p/preview?...">`.
+  - Signed return URL helper (`order_ref=...&status=...&total_rial=...&sig=HMAC-SHA256`) added to API checkout response, `@resid/sdk` (`buildReturnUrl`/`verifyReturnSig`), and `resid-sdk` (`build_return_url`/`verify_return_sig`).
+- **Plans, Reporting Fees, `paid_review`, Settlement & Public APK (`apps/api`, `apps/checkout`, `apps/android`)**:
+  - `plans` (`starter` 2.0%, `business` 1.5%, `enterprise` 1.0%) + integer half-up `fee_rial` & `net_rial` on `orders`, `'paid_review'` state + `payment_link.paid_review` webhook when exceeding `auto_confirm_limit_rial`, Owner `/plans`, `/settlement` (+ CSV), `/sender-proposals` review queue, and Merchant `propose-sender` workflow.
+  - Public `/dl/latest.json`, `/dl/latest.apk` (`302`), `/dl/<version>/resid.apk` (`404` on traversal) + SSR `/download` page on `apps/checkout` (`107 kB` First Load JS) and `/panel/download`.
+
+### 2. Android Release v1.0.2 (`VERSION_CODE=3`)
+- Bumped via [bump-android-version.ps1](file:///d:/Project%20File/Cart/scripts/bump-android-version.ps1) -> `VERSION_CODE=3 VERSION_NAME=1.0.2`.
+- Signed release APK SHA-256: `a4f9f87ecd51c4fbe03ff4a31b9a22ffb3b6828b25263a2fee37a73d6a434eb0` (`1,594,573` bytes), published locally and verified over `GET /dl/latest.json`, `GET /dl/latest.apk` (`302 -> /dl/1.0.2/resid.apk`), and `GET /dl/1.0.2/resid.apk` (`200 OK`, `X-Apk-Sha256` exact match).
+
+### 3. Live Chrome CDP, Security & Lighthouse Verification
+- **Playwright / Chrome CDP Live Stack Sweep (`0` console/page/5xx errors across all routes)**:
+  - All `11` `/panel/*` merchant pages + `/panel/brand` preview `<iframe>` + `/panel/download` QR/SHA verified in RTL (`panelErrors: []`).
+  - Owner UI guard verified: merchant sessions hitting `/merchants`, `/bank-patterns`, `/releases`, `/audit` cleanly redirect to `/panel`.
+  - Branded checkout `/p/[id]` (`--brand-accent: #1d4ed8`, PNG logo), `/download`, and owner `/dashboard`, `/plans`, `/settlement`, `/sender-proposals`, `/merchants/[id]/users` verified (`checkoutErrors: []`, `ownerErrors: []`).
+- **Lighthouse Scores (Production Builds)**:
+  - **Desktop `/panel`**: Performance `98`, Accessibility `92`, Best Practices `96`, SEO `100`
+  - **Mobile `/download`**: Performance `98`, Accessibility `100`, Best Practices `100`, SEO `100`
+  - **Mobile Branded `/p/[id]`**: Performance `96`, Accessibility `96`, Best Practices `100`, SEO `100`
+- **Infra & Docs**: `shellcheck install.sh resid.sh` exited `0`, `docker compose -f docker-compose.prod.yml config --quiet` exited `0`, `openapi:export` updated `188` documented endpoints, and [docs/merchant-guide.md](file:///d:/Project%20File/Cart/docs/merchant-guide.md) + [docs/integration.md](file:///d:/Project%20File/Cart/docs/integration.md) + [README.md](file:///d:/Project%20File/Cart/README.md) published.
+
+### 4. Final Monorepo Gate ([scripts/verify-all.ps1](file:///d:/Project%20File/Cart/scripts/verify-all.ps1))
+- `pnpm lint`: `8/8` packages passed (`0` errors, `0` warnings).
+- `pnpm typecheck`: `8/8` packages passed (`0` errors).
+- `@resid/admin test`: `1/1` file, `3/3` passed.
+- `@resid/sdk test`: `6/6` passed (`0` failed, `0` skipped — includes `buildReturnUrl` & `verifyReturnSig`).
+- `python -m pytest packages/sdk-py/tests -v`: `5/5` passed (`0` failed, `0` skipped — includes `build_return_url` & `verify_return_sig`).
+- `@resid/api` unit + V8 coverage: `15/15` files, `81/81` passed.
+- `@resid/api test:integration`: `3/3` files, `29/29` Testcontainers PG+Redis tests passed (`21/21` `payment-flow`, `4/4` `payment-links`, `4/4` `phase7-multi-merchant` F1–F4, `0` skipped, `0` failed).
+- Bank parser 21-bank corpus check: `21/21` banks, `63/63` credit samples passed.
+- `pnpm audit --audit-level=high`: `No known vulnerabilities found`.
+- `jscpd apps/api/src --threshold 5`: `3.04%` total (`3.06%` TypeScript, `61` clones).
+- `knip --workspace apps/api`: exited `0`.
+- Source hygiene: `0` `eslint-disable`, `0` `GlobalScope`, `0` SDK secret leaks, `0` private keys.
+- `pnpm build`: `8/8` scope (`6/6` buildable packages) passed.
+- Android `:app:testDebugUnitTest :app:assembleDebug :bank-notif-test:assembleDebug :app:assembleRelease`: `24/24` passed (`0` failed, `0` skipped), `RECEIVE_SMS` present & `READ_SMS` absent, `0` test notifier classes in `app-release.apk`, signed release APK verified by `apksigner`.
+
+VERDICT: PRODUCT-READY

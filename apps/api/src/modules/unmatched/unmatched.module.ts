@@ -6,5 +6,6 @@ import { UnmatchedService } from './unmatched.service';
 @Module({
   controllers: [UnmatchedController],
   providers: [UnmatchedRepository, UnmatchedService],
+  exports: [UnmatchedService],
 })
 export class UnmatchedModule {}

@@ -181,4 +181,24 @@ export class OrdersController {
   ) {
     return this.ordersService.cancelAdminOrder(admin, id, ip);
   }
+
+  @Post('admin/orders/:id/confirm-review')
+  @HttpCode(HttpStatus.OK)
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiTags('admin/orders')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'Approve a paid_review order above auto-confirm threshold' })
+  async confirmReviewAdmin(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @ClientIp() ip: string,
+  ) {
+    return this.ordersService.confirmPaidReviewOrder(
+      admin.memberships.map((m) => m.merchantId),
+      id,
+      admin.userId,
+      ip,
+    );
+  }
 }

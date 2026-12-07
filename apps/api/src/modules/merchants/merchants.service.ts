@@ -21,6 +21,7 @@ function sanitizeMerchant(row: {
   name: string;
   slug: string;
   status: 'active' | 'suspended';
+  planId?: string | null;
   webhookUrl: string | null;
   webhookSecret: string | null;
   settings: MerchantSettings;
@@ -32,6 +33,7 @@ function sanitizeMerchant(row: {
     name: row.name,
     slug: row.slug,
     status: row.status,
+    plan_id: row.planId ?? null,
     webhook_url: row.webhookUrl,
     has_webhook_secret: Boolean(row.webhookSecret),
     settings: row.settings,

@@ -93,3 +93,42 @@ export function maskCardNumber(cardNumber: string): string {
   }
   return cardNumber;
 }
+
+/**
+ * Parses a percentage string/number (e.g. "2.00" or "1.5") into basis points [0..10000]
+ * using integer-only parsing so fee math never uses IEEE-754 floats.
+ */
+export function parseFeePercentToBps(feePercent: string | number): bigint {
+  const raw = typeof feePercent === 'number' ? feePercent.toFixed(2) : feePercent.trim();
+  const match = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(raw);
+  if (!match) {
+    throw new RangeError(`Invalid fee percent value: ${raw}`);
+  }
+  const whole = BigInt(match[1] ?? '0');
+  const fracRaw = (match[2] ?? '').padEnd(2, '0');
+  const frac = BigInt(fracRaw || '0');
+  const bps = whole * 100n + frac;
+  if (bps < 0n || bps > 10_000n) {
+    throw new RangeError(`Fee percent out of [0, 100] range: ${raw}`);
+  }
+  return bps;
+}
+
+/**
+ * Computes gateway fee and merchant net amount in Rial with integer half-up rounding.
+ */
+export function computeOrderFeeRial(
+  totalAmountRial: bigint,
+  feePercent: string | number,
+): { feeRial: bigint; netRial: bigint } {
+  if (totalAmountRial < 0n) {
+    throw new RangeError(`Total Rial must be non-negative: ${totalAmountRial.toString()}`);
+  }
+  const bps = parseFeePercentToBps(feePercent);
+  const rawFee = (totalAmountRial * bps + 5_000n) / 10_000n;
+  const feeRial = rawFee > totalAmountRial ? totalAmountRial : rawFee;
+  return {
+    feeRial,
+    netRial: totalAmountRial - feeRial,
+  };
+}

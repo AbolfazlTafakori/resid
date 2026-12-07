@@ -18,6 +18,7 @@ import { normalizeInputDigits } from '@/lib/format';
 interface MerchantDetail {
   id: string;
   name: string;
+  plan_id?: string | null;
   webhook_url: string | null;
   settings: {
     rateLimitPerMin?: number;
@@ -32,6 +33,13 @@ interface MerchantDetail {
   };
 }
 
+interface PlanOption {
+  id: string;
+  name: string;
+  display_name_fa: string;
+  fee_percent: string;
+}
+
 export default function MerchantSettingsPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
@@ -40,6 +48,13 @@ export default function MerchantSettingsPage() {
     queryKey: ['merchant', id],
     queryFn: () => bffFetch<MerchantDetail>(`merchants/${id}`),
   });
+
+  const plansQuery = useQuery({
+    queryKey: ['plans'],
+    queryFn: () => bffFetch<{ items: PlanOption[] }>('plans'),
+  });
+
+  const [selectedPlanId, setSelectedPlanId] = React.useState('');
 
   const [name, setName] = React.useState('');
   const [webhookUrl, setWebhookUrl] = React.useState('');
@@ -59,6 +74,7 @@ export default function MerchantSettingsPage() {
     const d = merchantQuery.data;
     if (!d) return;
     setName(d.name);
+    setSelectedPlanId(d.plan_id ?? '');
     setWebhookUrl(d.webhook_url ?? '');
     setRateLimit(String(d.settings.rateLimitPerMin ?? 60));
     setTtlMin(String(d.settings.orderTtlMinutes ?? 15));
@@ -108,9 +124,56 @@ export default function MerchantSettingsPage() {
     onError: (err) => toast.error(err.message),
   });
 
+  const planMutation = useMutation({
+    mutationFn: (planId: string) =>
+      bffFetch(`merchants/${id}/plan`, {
+        method: 'PATCH',
+        body: JSON.stringify({ plan_id: planId || null }),
+      }),
+    onSuccess: () => {
+      toast.success('پلن فروشنده به‌روزرسانی شد');
+      void qc.invalidateQueries({ queryKey: ['merchant', id] });
+      void qc.invalidateQueries({ queryKey: ['plans'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
   return (
     <AdminShell title="تنظیمات فروشنده">
       <MerchantTabs merchantId={id} />
+
+      <Card className="mb-6 max-w-2xl">
+        <CardHeader>
+          <CardTitle>پلن و سقف مبالغ</CardTitle>
+        </CardHeader>
+        <CardContent>
+          <div className="flex flex-wrap items-end gap-3">
+            <div className="min-w-[220px] flex-1 space-y-1.5">
+              <Label htmlFor="ms-plan">پلن فعال</Label>
+              <select
+                id="ms-plan"
+                className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                value={selectedPlanId}
+                onChange={(e) => setSelectedPlanId(e.target.value)}
+              >
+                <option value="">پیش‌فرض سیستم (Starter)</option>
+                {(plansQuery.data?.items ?? []).map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {p.display_name_fa} ({p.name}) — کارمزد {p.fee_percent}%
+                  </option>
+                ))}
+              </select>
+            </div>
+            <Button
+              type="button"
+              disabled={planMutation.isPending}
+              onClick={() => planMutation.mutate(selectedPlanId)}
+            >
+              ذخیره پلن
+            </Button>
+          </div>
+        </CardContent>
+      </Card>
 
       <Card className="max-w-2xl">
         <CardHeader>

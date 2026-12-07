@@ -270,3 +270,11 @@ cd apps/android
 - [BANK-COVERAGE.md](file:///d:/Project%20File/Cart/BANK-COVERAGE.md) — 21 Iranian bank SMS parsers, `TODO_VERIFY` sender table, and Android bank-app package whitelist
 - [FIELD-TEST.md](file:///d:/Project%20File/Cart/FIELD-TEST.md) — 15-minute physical phone test checklist & troubleshooting tree
 - [PHASE-3-READY.md](file:///d:/Project%20File/Cart/PHASE-3-READY.md) — Android installation, 8-digit single-use pairing (10m TTL), Restricted Settings, and OEM keep-alive guide
+- [docs/merchant-guide.md](file:///d:/Project%20File/Cart/docs/merchant-guide.md) — Persian merchant onboarding guide (login `/panel/login`, branding, API keys, webhooks & SDK return verification)
+- [docs/integration.md](file:///d:/Project%20File/Cart/docs/integration.md) — Developer webhook, payment link, and signed return URL cookbook
+
+## Multi-Merchant Panel, Password Reset & Public APK Distribution
+
+- **Two Roles in `apps/admin`**: Platform `owner` users access `/dashboard`, `/merchants`, `/plans`, `/settlement`, `/sender-proposals`, `/releases`; invited `merchant` users sign in at `/panel/login` and operate inside the isolated `/panel/*` portal (`TenancyGuard` scoped).
+- **No Outbound Email**: Creating a merchant portal account (`/merchants/[id]/users`) or clicking **Reset Password** displays a single-use temporary password **once** in the admin UI (requiring immediate password change + TOTP setup at `/first-setup` on next login).
+- **Public APK Distribution**: Publish any signed APK once via **Admin -> App Releases** (`/releases`, `POST /v1/admin/app-releases`). It immediately powers `/download` (on `pay.<domain>`), `/panel/download`, `GET /dl/latest.json`, and `GET /dl/latest.apk` (`302` -> `/dl/<version>/resid.apk` with SHA-256 verification).

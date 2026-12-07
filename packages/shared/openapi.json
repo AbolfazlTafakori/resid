@@ -717,6 +717,156 @@
         ]
       }
     },
+    "/v1/admin/merchants/{merchantId}/users/merchant-account": {
+      "post": {
+        "operationId": "UsersController_inviteMerchantAccount",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteMerchantAccountDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Invite a self-service merchant account (returns single-use temporary password)",
+        "tags": [
+          "admin/users"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/users/{userId}/reset-password": {
+      "post": {
+        "operationId": "UsersController_resetPassword",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Generate a fresh temporary password and force password reset",
+        "tags": [
+          "admin/users"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/users/{userId}/disable": {
+      "post": {
+        "operationId": "UsersController_disable",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Disable a merchant portal user and revoke sessions",
+        "tags": [
+          "admin/users"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/users/{userId}/enable": {
+      "post": {
+        "operationId": "UsersController_enable",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Re-enable a merchant portal user",
+        "tags": [
+          "admin/users"
+        ]
+      }
+    },
     "/v1/admin/merchants/{merchantId}/users/{userId}": {
       "patch": {
         "operationId": "UsersController_updateRole",
@@ -2149,6 +2299,7 @@
               "enum": [
                 "pending",
                 "paid",
+                "paid_review",
                 "expired",
                 "cooling",
                 "cancelled"
@@ -2315,6 +2466,36 @@
           }
         ],
         "summary": "Cancel a pending order from the admin panel",
+        "tags": [
+          "Orders",
+          "admin/orders"
+        ]
+      }
+    },
+    "/v1/admin/orders/{id}/confirm-review": {
+      "post": {
+        "operationId": "OrdersController_confirmReviewAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Approve a paid_review order above auto-confirm threshold",
         "tags": [
           "Orders",
           "admin/orders"
@@ -3922,6 +4103,1614 @@
         ]
       }
     },
+    "/dl/latest.json": {
+      "get": {
+        "operationId": "PublicApkController_latestJson",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Get latest active APK metadata for public /download page",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/dl/latest.apk": {
+      "get": {
+        "operationId": "PublicApkController_latestRedirect",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Redirect to latest active versioned Android APK",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/dl/{version}/resid.apk": {
+      "get": {
+        "operationId": "PublicApkController_downloadVersioned",
+        "parameters": [
+          {
+            "name": "version",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Download a specific published Android APK safely",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/dl/{path}": {
+      "get": {
+        "operationId": "PublicApkController_rejectUnknownPath_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "operationId": "PublicApkController_rejectUnknownPath_post",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      },
+      "put": {
+        "operationId": "PublicApkController_rejectUnknownPath_put",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      },
+      "delete": {
+        "operationId": "PublicApkController_rejectUnknownPath_delete",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      },
+      "patch": {
+        "operationId": "PublicApkController_rejectUnknownPath_patch",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      },
+      "options": {
+        "operationId": "PublicApkController_rejectUnknownPath_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      },
+      "head": {
+        "operationId": "PublicApkController_rejectUnknownPath_head",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      },
+      "search": {
+        "operationId": "PublicApkController_rejectUnknownPath_search",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Reject unknown or path-traversal /dl requests with 404",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/v1/admin/plans": {
+      "get": {
+        "operationId": "PlansController_listPlans",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List subscription/fee plans and attached merchant counts",
+        "tags": [
+          "admin/plans"
+        ]
+      },
+      "post": {
+        "operationId": "PlansController_createPlan",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Create a new pricing/auto-confirm plan",
+        "tags": [
+          "admin/plans"
+        ]
+      }
+    },
+    "/v1/admin/plans/{id}": {
+      "patch": {
+        "operationId": "PlansController_updatePlan",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Update a plan fee percentage, bounds, or auto-confirm limit",
+        "tags": [
+          "admin/plans"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/plan": {
+      "patch": {
+        "operationId": "PlansController_assignPlan",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssignMerchantPlanDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Assign a merchant to a pricing plan",
+        "tags": [
+          "admin/plans"
+        ]
+      }
+    },
+    "/v1/admin/settlement": {
+      "get": {
+        "operationId": "PlansController_settlement",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Aggregate merchant paid revenue, gateway fees, and net settlement",
+        "tags": [
+          "admin/plans"
+        ]
+      }
+    },
+    "/brand/{merchantId}/{filename}": {
+      "get": {
+        "operationId": "PublicBrandsController_getLogo",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "filename",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Serve immutable merchant checkout logo asset (PNG/SVG/WebP)",
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/brand/{path}": {
+      "get": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_get",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "post": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_post",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "put": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_put",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "delete": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_delete",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "patch": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_patch",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "options": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_options",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "head": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_head",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      },
+      "search": {
+        "operationId": "PublicBrandsController_rejectUnknownBrandPath_search",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "tags": [
+          "public"
+        ]
+      }
+    },
+    "/v1/admin/sender-proposals": {
+      "get": {
+        "operationId": "SenderProposalsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List merchant SMS sender-whitelist proposals pending owner review",
+        "tags": [
+          "admin/sender-proposals"
+        ]
+      }
+    },
+    "/v1/admin/sender-proposals/{id}/review": {
+      "post": {
+        "operationId": "SenderProposalsController_review",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Approve or reject a merchant sender-whitelist proposal",
+        "tags": [
+          "admin/sender-proposals"
+        ]
+      }
+    },
+    "/v1/merchant/summary": {
+      "get": {
+        "operationId": "MerchantPortalController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Merchant-scoped KPI & chart summary for /panel dashboard",
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/bank-catalog": {
+      "get": {
+        "operationId": "MerchantPortalController_bankCatalog",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Safe public bank catalog without parser regex rules",
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/brand": {
+      "get": {
+        "operationId": "MerchantPortalController_getBrand",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "patch": {
+        "operationId": "MerchantPortalController_updateBrand",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/brand/logo": {
+      "post": {
+        "operationId": "MerchantPortalController_uploadBrandLogo",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/settings": {
+      "get": {
+        "operationId": "MerchantPortalController_getSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "patch": {
+        "operationId": "MerchantPortalController_updateSettings",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/app-download": {
+      "get": {
+        "operationId": "MerchantPortalController_getAppDownload",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/orders": {
+      "get": {
+        "operationId": "MerchantPortalOpsController_listOrders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/orders/{id}": {
+      "get": {
+        "operationId": "MerchantPortalOpsController_getOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/orders/{id}/cancel": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_cancelOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/orders/{id}/confirm-review": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_confirmReviewOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/orders/{id}/escalate-review": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_escalateReviewOrder",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/orders/{id}/replay-webhook": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_replayOrderWebhook",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/inbound": {
+      "get": {
+        "operationId": "MerchantPortalOpsController_listInbound",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/inbound/{id}/raw": {
+      "get": {
+        "operationId": "MerchantPortalOpsController_getInboundRaw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/inbound/{id}/replay": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_replayInbound",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/inbound/propose-sender": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_proposeSender",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Submit a bank SMS sender-whitelist proposal to owner review queue",
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/sender-proposals": {
+      "get": {
+        "operationId": "MerchantPortalOpsController_listOwnProposals",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/unmatched": {
+      "get": {
+        "operationId": "MerchantPortalOpsController_listUnmatchedAndReview",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/unmatched/{id}/confirm": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_confirmUnmatched",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/unmatched/{id}/ignore": {
+      "post": {
+        "operationId": "MerchantPortalOpsController_ignoreUnmatched",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/cards": {
+      "get": {
+        "operationId": "MerchantPortalResourcesController_listCards",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "post": {
+        "operationId": "MerchantPortalResourcesController_createCard",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/cards/{id}": {
+      "patch": {
+        "operationId": "MerchantPortalResourcesController_updateCard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "delete": {
+        "operationId": "MerchantPortalResourcesController_removeCard",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/devices": {
+      "get": {
+        "operationId": "MerchantPortalResourcesController_listDevices",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "post": {
+        "operationId": "MerchantPortalResourcesController_createDevice",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/devices/{id}/disable": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_disableDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/devices/{id}/enable": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_enableDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/devices/{id}/re-pair": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_rePairDevice",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/devices/{id}/diagnostics": {
+      "get": {
+        "operationId": "MerchantPortalResourcesController_deviceDiagnostics",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/devices/{id}/dev-override": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_toggleDevOverride",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Self-toggle developer HTTP override on merchant own test device",
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/webhooks/endpoints": {
+      "get": {
+        "operationId": "MerchantPortalResourcesController_listEndpoints",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "post": {
+        "operationId": "MerchantPortalResourcesController_createEndpoint",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/webhooks/endpoints/{id}": {
+      "patch": {
+        "operationId": "MerchantPortalResourcesController_updateEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "delete": {
+        "operationId": "MerchantPortalResourcesController_deleteEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/webhooks/endpoints/{id}/test": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_testEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/webhooks/deliveries": {
+      "get": {
+        "operationId": "MerchantPortalResourcesController_listDeliveries",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/webhooks/events": {
+      "get": {
+        "operationId": "MerchantPortalResourcesController_listEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/webhooks/deliveries/{id}/replay": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_replayDelivery",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/webhooks/events/{id}/replay": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_replayEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/api-keys": {
+      "get": {
+        "operationId": "MerchantPortalResourcesController_listApiKeys",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      },
+      "post": {
+        "operationId": "MerchantPortalResourcesController_createApiKey",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/api-keys/{id}/rotate": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_rotateApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
+    "/v1/merchant/api-keys/{id}/revoke": {
+      "post": {
+        "operationId": "MerchantPortalResourcesController_revokeApiKey",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "merchant-portal"
+        ]
+      }
+    },
     "/healthz": {
       "get": {
         "operationId": "HealthController_healthz",
@@ -4177,6 +5966,27 @@
           "email",
           "password",
           "role"
+        ]
+      },
+      "InviteMerchantAccountDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "merchant@shop.ir"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "support"
+            ],
+            "default": "owner"
+          }
+        },
+        "required": [
+          "email"
         ]
       },
       "UpdateUserRoleDto": {
@@ -4761,6 +6571,14 @@
             "type": "object",
             "nullable": true,
             "format": "uuid"
+          },
+          "order_status": {
+            "type": "string",
+            "enum": [
+              "paid",
+              "paid_review"
+            ],
+            "nullable": true
           }
         },
         "required": [
@@ -4845,6 +6663,91 @@
             "maxLength": 255
           }
         }
+      },
+      "CreatePlanDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "pro"
+          },
+          "display_name_fa": {
+            "type": "string",
+            "example": "حرفه‌ای پلاس"
+          },
+          "fee_percent": {
+            "type": "number",
+            "example": 1.25
+          },
+          "min_amount_rial": {
+            "type": "number",
+            "example": 1000
+          },
+          "max_amount_rial": {
+            "type": "number",
+            "example": 500000000
+          },
+          "auto_confirm_limit_rial": {
+            "type": "object",
+            "nullable": true,
+            "example": 10000000
+          },
+          "features": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "active": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "name",
+          "display_name_fa",
+          "fee_percent",
+          "min_amount_rial",
+          "max_amount_rial"
+        ]
+      },
+      "UpdatePlanDto": {
+        "type": "object",
+        "properties": {
+          "display_name_fa": {
+            "type": "string"
+          },
+          "fee_percent": {
+            "type": "number"
+          },
+          "min_amount_rial": {
+            "type": "number"
+          },
+          "max_amount_rial": {
+            "type": "number"
+          },
+          "auto_confirm_limit_rial": {
+            "type": "object",
+            "nullable": true
+          },
+          "features": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "AssignMerchantPlanDto": {
+        "type": "object",
+        "properties": {
+          "plan_id": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "plan_id"
+        ]
       },
       "HealthStatusDto": {
         "type": "object",

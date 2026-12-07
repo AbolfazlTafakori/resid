@@ -197,6 +197,7 @@ export const JALALI_MONTH_NAMES = [
 export const ORDER_STATUS_FA: Record<string, string> = {
   pending: 'در انتظار پرداخت',
   paid: 'پرداخت‌شده',
+  paid_review: 'نیازمند بررسی دستی',
   cooling: 'دوره انتظار (کول‌داون)',
   expired: 'منقضی‌شده',
   cancelled: 'لغوشده',

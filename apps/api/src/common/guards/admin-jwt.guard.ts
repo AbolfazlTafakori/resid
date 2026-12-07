@@ -6,9 +6,9 @@ import {
   Optional,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
-import { merchantUsers, users } from '@resid/db';
+import { merchants, merchantUsers, users } from '@resid/db';
 import { ERROR_CODES } from '@resid/shared';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import jwt from 'jsonwebtoken';
 import { AppConfigService } from '../config/app-config.service';
 import { DrizzleService } from '../db/drizzle.service';
@@ -43,17 +43,27 @@ export class AdminJwtGuard implements CanActivate {
     this.assertSecuritySetupComplete(context, user);
 
     const memberships = await this.drizzle.db
-      .select({ merchantId: merchantUsers.merchantId, role: merchantUsers.role })
+      .select({
+        merchantId: merchantUsers.merchantId,
+        role: merchantUsers.role,
+        merchantStatus: merchants.status,
+      })
       .from(merchantUsers)
-      .where(eq(merchantUsers.userId, user.id));
+      .innerJoin(merchants, eq(merchantUsers.merchantId, merchants.id))
+      .where(and(eq(merchantUsers.userId, user.id), isNull(merchants.deletedAt)));
 
     req.adminAuth = {
       userId: user.id,
       email: user.email,
+      role: user.role,
       mustChangePassword: user.mustChangePassword,
       totpRequired: user.totpRequired,
       totpEnabled: Boolean(user.totpSecret),
-      memberships: memberships.map((m) => ({ merchantId: m.merchantId, role: m.role })),
+      memberships: memberships.map((m) => ({
+        merchantId: m.merchantId,
+        role: m.role,
+        merchantStatus: m.merchantStatus,
+      })),
     };
     patchRequestContext({ userId: user.id });
     return true;

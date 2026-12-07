@@ -69,6 +69,7 @@ export const PAYMENT_LINK_EVENTS = [
   'payment_link.created',
   'payment_link.viewed',
   'payment_link.paid',
+  'payment_link.paid_review',
   'payment_link.expired',
   'payment_link.cancelled',
   'payment_link.unmatched',
@@ -77,7 +78,29 @@ export const PAYMENT_LINK_EVENTS = [
 ] as const;
 
 export type PaymentLinkEventType = (typeof PAYMENT_LINK_EVENTS)[number];
-export type PaymentLinkStatus = 'pending' | 'paid' | 'expired' | 'cancelled';
+export type PaymentLinkStatus = 'pending' | 'paid' | 'paid_review' | 'expired' | 'cancelled';
+
+export const USER_ROLES = ['owner', 'merchant'] as const;
+export type UserRole = (typeof USER_ROLES)[number];
+
+export const API_KEY_SCOPES = [
+  'orders:read',
+  'orders:write',
+  'payment_links:write',
+  'webhooks:manage',
+] as const;
+export type ApiKeyScope = (typeof API_KEY_SCOPES)[number];
+
+export const BRAND_RADIUS_VALUES = ['sm', 'md', 'lg', 'full'] as const;
+export type BrandRadius = (typeof BRAND_RADIUS_VALUES)[number];
+
+export const BRAND_LOGO_POSITIONS = ['top', 'center', 'inline'] as const;
+export type BrandLogoPosition = (typeof BRAND_LOGO_POSITIONS)[number];
+
+export const MAX_BRAND_LOGO_BYTES = 512_000;
+
+export const SENDER_PROPOSAL_STATUSES = ['pending', 'approved', 'rejected'] as const;
+export type SenderProposalStatus = (typeof SENDER_PROPOSAL_STATUSES)[number];
 
 export interface DefaultBankPackageSpec {
   bankCode: string;
@@ -118,7 +141,13 @@ export const DEFAULT_ALLOWED_NOTIFICATION_PACKAGES = DEFAULT_BANK_APP_PACKAGES.m
 );
 
 export type MerchantRole = 'owner' | 'admin' | 'support';
-export type OrderStatus = 'pending' | 'paid' | 'expired' | 'cooling' | 'cancelled';
+export type OrderStatus =
+  | 'pending'
+  | 'paid'
+  | 'paid_review'
+  | 'expired'
+  | 'cooling'
+  | 'cancelled';
 export type InboundSource = 'sms' | 'notification';
 export type InboundMatchStatus = 'new' | 'matched' | 'unmatched' | 'ignored' | 'invalid';
 export type DeviceStatus = 'pending' | 'active' | 'disabled';

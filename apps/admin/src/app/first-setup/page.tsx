@@ -17,6 +17,7 @@ interface MeSetupResponse {
   user: {
     id: string;
     email: string;
+    role?: 'owner' | 'merchant';
     totp_enabled: boolean;
     must_change_password: boolean;
     totp_required: boolean;
@@ -54,7 +55,7 @@ export default function FirstSetupPage() {
 
   React.useEffect(() => {
     if (meQuery.data && !meQuery.data.requires_security_setup) {
-      router.replace('/dashboard');
+      router.replace(meQuery.data.user.role === 'merchant' ? '/panel' : '/dashboard');
     }
   }, [meQuery.data, router]);
 
@@ -112,7 +113,7 @@ export default function FirstSetupPage() {
     onSuccess: () => {
       toast.success('احراز هویت دو مرحله‌ای فعال شد؛ خوش آمدید');
       void qc.invalidateQueries({ queryKey: ['auth', 'me'] });
-      router.replace('/dashboard');
+      router.replace(meQuery.data?.user.role === 'merchant' ? '/panel' : '/dashboard');
     },
     onError: (err) => toast.error(err.message),
   });

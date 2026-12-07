@@ -41,6 +41,7 @@ export function clearSessionCookies(response: NextResponse, isHttps = false): vo
 export async function forwardAdminRequest(params: {
   method: string;
   adminPath: string;
+  prefix?: 'admin' | 'merchant';
   search: string;
   bodyText?: string;
   bodyBytes?: ArrayBuffer;
@@ -53,7 +54,8 @@ export async function forwardAdminRequest(params: {
   let accessToken = cookieStore.get(ACCESS_COOKIE)?.value;
   const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
 
-  const targetUrl = `${getApiBaseUrl()}/v1/admin/${params.adminPath}${params.search}`;
+  const targetPrefix = params.prefix === 'merchant' ? 'merchant' : 'admin';
+  const targetUrl = `${getApiBaseUrl()}/v1/${targetPrefix}/${params.adminPath}${params.search}`;
 
   const rawBody = params.bodyBytes ?? params.bodyText;
   const hasBody =

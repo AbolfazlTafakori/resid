@@ -1,4 +1,4 @@
-import type { MerchantRole, MerchantSettings } from '@resid/shared';
+import type { MerchantRole, MerchantSettings, MerchantStatus, UserRole } from '@resid/shared';
 import type { Request } from 'express';
 
 export interface MerchantAuthContext {
@@ -22,11 +22,13 @@ export interface DeviceAuthContext {
 export interface AdminMembership {
   merchantId: string;
   role: MerchantRole;
+  merchantStatus?: MerchantStatus;
 }
 
 export interface AdminAuthContext {
   userId: string;
   email: string;
+  role?: UserRole;
   mustChangePassword?: boolean;
   totpRequired?: boolean;
   totpEnabled?: boolean;
@@ -39,4 +41,5 @@ export interface AuthenticatedRequest extends Request {
   merchantAuth?: MerchantAuthContext;
   deviceAuth?: DeviceAuthContext;
   adminAuth?: AdminAuthContext;
+  merchantScopeId?: string;
 }

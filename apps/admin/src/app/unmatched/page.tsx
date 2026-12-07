@@ -164,6 +164,34 @@ export default function UnmatchedPage() {
     onError: (err) => toast.error(err.message),
   });
 
+  const paidReviewQuery = useQuery({
+    queryKey: ['orders', 'paid_review', merchantId],
+    queryFn: () => {
+      const qs = new URLSearchParams({ status: 'paid_review', page: '1', limit: '25' });
+      if (merchantId) qs.set('merchant_id', merchantId);
+      return bffFetch<{
+        items: Array<{
+          id: string;
+          merchant_order_ref: string;
+          total_amount_rial: number;
+          escalated_at?: string | null;
+        }>;
+      }>(`orders?${qs.toString()}`);
+    },
+  });
+
+  const confirmReviewMutation = useMutation({
+    mutationFn: (orderId: string) => bffFetch(`orders/${orderId}/confirm-review`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success('سفارش تایید نهایی شد و وب‌هوک پرداخت ارسال می‌شود');
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+      void qc.invalidateQueries({ queryKey: ['unmatched'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const paidReviewOrders = paidReviewQuery.data?.items ?? [];
+
   return (
     <AdminShell
       title="صف پیام‌های تطبیق‌نشده (مغایرت‌ها)"
@@ -188,6 +216,39 @@ export default function UnmatchedPage() {
         </div>
       }
     >
+      {paidReviewOrders.length > 0 && (
+        <Card className="mb-6 border-amber-300 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/30">
+          <CardHeader className="pb-2">
+            <CardTitle className="text-sm text-amber-950 dark:text-amber-200">
+              سفارش‌های نیازمند بررسی سقف مبلغ ({toPersianDigits(paidReviewOrders.length)})
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {paidReviewOrders.map((o) => (
+              <div
+                key={o.id}
+                className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-card p-2.5 text-xs"
+              >
+                <div className="flex flex-wrap items-center gap-3">
+                  <span dir="ltr" className="font-mono font-semibold">{o.merchant_order_ref}</span>
+                  <span className="tabular-nums font-medium">{formatToman(o.total_amount_rial)}</span>
+                  {o.escalated_at && <Badge variant="warning">ارجاع‌شده توسط پذیرنده</Badge>}
+                </div>
+                <Button
+                  type="button"
+                  size="sm"
+                  disabled={confirmReviewMutation.isPending}
+                  onClick={() => confirmReviewMutation.mutate(o.id)}
+                >
+                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>تایید نهایی پرداخت</span>
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
+
       {query.isLoading ? (
         <div className="grid gap-6 lg:grid-cols-12">
           <Skeleton className="h-96 lg:col-span-5" />

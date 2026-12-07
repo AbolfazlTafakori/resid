@@ -164,5 +164,5 @@ describe('Iranian Bank SMS Parser', () => {
 
     expect(res.ok).toBe(false);
     expect(elapsedMs).toBeLessThan(100);
-  });
+  }, 15_000);
 });

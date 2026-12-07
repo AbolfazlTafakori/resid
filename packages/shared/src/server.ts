@@ -27,6 +27,51 @@ export function hmacSha256Hex(message: string, secret: string): string {
   return crypto.createHmac('sha256', secret).update(message, 'utf8').digest('hex');
 }
 
+export function buildReturnSignaturePayload(params: {
+  orderRef: string;
+  status: string;
+  totalRial: number | string | bigint;
+}): string {
+  return `order_ref=${params.orderRef}&status=${params.status}&total_rial=${String(params.totalRial)}`;
+}
+
+/**
+ * Appends signed query parameters (?order_ref=&status=&total_rial=&sig=) onto callback_url
+ * using HMAC-SHA256 with the merchant's webhook secret.
+ */
+export function buildSignedReturnUrl(
+  callbackUrl: string,
+  params: { orderRef: string; status: string; totalRial: number | string | bigint },
+  webhookSecret: string,
+): string {
+  const url = new URL(callbackUrl);
+  const totalStr = String(params.totalRial);
+  const sig = hmacSha256Hex(
+    buildReturnSignaturePayload({ orderRef: params.orderRef, status: params.status, totalRial: totalStr }),
+    webhookSecret,
+  );
+  url.searchParams.set('order_ref', params.orderRef);
+  url.searchParams.set('status', params.status);
+  url.searchParams.set('total_rial', totalStr);
+  url.searchParams.set('sig', sig);
+  return url.toString();
+}
+
+export function verifyReturnSignature(
+  params: { orderRef: string; status: string; totalRial: number | string | bigint; sig: string },
+  webhookSecret: string,
+): boolean {
+  const expected = hmacSha256Hex(
+    buildReturnSignaturePayload({
+      orderRef: params.orderRef,
+      status: params.status,
+      totalRial: params.totalRial,
+    }),
+    webhookSecret,
+  );
+  return timingSafeEqualHex(params.sig, expected);
+}
+
 export function timingSafeEqualHex(a: string, b: string): boolean {
   const normA = a.trim().toLowerCase();
   const normB = b.trim().toLowerCase();

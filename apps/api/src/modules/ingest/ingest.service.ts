@@ -4,6 +4,7 @@ import {
   bigIntRialToSafeNumber,
   ERROR_CODES,
   type IngestMessageInput,
+  type MerchantSettings,
   type ParsedInboundData,
   type Rial,
   toRial,
@@ -27,7 +28,22 @@ interface IngestTxResult {
   deliveryIdToEnqueue: string | null;
   outboxDeliveryIds: string[];
   paidPaymentLinkPublicId: string | null;
+  paidLinkStatus?: 'paid' | 'paid_review';
   unmatchedNotification: { merchantId: string; entityId: string; summary: string } | null;
+}
+
+function resolveEffectiveAutoConfirmLimit(
+  planLimit: bigint | null,
+  settings: MerchantSettings,
+): bigint | null {
+  const settingLimit =
+    typeof settings.maxAutoConfirmRial === 'number' && settings.maxAutoConfirmRial > 0
+      ? BigInt(settings.maxAutoConfirmRial)
+      : null;
+  if (planLimit !== null && settingLimit !== null) {
+    return planLimit < settingLimit ? planLimit : settingLimit;
+  }
+  return planLimit ?? settingLimit;
 }
 
 @Injectable()
@@ -46,6 +62,7 @@ export class IngestService {
     merchantId: string;
     inboundSource: 'sms' | 'notification';
     paidAt: Date;
+    targetStatus: 'paid' | 'paid_review';
   }): Promise<{ publicId: string | null; outboxDeliveryIds: string[] }> {
     const dbTx = params.tx as unknown as {
       update?: typeof params.tx.update;
@@ -56,7 +73,7 @@ export class IngestService {
     const updatedLinks = await params.tx
       .update(paymentLinks)
       .set({
-        status: 'paid',
+        status: params.targetStatus,
         paidAt: params.paidAt,
         inboundSource: params.inboundSource,
         updatedAt: params.paidAt,
@@ -72,13 +89,13 @@ export class IngestService {
       merchantId: params.merchantId,
       paymentLinkId: pl.publicId,
       orderId: params.order.id,
-      event: 'payment_link.paid',
+      event: params.targetStatus === 'paid_review' ? 'payment_link.paid_review' : 'payment_link.paid',
       createdAt: params.paidAt,
       data: {
         payment_link_id: pl.publicId,
         order_ref: pl.orderRef,
         total_rial: bigIntRialToSafeNumber(params.order.totalAmountRial),
-        status: 'paid',
+        status: params.targetStatus,
         paid_at: params.paidAt.toISOString(),
         inbound_source: params.inboundSource,
       },
@@ -108,6 +125,62 @@ export class IngestService {
     return delivery?.id ?? null;
   }
 
+  private async resolveTargetMatchStatus(
+    tx: DbTx,
+    merchantId: string,
+    totalAmountRial: bigint,
+  ): Promise<'paid' | 'paid_review'> {
+    const limits = await this.repo.findAutoConfirmLimits(tx, merchantId);
+    const effectiveLimit = resolveEffectiveAutoConfirmLimit(limits.planLimit, limits.settings);
+    return effectiveLimit !== null && totalAmountRial > effectiveLimit ? 'paid_review' : 'paid';
+  }
+
+  private async emitMatchedEffectsInTx(params: {
+    tx: DbTx;
+    inboundId: string;
+    merchantId: string;
+    inboundSource: 'sms' | 'notification';
+    paidAt: Date;
+    targetStatus: 'paid' | 'paid_review';
+    order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number];
+  }) {
+    const plOutcome = await this.resolvePaymentLinkPaidInTx({
+      tx: params.tx,
+      order: params.order,
+      merchantId: params.merchantId,
+      inboundSource: params.inboundSource,
+      paidAt: params.paidAt,
+      targetStatus: params.targetStatus,
+    });
+    if (params.targetStatus === 'paid_review') {
+      await this.repo.insertPaidReviewAlertInTx(params.tx, {
+        merchantId: params.merchantId,
+        orderId: params.order.id,
+        orderRef: params.order.merchantOrderRef,
+        totalAmountRial: params.order.totalAmountRial,
+      });
+      return {
+        deliveryIdToEnqueue: null,
+        outboxDeliveryIds: plOutcome.outboxDeliveryIds,
+        paidPaymentLinkPublicId: plOutcome.publicId,
+        targetStatus: params.targetStatus,
+      };
+    }
+    const deliveryIdToEnqueue = await this.maybeCreateLegacyPaidWebhookInTx({
+      tx: params.tx,
+      inboundId: params.inboundId,
+      merchantId: params.merchantId,
+      paidAt: params.paidAt,
+      order: params.order,
+    });
+    return {
+      deliveryIdToEnqueue,
+      outboxDeliveryIds: plOutcome.outboxDeliveryIds,
+      paidPaymentLinkPublicId: plOutcome.publicId,
+      targetStatus: params.targetStatus,
+    };
+  }
+
   private async recordMatchedOrderInTx(params: {
     tx: DbTx;
     inboundId: string;
@@ -115,17 +188,19 @@ export class IngestService {
     inboundSource: 'sms' | 'notification';
     parsed: ParsedInboundData;
     order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number];
-  }): Promise<{
-    deliveryIdToEnqueue: string | null;
-    outboxDeliveryIds: string[];
-    paidPaymentLinkPublicId: string | null;
-  }> {
+  }) {
     const paidAt = new Date();
+    const targetStatus = await this.resolveTargetMatchStatus(
+      params.tx,
+      params.merchantId,
+      params.order.totalAmountRial,
+    );
     const updatedOrder = await this.repo.markOrderPaid(params.tx, {
       orderId: params.order.id,
       merchantId: params.merchantId,
       inboundId: params.inboundId,
       paidAt,
+      targetStatus,
     });
     if (!updatedOrder) {
       throw new AppProblemException({
@@ -135,7 +210,6 @@ export class IngestService {
         detail: 'Order transitioned out of pending status concurrently',
       });
     }
-
     await this.repo.updateInboundStatus(params.tx, {
       inboundId: params.inboundId,
       matchStatus: 'matched',
@@ -145,26 +219,15 @@ export class IngestService {
       failureReason: null,
     });
     patchRequestContext({ orderId: params.order.id });
-
-    const plOutcome = await this.resolvePaymentLinkPaidInTx({
-      tx: params.tx,
-      order: params.order,
-      merchantId: params.merchantId,
-      inboundSource: params.inboundSource,
-      paidAt,
-    });
-    const deliveryIdToEnqueue = await this.maybeCreateLegacyPaidWebhookInTx({
+    return this.emitMatchedEffectsInTx({
       tx: params.tx,
       inboundId: params.inboundId,
       merchantId: params.merchantId,
+      inboundSource: params.inboundSource,
       paidAt,
+      targetStatus,
       order: params.order,
     });
-    return {
-      deliveryIdToEnqueue,
-      outboxDeliveryIds: plOutcome.outboxDeliveryIds,
-      paidPaymentLinkPublicId: plOutcome.publicId,
-    };
   }
 
   private async applyCandidatesInTx(params: {
@@ -182,6 +245,7 @@ export class IngestService {
         deliveryIdToEnqueue: string | null;
         outboxDeliveryIds: string[];
         paidPaymentLinkPublicId: string | null;
+        targetStatus: 'paid' | 'paid_review';
       }
     | { matched: false; candidatesCount: number; failureReason: string }
   > {
@@ -222,6 +286,7 @@ export class IngestService {
       deliveryIdToEnqueue: matchedOutcome.deliveryIdToEnqueue,
       outboxDeliveryIds: matchedOutcome.outboxDeliveryIds,
       paidPaymentLinkPublicId: matchedOutcome.paidPaymentLinkPublicId,
+      targetStatus: matchedOutcome.targetStatus,
     };
   }
 
@@ -319,6 +384,7 @@ export class IngestService {
       return this.markInvalidInboundInTx(tx, inboundId, parseResult.reason);
     }
 
+    const parsed = parseResult.parsed;
     const matchOutcome = await this.applyCandidatesInTx({
       tx,
       inboundId,
@@ -326,34 +392,54 @@ export class IngestService {
       cardId: device.cardId,
       inboundSource: input.source,
       bankTsIso: bankTsDate.toISOString(),
-      parsed: parseResult.parsed,
+      parsed,
     });
     if (matchOutcome.matched) {
       return {
-        response: { accepted: true, dedupe: false, match: true, inbound_id: inboundId, match_status: 'matched', order_id: matchOutcome.orderId },
+        response: {
+          accepted: true,
+          dedupe: false,
+          match: true,
+          inbound_id: inboundId,
+          match_status: 'matched',
+          order_id: matchOutcome.orderId,
+        },
         deliveryIdToEnqueue: matchOutcome.deliveryIdToEnqueue,
         outboxDeliveryIds: matchOutcome.outboxDeliveryIds,
         paidPaymentLinkPublicId: matchOutcome.paidPaymentLinkPublicId,
+        paidLinkStatus: matchOutcome.targetStatus,
         unmatchedNotification: null,
       };
     }
 
-    const unmatchedOutboxDeliveryIds = await this.recordUnmatchedOutboxIfRealTx({
+    return this.buildUnmatchedTxResult({
       tx,
       merchantId: device.merchantId,
       inboundId,
-      amountRial: parseResult.parsed.amountRial,
+      amountRial: parsed.amountRial,
       source: input.source,
+      candidatesCount: matchOutcome.candidatesCount,
     });
+  }
+
+  private async buildUnmatchedTxResult(params: {
+    tx: DbTx;
+    merchantId: string;
+    inboundId: string;
+    amountRial: number;
+    source: 'sms' | 'notification';
+    candidatesCount: number;
+  }): Promise<IngestTxResult> {
+    const outboxIds = await this.recordUnmatchedOutboxIfRealTx(params);
     return {
-      response: { accepted: true, dedupe: false, match: false, inbound_id: inboundId, match_status: 'unmatched', order_id: null },
+      response: { accepted: true, dedupe: false, match: false, inbound_id: params.inboundId, match_status: 'unmatched', order_id: null },
       deliveryIdToEnqueue: null,
-      outboxDeliveryIds: unmatchedOutboxDeliveryIds,
+      outboxDeliveryIds: outboxIds,
       paidPaymentLinkPublicId: null,
       unmatchedNotification: {
-        merchantId: device.merchantId,
-        entityId: inboundId,
-        summary: `Unmatched credit ${parseResult.parsed.amountRial} Rial (candidates=${matchOutcome.candidatesCount})`,
+        merchantId: params.merchantId,
+        entityId: params.inboundId,
+        summary: `Unmatched credit ${params.amountRial} Rial (candidates=${params.candidatesCount})`,
       },
     };
   }
@@ -405,7 +491,10 @@ export class IngestService {
     });
     await this.effects.enqueueWebhookDelivery(txResult.deliveryIdToEnqueue);
     await this.effects.enqueueWebhookDeliveries(txResult.outboxDeliveryIds, true);
-    await this.effects.publishPaymentLinkStatus(txResult.paidPaymentLinkPublicId, 'paid');
+    await this.effects.publishPaymentLinkStatus(
+      txResult.paidPaymentLinkPublicId,
+      txResult.paidLinkStatus ?? 'paid',
+    );
     if (txResult.unmatchedNotification) {
       await this.effects.notifyUnmatchedInbound(txResult.unmatchedNotification);
     }
@@ -584,6 +673,7 @@ export class IngestService {
       deliveryIdToEnqueue: null as string | null,
       outboxDeliveryIds: [] as string[],
       paidPaymentLinkPublicId: null as string | null,
+      paidLinkStatus: 'paid' as 'paid' | 'paid_review',
       auditBefore,
       auditAfter: { match_status: 'invalid', matched_order_id: null, failure_reason: reason },
     };
@@ -639,6 +729,9 @@ export class IngestService {
       deliveryIdToEnqueue: matchOutcome.matched ? matchOutcome.deliveryIdToEnqueue : null,
       outboxDeliveryIds: matchOutcome.matched ? matchOutcome.outboxDeliveryIds : [],
       paidPaymentLinkPublicId: matchOutcome.matched ? matchOutcome.paidPaymentLinkPublicId : null,
+      paidLinkStatus: matchOutcome.matched
+        ? matchOutcome.targetStatus
+        : ('paid' as 'paid' | 'paid_review'),
       auditBefore,
       auditAfter: { match_status: matchStatus, matched_order_id: orderId, failure_reason: failureReason },
     };
@@ -672,6 +765,7 @@ export class IngestService {
         deliveryIdToEnqueue: null as string | null,
         outboxDeliveryIds: [] as string[],
         paidPaymentLinkPublicId: null as string | null,
+        paidLinkStatus: 'paid' as 'paid' | 'paid_review',
         auditBefore: null as Record<string, unknown> | null,
         auditAfter: null as Record<string, unknown> | null,
       };
@@ -707,7 +801,10 @@ export class IngestService {
     }
     await this.effects.enqueueWebhookDelivery(txResult.deliveryIdToEnqueue);
     await this.effects.enqueueWebhookDeliveries(txResult.outboxDeliveryIds, true);
-    await this.effects.publishPaymentLinkStatus(txResult.paidPaymentLinkPublicId, 'paid');
+    await this.effects.publishPaymentLinkStatus(
+      txResult.paidPaymentLinkPublicId,
+      txResult.paidLinkStatus,
+    );
     return txResult.payload;
   }
 }

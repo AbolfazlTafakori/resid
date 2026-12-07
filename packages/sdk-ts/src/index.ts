@@ -99,6 +99,64 @@ export function constantTimeEqual(a: string, b: string): boolean {
   return crypto.timingSafeEqual(bufA, bufB);
 }
 
+export interface ReturnSigParams {
+  order_ref?: string | null;
+  orderRef?: string | null;
+  status?: string | null;
+  total_rial?: number | string | null;
+  totalRial?: number | string | null;
+  sig?: string | null;
+}
+
+/**
+ * Appends signed checkout return query params (?order_ref=&status=&total_rial=&sig=)
+ * using HMAC-SHA256 with the merchant's webhook secret.
+ */
+export function buildReturnUrl(
+  callbackUrl: string,
+  params: { orderRef: string; status: string; totalRial: number | string },
+  webhookSecret: string,
+): string {
+  const url = new URL(callbackUrl);
+  const totalStr = String(params.totalRial);
+  const canonical = `order_ref=${params.orderRef}&status=${params.status}&total_rial=${totalStr}`;
+  const sig = computeHmacSha256Hex(canonical, webhookSecret);
+  url.searchParams.set('order_ref', params.orderRef);
+  url.searchParams.set('status', params.status);
+  url.searchParams.set('total_rial', totalStr);
+  url.searchParams.set('sig', sig);
+  return url.toString();
+}
+
+/**
+ * Verifies the HMAC-SHA256 `sig` query parameter on a buyer return callback URL or params object.
+ */
+export function verifyReturnSig(input: string | URL | ReturnSigParams, webhookSecret: string): boolean {
+  if (!webhookSecret) return false;
+  let orderRef = '';
+  let status = '';
+  let totalRial = '';
+  let sig = '';
+
+  if (typeof input === 'string' || input instanceof URL) {
+    const url = typeof input === 'string' ? new URL(input, 'https://resid.local') : input;
+    orderRef = url.searchParams.get('order_ref') ?? '';
+    status = url.searchParams.get('status') ?? '';
+    totalRial = url.searchParams.get('total_rial') ?? '';
+    sig = url.searchParams.get('sig') ?? '';
+  } else {
+    orderRef = input.order_ref ?? input.orderRef ?? '';
+    status = input.status ?? '';
+    totalRial = String(input.total_rial ?? input.totalRial ?? '');
+    sig = input.sig ?? '';
+  }
+
+  if (!orderRef || !status || !totalRial || !sig) return false;
+  const canonical = `order_ref=${orderRef}&status=${status}&total_rial=${totalRial}`;
+  const expected = computeHmacSha256Hex(canonical, webhookSecret);
+  return constantTimeEqual(sig.trim().toLowerCase(), expected.toLowerCase());
+}
+
 function readHeaderCaseInsensitive(
   headers: Record<string, string | string[] | undefined>,
   name: string,

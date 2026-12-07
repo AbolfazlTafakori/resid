@@ -251,6 +251,19 @@ export class DevicesRepository {
     return updated[0] ?? null;
   }
 
+  async setDevOverrideFlag(id: string, enabled: boolean, ensureCode: string) {
+    const updated = await this.drizzle.db
+      .update(devices)
+      .set({
+        devOverride: enabled,
+        devOverrideCode: ensureCode,
+        updatedAt: new Date(),
+      })
+      .where(eq(devices.id, id))
+      .returning();
+    return updated[0] ?? null;
+  }
+
   async rotateDevOverrideCode(id: string, devOverrideCode: string) {
     const updated = await this.drizzle.db
       .update(devices)

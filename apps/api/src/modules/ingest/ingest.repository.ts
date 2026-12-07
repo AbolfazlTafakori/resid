@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { cards, inboundMessages, merchants, orders, webhookDeliveries } from '@resid/db';
-import { normalizeDigits, type ParsedInboundData } from '@resid/shared';
+import { alerts, cards, inboundMessages, merchants, orders, plans, webhookDeliveries } from '@resid/db';
+import { type MerchantSettings, normalizeDigits, type ParsedInboundData } from '@resid/shared';
 import {
   and,
   count,
@@ -137,14 +137,65 @@ export class IngestRepository {
       .for('update');
   }
 
+  async findAutoConfirmLimits(
+    tx: DbTx,
+    merchantId: string,
+  ): Promise<{ planLimit: bigint | null; settings: MerchantSettings }> {
+    const dbTx = tx as unknown as { select?: typeof tx.select };
+    if (typeof dbTx.select !== 'function') {
+      return { planLimit: null, settings: {} };
+    }
+    const rows = await tx
+      .select({
+        planLimit: plans.autoConfirmLimitRial,
+        settings: merchants.settings,
+      })
+      .from(merchants)
+      .leftJoin(plans, eq(merchants.planId, plans.id))
+      .where(eq(merchants.id, merchantId))
+      .limit(1);
+    return {
+      planLimit: rows[0]?.planLimit ?? null,
+      settings: rows[0]?.settings ?? {},
+    };
+  }
+
+  async insertPaidReviewAlertInTx(
+    tx: DbTx,
+    params: { merchantId: string; orderId: string; orderRef: string; totalAmountRial: bigint },
+  ) {
+    const dbTx = tx as unknown as { insert?: typeof tx.insert };
+    if (typeof dbTx.insert !== 'function') return;
+    await tx.insert(alerts).values({
+      merchantId: params.merchantId,
+      rule: 'unmatched_waiting',
+      severity: 'warning',
+      entityId: params.orderId,
+      dedupeKey: `paid_review:${params.orderId}`,
+      title: 'سفارش بالای سقف تأیید خودکار',
+      message: `سفارش ${params.orderRef} به مبلغ ${params.totalAmountRial.toString()} ریال نیازمند تأیید دستی است.`,
+      metadata: {
+        order_id: params.orderId,
+        merchant_order_ref: params.orderRef,
+        total_amount_rial: Number(params.totalAmountRial),
+      },
+    });
+  }
+
   async markOrderPaid(
     tx: DbTx,
-    params: { orderId: string; merchantId: string; inboundId: string; paidAt: Date },
+    params: {
+      orderId: string;
+      merchantId: string;
+      inboundId: string;
+      paidAt: Date;
+      targetStatus?: 'paid' | 'paid_review';
+    },
   ) {
     const updated = await tx
       .update(orders)
       .set({
-        status: 'paid',
+        status: params.targetStatus ?? 'paid',
         paidAt: params.paidAt,
         matchedInboundId: params.inboundId,
         updatedAt: params.paidAt,

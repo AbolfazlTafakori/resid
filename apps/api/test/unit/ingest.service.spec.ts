@@ -63,6 +63,8 @@ function makeIngestService(overrides: {
     updateInboundStatus: overrides.updateInboundStatus ?? vi.fn().mockResolvedValue(undefined),
     findMerchantWebhookUrl:
       overrides.findMerchantWebhookUrl ?? vi.fn().mockResolvedValue('https://shop.test/hook'),
+    findAutoConfirmLimits: vi.fn().mockResolvedValue({ planLimit: null, settings: {} }),
+    insertPaidReviewAlertInTx: vi.fn().mockResolvedValue(undefined),
     createWebhookDelivery:
       overrides.createWebhookDelivery ?? vi.fn().mockResolvedValue({ id: 'del-1' }),
     findById: overrides.findById ?? vi.fn().mockResolvedValue(null),
