@@ -1,0 +1,9 @@
+{
+  "extends": "@resid/tsconfig/nest.json",
+  "compilerOptions": {
+    "baseUrl": "./",
+    "outDir": "./dist",
+    "rootDir": "./"
+  },
+  "include": ["src/**/*.ts", "test/**/*.ts"]
+}

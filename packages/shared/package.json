@@ -1,0 +1,39 @@
+{
+  "name": "@resid/shared",
+  "version": "0.1.0",
+  "private": true,
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "default": "./dist/index.js"
+    },
+    "./server": {
+      "types": "./dist/server.d.ts",
+      "default": "./dist/server.js"
+    },
+    "./api-client": {
+      "types": "./dist/generated/client.d.ts",
+      "default": "./dist/generated/client.js"
+    }
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "lint": "eslint src",
+    "generate:client": "openapi-typescript openapi.json -o src/generated/api.ts"
+  },
+  "dependencies": {
+    "openapi-fetch": "^0.13.7",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@resid/eslint-config": "workspace:*",
+    "@resid/tsconfig": "workspace:*",
+    "@types/node": "^22.15.0",
+    "eslint": "^9.25.0",
+    "openapi-typescript": "^7.6.1",
+    "typescript": "^5.8.3"
+  }
+}

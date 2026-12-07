@@ -1,0 +1,226 @@
+'use client';
+
+import { useQuery } from '@tanstack/react-query';
+import { ExternalLink, Link2 } from 'lucide-react';
+import Link from 'next/link';
+import * as React from 'react';
+import { AdminShell } from '@/components/admin-shell';
+import { useMerchantScope } from '@/components/merchant-scope';
+import { PaginationControls } from '@/components/pagination-controls';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent } from '@/components/ui/card';
+import { CopyButton } from '@/components/ui/copy-button';
+import { Input } from '@/components/ui/input';
+import { TableSkeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { bffFetch } from '@/lib/api-client';
+import {
+  BANK_LABELS_FA,
+  formatJalaliDateTime,
+  formatToman,
+  ORDER_STATUS_FA,
+  toPersianDigits,
+} from '@/lib/format';
+
+interface PaymentLinkItem {
+  id: string;
+  order_id: string;
+  merchant_name: string;
+  order_ref: string;
+  base_amount_rial: number;
+  code: number;
+  total_amount_rial: number;
+  status: 'pending' | 'paid' | 'expired' | 'cancelled';
+  bank_code: string;
+  card_number_masked: string;
+  expires_at: string;
+  viewed_at: string | null;
+  paid_at: string | null;
+  inbound_source: string | null;
+  created_at: string;
+}
+
+const SOURCE_LABELS: Record<string, string> = {
+  sms: 'پیامک بانکی',
+  notification: 'اعلان اپ بانک',
+  manual: 'تایید دستی اپراتور',
+};
+
+function statusBadgeVariant(status: PaymentLinkItem['status']) {
+  switch (status) {
+    case 'paid':
+      return 'success' as const;
+    case 'pending':
+      return 'warning' as const;
+    case 'expired':
+    case 'cancelled':
+      return 'secondary' as const;
+  }
+}
+
+export default function PaymentLinksPage() {
+  const { merchantId } = useMerchantScope();
+  const [page, setPage] = React.useState(1);
+  const [status, setStatus] = React.useState('');
+  const [search, setSearch] = React.useState('');
+
+  const query = useQuery({
+    queryKey: ['admin-payment-links', merchantId, page, status, search],
+    queryFn: () => {
+      const qs = new URLSearchParams({ page: String(page), limit: '25' });
+      if (merchantId) qs.set('merchant_id', merchantId);
+      if (status) qs.set('status', status);
+      if (search.trim()) qs.set('search', search.trim());
+      return bffFetch<{ items: PaymentLinkItem[]; total: number }>(`payment-links?${qs.toString()}`);
+    },
+  });
+
+  const checkoutOrigin =
+    typeof window !== 'undefined' && window.location.port === '3000'
+      ? `${window.location.protocol}//${window.location.hostname}:3002`
+      : '';
+
+  const items = query.data?.items ?? [];
+
+  return (
+    <AdminShell
+      title="لینک‌های پرداخت"
+      subtitle="پیگیری وضعیت لینک‌های صادرشده برای ربات‌ها و وب‌سایت‌ها، بازدیدها و نرخ پرداخت"
+    >
+      <Card>
+        <CardContent className="pt-5">
+          <div className="mb-4 flex flex-wrap items-center gap-3">
+            <Input
+              className="max-w-xs"
+              placeholder="جستجو بر اساس شناسه لینک یا کد سفارش..."
+              value={search}
+              onChange={(e) => {
+                setSearch(e.target.value);
+                setPage(1);
+              }}
+            />
+            <select
+              aria-label="فیلتر وضعیت لینک"
+              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">همه وضعیت‌ها</option>
+              <option value="pending">در انتظار</option>
+              <option value="paid">پرداخت‌شده</option>
+              <option value="expired">منقضی</option>
+              <option value="cancelled">لغو شده</option>
+            </select>
+          </div>
+
+          <div className="min-h-[680px]">
+          {query.isLoading ? (
+            <TableSkeleton rows={6} cols={8} />
+          ) : items.length === 0 ? (
+            <div className="flex flex-col items-center justify-center py-12 text-center text-sm text-muted-foreground">
+              <Link2 className="mb-2 h-8 w-8 text-muted-foreground/60" />
+              <p>هیچ لینک پرداختی یافت نشد</p>
+            </div>
+          ) : (
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>تاریخ ایجاد</TableHead>
+                  <TableHead>شناسه لینک</TableHead>
+                  <TableHead>کد سفارش</TableHead>
+                  <TableHead>فروشنده</TableHead>
+                  <TableHead>مبلغ نهایی</TableHead>
+                  <TableHead>وضعیت</TableHead>
+                  <TableHead>زمان پرداخت / منبع</TableHead>
+                  <TableHead>عملیات</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {items.map((item) => {
+                  const linkUrl = `${checkoutOrigin}/p/${item.id}`;
+                  return (
+                    <TableRow key={item.id}>
+                      <TableCell className="text-xs tabular-nums">
+                        {formatJalaliDateTime(item.created_at)}
+                      </TableCell>
+                      <TableCell dir="ltr" className="text-end font-mono text-xs">
+                        <div className="flex items-center justify-end gap-1">
+                          <Link href={`/payment-links/${item.id}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
+                            {item.id.slice(0, 12)}…
+                          </Link>
+                          <CopyButton value={linkUrl} label="کپی آدرس" toastMessage="آدرس پرداخت کپی شد" size="icon" className="h-6 w-6" />
+                        </div>
+                      </TableCell>
+                      <TableCell dir="ltr" className="text-end font-mono text-xs">
+                        {item.order_ref}
+                      </TableCell>
+                      <TableCell className="text-xs">{item.merchant_name}</TableCell>
+                      <TableCell className="text-xs font-semibold tabular-nums">
+                        <div>{formatToman(item.total_amount_rial)}</div>
+                        <div className="text-[11px] font-normal text-muted-foreground">
+                          +{toPersianDigits(item.code)} ریال ({BANK_LABELS_FA[item.bank_code] ?? item.bank_code})
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <Badge variant={statusBadgeVariant(item.status)}>
+                          {ORDER_STATUS_FA[item.status] ?? item.status}
+                        </Badge>
+                      </TableCell>
+                      <TableCell className="text-xs">
+                        {item.paid_at ? (
+                          <div>
+                            <div className="tabular-nums">{formatJalaliDateTime(item.paid_at)}</div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {item.inbound_source ? (SOURCE_LABELS[item.inbound_source] ?? item.inbound_source) : '—'}
+                            </div>
+                          </div>
+                        ) : item.viewed_at ? (
+                          <span className="text-muted-foreground">مشاهده‌شده</span>
+                        ) : (
+                          <span className="text-muted-foreground">باز نشده</span>
+                        )}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1.5">
+                          <Button variant="outline" size="sm" asChild>
+                            <Link href={`/payment-links/${item.id}`}>جزئیات</Link>
+                          </Button>
+                          {checkoutOrigin && (
+                            <Button variant="ghost" size="icon" asChild>
+                              <a href={linkUrl} target="_blank" rel="noopener noreferrer" aria-label="باز کردن چک‌اوت">
+                                <ExternalLink className="h-3.5 w-3.5" />
+                              </a>
+                            </Button>
+                          )}
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  );
+                })}
+              </TableBody>
+            </Table>
+          )}
+          </div>
+
+          <PaginationControls
+            page={page}
+            limit={25}
+            total={query.data?.total ?? 0}
+            onPageChange={setPage}
+          />
+        </CardContent>
+      </Card>
+    </AdminShell>
+  );
+}

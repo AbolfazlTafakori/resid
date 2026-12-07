@@ -1,0 +1,4889 @@
+{
+  "openapi": "3.0.0",
+  "paths": {
+    "/v1/admin/alerts": {
+      "get": {
+        "operationId": "AlertsController_list",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List operational alerts and unread notification badge count",
+        "tags": [
+          "admin/alerts"
+        ]
+      }
+    },
+    "/v1/admin/alerts/{id}/read": {
+      "post": {
+        "operationId": "AlertsController_markRead",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Mark a single alert notification as read",
+        "tags": [
+          "admin/alerts"
+        ]
+      }
+    },
+    "/v1/admin/alerts/read-all": {
+      "post": {
+        "operationId": "AlertsController_markAllRead",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Mark all accessible alerts as read",
+        "tags": [
+          "admin/alerts"
+        ]
+      }
+    },
+    "/v1/admin/audit": {
+      "get": {
+        "operationId": "AuditController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "actor_user_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "entity",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "action",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List immutable audit log entries (supports CSV export)",
+        "tags": [
+          "admin/audit"
+        ]
+      }
+    },
+    "/v1/admin/auth/login": {
+      "post": {
+        "operationId": "AuthController_login",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Admin login with email, password, and optional TOTP",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/auth/refresh": {
+      "post": {
+        "operationId": "AuthController_refresh",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Refresh admin JWT session using httpOnly cookie or body token",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/auth/logout": {
+      "post": {
+        "operationId": "AuthController_logout",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshTokenDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Clear admin httpOnly session cookies and revoke session",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/auth/logout-all": {
+      "post": {
+        "operationId": "AuthController_logoutAll",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Revoke all active admin sessions across every browser/token",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/auth/me": {
+      "get": {
+        "operationId": "AuthController_me",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Get authenticated admin profile and merchant memberships",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/auth/change-password": {
+      "post": {
+        "operationId": "AuthController_changePassword",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePasswordDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Change admin password and clear must_change_password flag",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/auth/totp/setup": {
+      "post": {
+        "operationId": "AuthController_setupTotp",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Begin TOTP 2FA enrollment (returns secret + QR data URL)",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/auth/totp/verify": {
+      "post": {
+        "operationId": "AuthController_verifyTotp",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/VerifyTotpDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Verify 6-digit TOTP code and enable 2FA",
+        "tags": [
+          "admin/auth"
+        ]
+      }
+    },
+    "/v1/admin/merchants": {
+      "get": {
+        "operationId": "MerchantsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "suspended"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List merchants accessible to the admin user (supports CSV export)",
+        "tags": [
+          "admin/merchants"
+        ]
+      },
+      "post": {
+        "operationId": "MerchantsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMerchantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Create a new merchant and assign creator as owner",
+        "tags": [
+          "admin/merchants"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}": {
+      "get": {
+        "operationId": "MerchantsController_getOne",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Get merchant details",
+        "tags": [
+          "admin/merchants"
+        ]
+      },
+      "patch": {
+        "operationId": "MerchantsController_update",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMerchantDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Update merchant profile, webhook config, or settings",
+        "tags": [
+          "admin/merchants"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/suspend": {
+      "post": {
+        "operationId": "MerchantsController_suspend",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Suspend merchant",
+        "tags": [
+          "admin/merchants"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/activate": {
+      "post": {
+        "operationId": "MerchantsController_activate",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Activate merchant",
+        "tags": [
+          "admin/merchants"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/settings": {
+      "get": {
+        "operationId": "MerchantsController_getSettings",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Get merchant settings",
+        "tags": [
+          "admin/merchants"
+        ]
+      },
+      "patch": {
+        "operationId": "MerchantsController_updateSettings",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMerchantSettingsDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Update merchant settings",
+        "tags": [
+          "admin/merchants"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/users": {
+      "get": {
+        "operationId": "UsersController_list",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List users belonging to a merchant",
+        "tags": [
+          "admin/users"
+        ]
+      },
+      "post": {
+        "operationId": "UsersController_invite",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/InviteUserDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Invite or assign a user role on a merchant",
+        "tags": [
+          "admin/users"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/users/{userId}": {
+      "patch": {
+        "operationId": "UsersController_updateRole",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateUserRoleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Update a user role on a merchant",
+        "tags": [
+          "admin/users"
+        ]
+      },
+      "delete": {
+        "operationId": "UsersController_remove",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "userId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Remove a user from a merchant",
+        "tags": [
+          "admin/users"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/api-keys": {
+      "get": {
+        "operationId": "ApiKeysController_list",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List merchant API keys",
+        "tags": [
+          "admin/api-keys"
+        ]
+      },
+      "post": {
+        "operationId": "ApiKeysController_issue",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateApiKeyDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Issue a new scoped API key (returns secret once)",
+        "tags": [
+          "admin/api-keys"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/api-keys/{id}/rotate": {
+      "post": {
+        "operationId": "ApiKeysController_rotate",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Revoke existing API key and issue replacement with same scopes",
+        "tags": [
+          "admin/api-keys"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/api-keys/{id}/revoke": {
+      "post": {
+        "operationId": "ApiKeysController_revoke",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Revoke an API key immediately",
+        "tags": [
+          "admin/api-keys"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/cards": {
+      "get": {
+        "operationId": "CardsController_list",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "active",
+                "inactive"
+              ]
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List cards for a merchant (supports CSV export)",
+        "tags": [
+          "admin/cards"
+        ]
+      },
+      "post": {
+        "operationId": "CardsController_create",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Create a bank card for a merchant",
+        "tags": [
+          "admin/cards"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/cards/{id}": {
+      "patch": {
+        "operationId": "CardsController_update",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCardDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Update a bank card",
+        "tags": [
+          "admin/cards"
+        ]
+      },
+      "delete": {
+        "operationId": "CardsController_remove",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Soft-delete a bank card",
+        "tags": [
+          "admin/cards"
+        ]
+      }
+    },
+    "/v1/device/pair": {
+      "post": {
+        "operationId": "DevicesController_pair",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PairDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Pair an Android relay device using a one-time pairing code",
+        "tags": [
+          "Devices",
+          "device"
+        ]
+      }
+    },
+    "/v1/device/heartbeat": {
+      "post": {
+        "operationId": "DevicesController_heartbeat",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/HeartbeatDeviceDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "device-hmac": []
+          }
+        ],
+        "summary": "Report device telemetry and refresh allowed notification packages",
+        "tags": [
+          "Devices",
+          "device"
+        ]
+      }
+    },
+    "/v1/device/config": {
+      "get": {
+        "operationId": "DevicesController_getConfig",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "device-hmac": []
+          }
+        ],
+        "summary": "Fetch active device configuration and allowed packages",
+        "tags": [
+          "Devices",
+          "device"
+        ]
+      }
+    },
+    "/v1/device/rotate-secret": {
+      "post": {
+        "operationId": "DevicesController_rotateDeviceSecret",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "device-hmac": []
+          }
+        ],
+        "summary": "Rotate authenticated device HMAC secret without re-pairing",
+        "tags": [
+          "Devices",
+          "device"
+        ]
+      }
+    },
+    "/v1/admin/devices": {
+      "get": {
+        "operationId": "DevicesController_listAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "active",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List devices and health telemetry across accessible merchants",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/devices": {
+      "get": {
+        "operationId": "DevicesController_listForMerchant",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "active",
+                "disabled"
+              ]
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List devices for a specific merchant",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      },
+      "post": {
+        "operationId": "DevicesController_createPairing",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateDevicePairingDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Create a pending device and issue an expiring pairing code",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      }
+    },
+    "/v1/admin/devices/{id}/disable": {
+      "post": {
+        "operationId": "DevicesController_disable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Disable a paired device",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      }
+    },
+    "/v1/admin/devices/{id}/enable": {
+      "post": {
+        "operationId": "DevicesController_enable",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Re-enable a disabled device",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      }
+    },
+    "/v1/admin/devices/{id}/re-pair": {
+      "post": {
+        "operationId": "DevicesController_rePair",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Reset device credentials and issue a fresh 8-digit pairing code",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      }
+    },
+    "/v1/admin/devices/{id}/diagnostics": {
+      "get": {
+        "operationId": "DevicesController_getDiagnosticBundle",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Export diagnostic JSON bundle for a device including recent events",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      }
+    },
+    "/v1/admin/devices/{id}/dev-override/rotate": {
+      "post": {
+        "operationId": "DevicesController_rotateDevOverrideCode",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Rotate 32-char owner developer HTTP override code and reset flag",
+        "tags": [
+          "Devices",
+          "admin/devices"
+        ]
+      }
+    },
+    "/v1/admin/bank-patterns": {
+      "get": {
+        "operationId": "BankPatternsController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "bank_code",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "active",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List bank regex parser patterns (supports CSV export)",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      },
+      "post": {
+        "operationId": "BankPatternsController_create",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBankPatternDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Create a new bank SMS/notification parser pattern",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-patterns/{id}": {
+      "patch": {
+        "operationId": "BankPatternsController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateBankPatternDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Update a bank pattern (auto-increments version and hot-reloads)",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      },
+      "delete": {
+        "operationId": "BankPatternsController_remove",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Delete a bank pattern and hot-reload cache",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-patterns/test": {
+      "post": {
+        "operationId": "BankPatternsController_test",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TestBankPatternDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Test a regex + field extraction config against sample SMS text",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-patterns/{id}/samples": {
+      "post": {
+        "operationId": "BankPatternsController_addSample",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AddBankPatternSampleDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Append a verified SMS/notification sample to a bank pattern",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-patterns/reload": {
+      "post": {
+        "operationId": "BankPatternsController_reload",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Force hot-reload active bank patterns and senders cache",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-senders": {
+      "get": {
+        "operationId": "BankPatternsController_listSenders",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List registered bank SMS senders",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      },
+      "post": {
+        "operationId": "BankPatternsController_addSender",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateBankSenderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Add a bank SMS sender mapping",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-senders/{bankCode}/{sender}": {
+      "delete": {
+        "operationId": "BankPatternsController_deleteSender",
+        "parameters": [
+          {
+            "name": "bankCode",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "sender",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Delete a bank SMS sender mapping",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-packages": {
+      "get": {
+        "operationId": "BankPatternsController_listPackages",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List allowed bank Android app notification packages",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      },
+      "post": {
+        "operationId": "BankPatternsController_upsertPackage",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Add or update a bank Android notification package",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/admin/bank-packages/{id}": {
+      "patch": {
+        "operationId": "BankPatternsController_updatePackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Toggle or edit an allowed bank Android package",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      },
+      "delete": {
+        "operationId": "BankPatternsController_deletePackage",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Delete a bank Android package entry",
+        "tags": [
+          "admin/bank-patterns"
+        ]
+      }
+    },
+    "/v1/orders": {
+      "post": {
+        "operationId": "OrdersController_reserve",
+        "parameters": [
+          {
+            "name": "x-idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateOrderDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateOrderResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Reserve a unique Rial payment amount for an order",
+        "tags": [
+          "Orders",
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/{id}": {
+      "get": {
+        "operationId": "OrdersController_getOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Get order detail and timeline for merchant",
+        "tags": [
+          "Orders",
+          "orders"
+        ]
+      }
+    },
+    "/v1/orders/{id}/cancel": {
+      "post": {
+        "operationId": "OrdersController_cancel",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Cancel a pending order",
+        "tags": [
+          "Orders",
+          "orders"
+        ]
+      }
+    },
+    "/v1/admin/orders": {
+      "get": {
+        "operationId": "OrdersController_listAdmin",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "paid",
+                "expired",
+                "cooling",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "card_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "amount_rial",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "min_amount_rial",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "max_amount_rial",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "number"
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List paginated orders with server-side filters and CSV export",
+        "tags": [
+          "Orders",
+          "admin/orders"
+        ]
+      }
+    },
+    "/v1/admin/orders/summary": {
+      "get": {
+        "operationId": "OrdersController_summary",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Get aggregated dashboard KPIs in Rial",
+        "tags": [
+          "Orders",
+          "admin/orders"
+        ]
+      }
+    },
+    "/v1/admin/orders/{id}": {
+      "get": {
+        "operationId": "OrdersController_getAdminDetail",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Get full order detail, timeline, and matched inbound message",
+        "tags": [
+          "Orders",
+          "admin/orders"
+        ]
+      }
+    },
+    "/v1/admin/orders/{id}/cancel": {
+      "post": {
+        "operationId": "OrdersController_cancelAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Cancel a pending order from the admin panel",
+        "tags": [
+          "Orders",
+          "admin/orders"
+        ]
+      }
+    },
+    "/v1/payment-links": {
+      "post": {
+        "operationId": "PaymentLinksController_create",
+        "parameters": [
+          {
+            "name": "x-idempotency-key",
+            "required": true,
+            "in": "header",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-Idempotency-Key",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentLinkDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreatePaymentLinkResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Create a checkout payment link and reserve a unique Rial order",
+        "tags": [
+          "PaymentLinks",
+          "payment-links"
+        ]
+      },
+      "get": {
+        "operationId": "PaymentLinksController_listMerchant",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "paid",
+                "expired",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "List paginated payment links for merchant",
+        "tags": [
+          "PaymentLinks",
+          "payment-links"
+        ]
+      }
+    },
+    "/v1/payment-links/{id}": {
+      "get": {
+        "operationId": "PaymentLinksController_getMerchantOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Get payment link detail, events timeline, and deliveries",
+        "tags": [
+          "PaymentLinks",
+          "payment-links"
+        ]
+      }
+    },
+    "/v1/payment-links/{id}/status": {
+      "get": {
+        "operationId": "PaymentLinksController_getMerchantStatus",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Lightweight payment link status polling endpoint for bots",
+        "tags": [
+          "PaymentLinks",
+          "payment-links"
+        ]
+      }
+    },
+    "/v1/payment-links/{id}/cancel": {
+      "post": {
+        "operationId": "PaymentLinksController_cancelMerchant",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Cancel a pending payment link and its reserved order",
+        "tags": [
+          "PaymentLinks",
+          "payment-links"
+        ]
+      }
+    },
+    "/v1/public/payment-links/{id}": {
+      "get": {
+        "operationId": "PaymentLinksController_getPublic",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public rate-limited checkout view of a payment link (no PII/secrets)",
+        "tags": [
+          "PaymentLinks",
+          "public"
+        ]
+      }
+    },
+    "/v1/public/payment-links/{id}/poll": {
+      "get": {
+        "operationId": "PaymentLinksController_pollPublic",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Public long-poll status endpoint (returns on change or 204 after 25s)",
+        "tags": [
+          "PaymentLinks",
+          "public"
+        ]
+      }
+    },
+    "/v1/admin/payment-links": {
+      "get": {
+        "operationId": "PaymentLinksController_listAdmin",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "paid",
+                "expired",
+                "cancelled"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "PaymentLinks",
+          "admin/payment-links"
+        ]
+      }
+    },
+    "/v1/admin/payment-links/{id}": {
+      "get": {
+        "operationId": "PaymentLinksController_getAdminOne",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "PaymentLinks",
+          "admin/payment-links"
+        ]
+      }
+    },
+    "/v1/admin/payment-links/{id}/cancel": {
+      "post": {
+        "operationId": "PaymentLinksController_cancelAdmin",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "PaymentLinks",
+          "admin/payment-links"
+        ]
+      }
+    },
+    "/v1/admin/payment-links/{id}/simulate": {
+      "post": {
+        "operationId": "PaymentLinksController_simulatePayment",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Env-gated sandbox helper injecting matching synthetic SMS via ingest",
+        "tags": [
+          "PaymentLinks",
+          "admin/payment-links"
+        ]
+      }
+    },
+    "/v1/admin/system/features": {
+      "get": {
+        "operationId": "PaymentLinksController_getAdminFeatures",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "PaymentLinks",
+          "admin/payment-links"
+        ]
+      }
+    },
+    "/v1/ingest": {
+      "post": {
+        "operationId": "IngestController_ingest",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IngestMessageDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/IngestResponseDto"
+                }
+              }
+            }
+          }
+        },
+        "security": [
+          {
+            "device-hmac": []
+          }
+        ],
+        "summary": "Ingest raw bank SMS or notification from an authenticated device",
+        "tags": [
+          "Ingest",
+          "ingest"
+        ]
+      }
+    },
+    "/v1/admin/inbound": {
+      "get": {
+        "operationId": "IngestController_listAdmin",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "match_status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "new",
+                "matched",
+                "unmatched",
+                "ignored",
+                "invalid"
+              ]
+            }
+          },
+          {
+            "name": "source",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "sms",
+                "notification"
+              ]
+            }
+          },
+          {
+            "name": "search",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "from",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "to",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List raw inbound messages and parsed JSON side by side",
+        "tags": [
+          "Ingest",
+          "admin/inbound"
+        ]
+      }
+    },
+    "/v1/admin/inbound/{id}/raw": {
+      "get": {
+        "operationId": "IngestController_getRaw",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Retrieve full raw stored inbound payload for dispute verification (audited)",
+        "tags": [
+          "Ingest",
+          "admin/inbound"
+        ]
+      }
+    },
+    "/v1/admin/inbound/{id}/fix-context": {
+      "get": {
+        "operationId": "IngestController_getFixContext",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Load bank hints, active patterns, and pending order candidates for inline fix-it UI",
+        "tags": [
+          "Ingest",
+          "admin/inbound"
+        ]
+      }
+    },
+    "/v1/admin/inbound/{id}/replay": {
+      "post": {
+        "operationId": "IngestController_replay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Re-parse stored inbound message with latest patterns and attempt matching (audited)",
+        "tags": [
+          "Ingest",
+          "admin/inbound"
+        ]
+      }
+    },
+    "/v1/admin/webhooks": {
+      "get": {
+        "operationId": "WebhooksController_listAll",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "sent",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "event",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payment_link_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List webhook deliveries across accessible merchants",
+        "tags": [
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/admin/merchants/{merchantId}/webhooks": {
+      "get": {
+        "operationId": "WebhooksController_listForMerchant",
+        "parameters": [
+          {
+            "name": "merchantId",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "status",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "pending",
+                "sent",
+                "failed"
+              ]
+            }
+          },
+          {
+            "name": "event",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "event_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "payment_link_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List webhook deliveries for a specific merchant",
+        "tags": [
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/admin/webhooks/{id}/replay": {
+      "post": {
+        "operationId": "WebhooksController_replay",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Replay an outbound webhook delivery via BullMQ",
+        "tags": [
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks": {
+      "get": {
+        "operationId": "WebhookEndpointsController_listMerchantEndpoints",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "List registered webhook endpoints for merchant",
+        "tags": [
+          "WebhookEndpoints",
+          "webhooks"
+        ]
+      },
+      "post": {
+        "operationId": "WebhookEndpointsController_createMerchantEndpoint",
+        "parameters": [],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateWebhookEndpointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Register a webhook endpoint and generate a signing secret (shown once)",
+        "tags": [
+          "WebhookEndpoints",
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{id}": {
+      "patch": {
+        "operationId": "WebhookEndpointsController_updateMerchantEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWebhookEndpointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Update or rotate secret of a webhook endpoint",
+        "tags": [
+          "WebhookEndpoints",
+          "webhooks"
+        ]
+      },
+      "delete": {
+        "operationId": "WebhookEndpointsController_deleteMerchantEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Delete a webhook endpoint",
+        "tags": [
+          "WebhookEndpoints",
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/webhooks/{id}/test": {
+      "post": {
+        "operationId": "WebhookEndpointsController_testMerchantEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Dispatch a sample signed webhook.test event to endpoint",
+        "tags": [
+          "WebhookEndpoints",
+          "webhooks"
+        ]
+      }
+    },
+    "/v1/events": {
+      "get": {
+        "operationId": "WebhookEndpointsController_listMerchantEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "List immutable outbox events for merchant",
+        "tags": [
+          "WebhookEndpoints",
+          "events"
+        ]
+      }
+    },
+    "/v1/events/{id}/replay": {
+      "post": {
+        "operationId": "WebhookEndpointsController_replayMerchantEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "merchant-hmac": []
+          }
+        ],
+        "summary": "Re-enqueue all webhook deliveries for a specific event",
+        "tags": [
+          "WebhookEndpoints",
+          "events"
+        ]
+      }
+    },
+    "/v1/admin/webhook-endpoints": {
+      "get": {
+        "operationId": "WebhookEndpointsController_listAdminEndpoints",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "WebhookEndpoints",
+          "admin/webhooks"
+        ]
+      },
+      "post": {
+        "operationId": "WebhookEndpointsController_createAdminEndpoint",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "WebhookEndpoints",
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/admin/webhook-endpoints/{id}": {
+      "patch": {
+        "operationId": "WebhookEndpointsController_updateAdminEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateWebhookEndpointDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "WebhookEndpoints",
+          "admin/webhooks"
+        ]
+      },
+      "delete": {
+        "operationId": "WebhookEndpointsController_deleteAdminEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "WebhookEndpoints",
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/admin/webhook-endpoints/{id}/test": {
+      "post": {
+        "operationId": "WebhookEndpointsController_testAdminEndpoint",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "WebhookEndpoints",
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/admin/events": {
+      "get": {
+        "operationId": "WebhookEndpointsController_listAdminEvents",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "WebhookEndpoints",
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/admin/events/{id}/replay": {
+      "post": {
+        "operationId": "WebhookEndpointsController_replayAdminEvent",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "tags": [
+          "WebhookEndpoints",
+          "admin/webhooks"
+        ]
+      }
+    },
+    "/v1/admin/unmatched": {
+      "get": {
+        "operationId": "UnmatchedController_list",
+        "parameters": [
+          {
+            "name": "page",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 1,
+              "type": "number"
+            }
+          },
+          {
+            "name": "limit",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": 25,
+              "type": "number"
+            }
+          },
+          {
+            "name": "merchant_id",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "include_invalid",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "default": true,
+              "type": "boolean"
+            }
+          },
+          {
+            "name": "export",
+            "required": false,
+            "in": "query",
+            "schema": {
+              "type": "string",
+              "enum": [
+                "csv"
+              ]
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List unmatched/invalid inbound messages queue (CSV export supported)",
+        "tags": [
+          "admin/unmatched"
+        ]
+      }
+    },
+    "/v1/admin/unmatched/{id}/confirm": {
+      "post": {
+        "operationId": "UnmatchedController_confirm",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConfirmUnmatchedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Manually confirm an unmatched inbound message against an order",
+        "tags": [
+          "admin/unmatched"
+        ]
+      }
+    },
+    "/v1/admin/unmatched/{id}/ignore": {
+      "post": {
+        "operationId": "UnmatchedController_ignore",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IgnoreUnmatchedDto"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Mark an unmatched inbound message as ignored with optional reason",
+        "tags": [
+          "admin/unmatched"
+        ]
+      }
+    },
+    "/v1/app/latest": {
+      "get": {
+        "operationId": "AppReleasesController_latest",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "device-hmac": []
+          }
+        ],
+        "summary": "Check latest published Android APK release metadata",
+        "tags": [
+          "AppReleases",
+          "app"
+        ]
+      }
+    },
+    "/v1/app/download/{id}": {
+      "get": {
+        "operationId": "AppReleasesController_download",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "summary": "Download APK binary using a short-lived signed token",
+        "tags": [
+          "AppReleases",
+          "app"
+        ]
+      }
+    },
+    "/v1/admin/app-releases": {
+      "get": {
+        "operationId": "AppReleasesController_listAdmin",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "List published Android APK releases",
+        "tags": [
+          "AppReleases",
+          "admin/app-releases"
+        ]
+      },
+      "post": {
+        "operationId": "AppReleasesController_publish",
+        "parameters": [],
+        "responses": {
+          "201": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Upload and publish a new signed Android APK release",
+        "tags": [
+          "AppReleases",
+          "admin/app-releases"
+        ]
+      }
+    },
+    "/v1/admin/app-releases/{id}": {
+      "patch": {
+        "operationId": "AppReleasesController_update",
+        "parameters": [
+          {
+            "name": "id",
+            "required": true,
+            "in": "path",
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "resid_access_token": []
+          }
+        ],
+        "summary": "Update release flags (active/force/min_supported_version_code/notes)",
+        "tags": [
+          "AppReleases",
+          "admin/app-releases"
+        ]
+      }
+    },
+    "/healthz": {
+      "get": {
+        "operationId": "HealthController_healthz",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Liveness probe",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/readyz": {
+      "get": {
+        "operationId": "HealthController_readyz",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ReadyStatusDto"
+                }
+              }
+            }
+          }
+        },
+        "summary": "Readiness probe checking PostgreSQL and Redis",
+        "tags": [
+          "health"
+        ]
+      }
+    },
+    "/metrics": {
+      "get": {
+        "operationId": "HealthController_metrics",
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": ""
+          }
+        },
+        "security": [
+          {
+            "metrics-token": []
+          }
+        ],
+        "summary": "Prometheus metrics endpoint (protected by internal token)",
+        "tags": [
+          "health"
+        ]
+      }
+    }
+  },
+  "info": {
+    "title": "Resid Payment Gateway API",
+    "description": "Automated card-to-card payment confirmation gateway (Rial-only integer accounting, UTC timestamps)",
+    "version": "1.0.0",
+    "contact": {}
+  },
+  "tags": [],
+  "servers": [],
+  "components": {
+    "securitySchemes": {
+      "merchant-hmac": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Api-Id"
+      },
+      "device-hmac": {
+        "type": "apiKey",
+        "in": "header",
+        "name": "X-Device-Id"
+      },
+      "cookie": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "resid_access_token"
+      },
+      "metrics-token": {
+        "scheme": "bearer",
+        "bearerFormat": "JWT",
+        "type": "http"
+      }
+    },
+    "schemas": {
+      "LoginDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "admin@resid.local"
+          },
+          "password": {
+            "type": "string",
+            "example": "StrongPass123!"
+          },
+          "totp_code": {
+            "type": "string",
+            "example": "123456"
+          },
+          "remember_me": {
+            "type": "boolean",
+            "default": false
+          }
+        },
+        "required": [
+          "email",
+          "password"
+        ]
+      },
+      "RefreshTokenDto": {
+        "type": "object",
+        "properties": {
+          "refresh_token": {
+            "type": "string"
+          }
+        }
+      },
+      "ChangePasswordDto": {
+        "type": "object",
+        "properties": {
+          "current_password": {
+            "type": "string"
+          },
+          "new_password": {
+            "type": "string",
+            "minLength": 10
+          }
+        },
+        "required": [
+          "current_password",
+          "new_password"
+        ]
+      },
+      "VerifyTotpDto": {
+        "type": "object",
+        "properties": {
+          "code": {
+            "type": "string",
+            "example": "123456"
+          }
+        },
+        "required": [
+          "code"
+        ]
+      },
+      "CreateMerchantDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "example": "فروشگاه نمونه"
+          },
+          "slug": {
+            "type": "string",
+            "example": "sample-shop"
+          },
+          "webhook_url": {
+            "type": "object",
+            "nullable": true,
+            "example": "https://shop.ir/webhooks/resid"
+          },
+          "settings": {
+            "type": "object"
+          }
+        },
+        "required": [
+          "name",
+          "slug"
+        ]
+      },
+      "UpdateMerchantDto": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "suspended"
+            ]
+          },
+          "webhook_url": {
+            "type": "object",
+            "nullable": true
+          },
+          "rotate_webhook_secret": {
+            "type": "boolean"
+          },
+          "settings": {
+            "type": "object"
+          }
+        }
+      },
+      "UpdateMerchantSettingsDto": {
+        "type": "object",
+        "properties": {
+          "rateLimitPerMin": {
+            "type": "number",
+            "example": 60
+          },
+          "orderTtlMinutes": {
+            "type": "number",
+            "example": 15
+          },
+          "cooldownMinutes": {
+            "type": "number",
+            "example": 45
+          },
+          "allowedNotificationPackages": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        }
+      },
+      "InviteUserDto": {
+        "type": "object",
+        "properties": {
+          "email": {
+            "type": "string",
+            "example": "operator@shop.ir"
+          },
+          "password": {
+            "type": "string",
+            "example": "TempPass1234!"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "support"
+            ]
+          }
+        },
+        "required": [
+          "email",
+          "password",
+          "role"
+        ]
+      },
+      "UpdateUserRoleDto": {
+        "type": "object",
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "owner",
+              "admin",
+              "support"
+            ]
+          }
+        },
+        "required": [
+          "role"
+        ]
+      },
+      "CreateApiKeyDto": {
+        "type": "object",
+        "properties": {
+          "scopes": {
+            "example": [
+              "orders:read",
+              "orders:write"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "expires_at": {
+            "type": "object",
+            "nullable": true
+          }
+        },
+        "required": [
+          "scopes"
+        ]
+      },
+      "CreateCardDto": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string",
+            "example": "melli"
+          },
+          "card_number_masked": {
+            "type": "string",
+            "example": "6037-99**-****-1234"
+          },
+          "sheba": {
+            "type": "string",
+            "example": "IR060170000000100324200001"
+          },
+          "owner_name": {
+            "type": "string",
+            "example": "فروشگاه نمونه"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          }
+        },
+        "required": [
+          "bank_code",
+          "card_number_masked",
+          "sheba",
+          "owner_name"
+        ]
+      },
+      "UpdateCardDto": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string"
+          },
+          "card_number_masked": {
+            "type": "string"
+          },
+          "sheba": {
+            "type": "string"
+          },
+          "owner_name": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "active",
+              "inactive"
+            ]
+          }
+        }
+      },
+      "PairDeviceDto": {
+        "type": "object",
+        "properties": {
+          "pairing_code": {
+            "type": "string",
+            "example": "83920144",
+            "description": "8-digit single-use pairing code"
+          },
+          "device_uuid": {
+            "type": "string",
+            "example": "android-pixel7-001"
+          },
+          "label": {
+            "type": "string"
+          },
+          "merchant_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "app_version": {
+            "type": "string"
+          },
+          "version_code": {
+            "type": "number"
+          },
+          "sim_label": {
+            "type": "string"
+          },
+          "model": {
+            "type": "string"
+          },
+          "manufacturer": {
+            "type": "string"
+          },
+          "android_version": {
+            "type": "string"
+          },
+          "dev_override": {
+            "type": "boolean",
+            "example": false
+          },
+          "dev_override_code": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32
+          }
+        },
+        "required": [
+          "pairing_code",
+          "device_uuid"
+        ]
+      },
+      "HeartbeatDeviceDto": {
+        "type": "object",
+        "properties": {
+          "battery": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100,
+            "example": 88
+          },
+          "network": {
+            "type": "string",
+            "example": "wifi"
+          },
+          "notif_access": {
+            "type": "boolean",
+            "example": true
+          },
+          "app_version": {
+            "type": "string",
+            "example": "1.0.0"
+          },
+          "version_code": {
+            "type": "number",
+            "example": 12
+          },
+          "version_name": {
+            "type": "string",
+            "example": "1.0.0"
+          },
+          "model": {
+            "type": "string",
+            "example": "Redmi Note 12"
+          },
+          "android_version": {
+            "type": "string",
+            "example": "14"
+          },
+          "manufacturer": {
+            "type": "string",
+            "example": "Xiaomi"
+          },
+          "battery_optimized": {
+            "type": "boolean",
+            "example": false
+          },
+          "exact_alarm": {
+            "type": "boolean",
+            "example": true
+          },
+          "sim_count": {
+            "type": "number",
+            "example": 2
+          },
+          "queue_depth": {
+            "type": "number",
+            "minimum": 0,
+            "maximum": 100000,
+            "example": 0
+          },
+          "last_sms_at": {
+            "type": "object",
+            "nullable": true,
+            "format": "date-time"
+          },
+          "dev_override": {
+            "type": "boolean",
+            "example": false
+          },
+          "dev_override_code": {
+            "type": "string",
+            "minLength": 32,
+            "maxLength": 32
+          },
+          "recent_events": {
+            "type": "array"
+          }
+        },
+        "required": [
+          "battery",
+          "network",
+          "notif_access",
+          "app_version"
+        ]
+      },
+      "CreateDevicePairingDto": {
+        "type": "object",
+        "properties": {
+          "card_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "label": {
+            "type": "string",
+            "example": "گوشی صندوق ۱"
+          },
+          "sim_label": {
+            "type": "object",
+            "nullable": true,
+            "example": "Irancell SIM1"
+          }
+        },
+        "required": [
+          "card_id",
+          "label"
+        ]
+      },
+      "CreateBankPatternDto": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string",
+            "example": "melli"
+          },
+          "priority": {
+            "type": "number",
+            "example": 10
+          },
+          "regex": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object",
+            "example": {
+              "amountGroup": 2,
+              "unitGroup": 3,
+              "cardLast4Group": 1,
+              "amountUnit": "rial",
+              "creditKeywords": [
+                "واریز",
+                "انتقال به کارت"
+              ],
+              "debitKeywords": [
+                "برداشت",
+                "انتقال از"
+              ]
+            }
+          },
+          "active": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "bank_code",
+          "priority",
+          "regex",
+          "fields",
+          "active"
+        ]
+      },
+      "UpdateBankPatternDto": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string"
+          },
+          "priority": {
+            "type": "number"
+          },
+          "regex": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object"
+          },
+          "active": {
+            "type": "boolean"
+          }
+        }
+      },
+      "TestBankPatternDto": {
+        "type": "object",
+        "properties": {
+          "regex": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object"
+          },
+          "sample_text": {
+            "type": "string",
+            "example": "بانک ملی ایران\nانتقال به کارت *1234\nمبلغ: ۱۰,۰۴۵ ریال"
+          },
+          "bank_code": {
+            "type": "string",
+            "example": "melli"
+          }
+        },
+        "required": [
+          "regex",
+          "fields",
+          "sample_text"
+        ]
+      },
+      "AddBankPatternSampleDto": {
+        "type": "object",
+        "properties": {
+          "sample_text": {
+            "type": "string",
+            "example": "بانک ملی ایران\nواریز مبلغ 10,045 ریال\nکارت *1234"
+          }
+        },
+        "required": [
+          "sample_text"
+        ]
+      },
+      "CreateBankSenderDto": {
+        "type": "object",
+        "properties": {
+          "bank_code": {
+            "type": "string",
+            "example": "melli"
+          },
+          "sender": {
+            "type": "string",
+            "example": "BankMelli"
+          }
+        },
+        "required": [
+          "bank_code",
+          "sender"
+        ]
+      },
+      "CreateOrderDto": {
+        "type": "object",
+        "properties": {
+          "merchant_order_ref": {
+            "type": "string",
+            "example": "INV-1001"
+          },
+          "base_amount_rial": {
+            "type": "number",
+            "example": 10000
+          },
+          "card_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          }
+        },
+        "required": [
+          "merchant_order_ref",
+          "base_amount_rial"
+        ]
+      },
+      "CreateOrderResponseDto": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "total_amount_rial": {
+            "type": "number",
+            "example": 10045
+          },
+          "code": {
+            "type": "number",
+            "example": 45
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "card_number_masked": {
+            "type": "string",
+            "example": "6037-99**-****-1234"
+          }
+        },
+        "required": [
+          "order_id",
+          "total_amount_rial",
+          "code",
+          "expires_at",
+          "card_number_masked"
+        ]
+      },
+      "CreatePaymentLinkDto": {
+        "type": "object",
+        "properties": {
+          "base_amount_rial": {
+            "type": "number",
+            "example": 10000
+          },
+          "order_ref": {
+            "type": "string",
+            "example": "TG-INV-2041"
+          },
+          "callback_url": {
+            "type": "string",
+            "example": "https://shop.example.ir/paid"
+          },
+          "customer_ref": {
+            "type": "string",
+            "example": "tg_user_918273"
+          },
+          "metadata": {
+            "type": "object",
+            "additionalProperties": true
+          },
+          "ttl_seconds": {
+            "type": "number",
+            "example": 900,
+            "minimum": 60,
+            "maximum": 3600,
+            "default": 900
+          },
+          "card_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "base_amount_rial"
+        ]
+      },
+      "CreatePaymentLinkResponseDto": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "example": "K9vP2mNxQ8rT4wYb7cJd3fGh"
+          },
+          "url": {
+            "type": "string",
+            "example": "https://pay.resid.ir/p/K9vP2mNxQ8rT4wYb7cJd3fGh"
+          },
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "order_ref": {
+            "type": "string",
+            "example": "TG-INV-2041"
+          },
+          "base_amount_rial": {
+            "type": "number",
+            "example": 10000
+          },
+          "total_amount_rial": {
+            "type": "number",
+            "example": 10182
+          },
+          "code": {
+            "type": "number",
+            "example": 182
+          },
+          "expires_at": {
+            "type": "string"
+          },
+          "card_number_masked": {
+            "type": "string",
+            "example": "6037-99**-****-1234"
+          }
+        },
+        "required": [
+          "id",
+          "url",
+          "order_id",
+          "order_ref",
+          "base_amount_rial",
+          "total_amount_rial",
+          "code",
+          "expires_at",
+          "card_number_masked"
+        ]
+      },
+      "IngestMessageDto": {
+        "type": "object",
+        "properties": {
+          "source": {
+            "type": "string",
+            "enum": [
+              "sms",
+              "notification"
+            ]
+          },
+          "sender": {
+            "type": "string",
+            "example": "BankMelli"
+          },
+          "package_name": {
+            "type": "object",
+            "nullable": true,
+            "example": null
+          },
+          "body": {
+            "type": "string",
+            "example": "بانک ملی ایران\nانتقال به کارت *1234\nمبلغ: 10,045 ریال"
+          },
+          "bank_ts": {
+            "type": "string",
+            "example": "2026-12-06T07:00:00.000Z"
+          }
+        },
+        "required": [
+          "source",
+          "sender",
+          "body",
+          "bank_ts"
+        ]
+      },
+      "IngestResponseDto": {
+        "type": "object",
+        "properties": {
+          "accepted": {
+            "type": "boolean"
+          },
+          "dedupe": {
+            "type": "boolean"
+          },
+          "match": {
+            "type": "boolean"
+          },
+          "inbound_id": {
+            "type": "string",
+            "format": "uuid"
+          },
+          "match_status": {
+            "type": "string",
+            "enum": [
+              "new",
+              "matched",
+              "unmatched",
+              "ignored",
+              "invalid"
+            ]
+          },
+          "order_id": {
+            "type": "object",
+            "nullable": true,
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "accepted",
+          "dedupe",
+          "match",
+          "inbound_id",
+          "match_status"
+        ]
+      },
+      "CreateWebhookEndpointDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string",
+            "example": "https://bot.example.ir/webhooks/resid"
+          },
+          "events": {
+            "example": [
+              "payment_link.paid",
+              "payment_link.expired"
+            ],
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "string",
+            "example": "Telegram Shop Bot"
+          },
+          "active": {
+            "type": "boolean",
+            "default": true
+          }
+        },
+        "required": [
+          "url"
+        ]
+      },
+      "UpdateWebhookEndpointDto": {
+        "type": "object",
+        "properties": {
+          "url": {
+            "type": "string"
+          },
+          "events": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          },
+          "description": {
+            "type": "object",
+            "nullable": true
+          },
+          "active": {
+            "type": "boolean"
+          },
+          "rotate_secret": {
+            "type": "boolean"
+          }
+        }
+      },
+      "ConfirmUnmatchedDto": {
+        "type": "object",
+        "properties": {
+          "order_id": {
+            "type": "string",
+            "format": "uuid"
+          }
+        },
+        "required": [
+          "order_id"
+        ]
+      },
+      "IgnoreUnmatchedDto": {
+        "type": "object",
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 255
+          }
+        }
+      },
+      "HealthStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ok"
+          },
+          "timestamp": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "timestamp"
+        ]
+      },
+      "ReadyStatusDto": {
+        "type": "object",
+        "properties": {
+          "status": {
+            "type": "string",
+            "example": "ready"
+          },
+          "postgres": {
+            "type": "string",
+            "example": "up"
+          },
+          "redis": {
+            "type": "string",
+            "example": "up"
+          }
+        },
+        "required": [
+          "status",
+          "postgres",
+          "redis"
+        ]
+      }
+    }
+  }
+}

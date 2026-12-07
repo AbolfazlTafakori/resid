@@ -1,0 +1,907 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Resid Payment Gateway API</title>
+  <style>
+    :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, -apple-system, sans-serif; }
+    body { max-width: 960px; margin: 0 auto; padding: 2rem 1rem; line-height: 1.5; background: Canvas; color: CanvasText; }
+    h1 { margin: 0 0 0.25rem; font-size: 1.75rem; }
+    .meta { opacity: 0.75; margin-bottom: 1.5rem; }
+    .card { border: 1px solid color-mix(in srgb, CanvasText 15%, transparent); border-radius: 12px; padding: 0.85rem 1rem; margin-bottom: 0.75rem; }
+    .row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.6rem; }
+    .badge { font-family: ui-monospace, monospace; font-size: 0.75rem; font-weight: 700; padding: 0.15rem 0.5rem; border-radius: 6px; background: #047857; color: #fff; }
+    .m-get { background: #0284c7; }
+    .m-delete { background: #b91c1c; }
+    .m-patch { background: #b45309; }
+    code { font-family: ui-monospace, monospace; font-size: 0.9rem; font-weight: 600; }
+    .tags { margin-left: auto; font-size: 0.75rem; opacity: 0.7; }
+    p { margin: 0.45rem 0 0; font-size: 0.9rem; opacity: 0.85; }
+  </style>
+</head>
+<body>
+  <h1>Resid Payment Gateway API</h1>
+  <div class="meta">Version 1.0.0 &bull; Generated directly from OpenAPI specification</div>
+  <article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/alerts</code>
+    <span class="tags">admin/alerts</span>
+  </div>
+  <p>List operational alerts and unread notification badge count</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/alerts/{id}/read</code>
+    <span class="tags">admin/alerts</span>
+  </div>
+  <p>Mark a single alert notification as read</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/alerts/read-all</code>
+    <span class="tags">admin/alerts</span>
+  </div>
+  <p>Mark all accessible alerts as read</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/audit</code>
+    <span class="tags">admin/audit</span>
+  </div>
+  <p>List immutable audit log entries (supports CSV export)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/auth/login</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Admin login with email, password, and optional TOTP</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/auth/refresh</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Refresh admin JWT session using httpOnly cookie or body token</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/auth/logout</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Clear admin httpOnly session cookies and revoke session</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/auth/logout-all</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Revoke all active admin sessions across every browser/token</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/auth/me</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Get authenticated admin profile and merchant memberships</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/auth/change-password</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Change admin password and clear must_change_password flag</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/auth/totp/setup</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Begin TOTP 2FA enrollment (returns secret + QR data URL)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/auth/totp/verify</code>
+    <span class="tags">admin/auth</span>
+  </div>
+  <p>Verify 6-digit TOTP code and enable 2FA</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>List merchants accessible to the admin user (supports CSV export)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>Create a new merchant and assign creator as owner</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants/{merchantId}</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>Get merchant details</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/merchants/{merchantId}</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>Update merchant profile, webhook config, or settings</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/suspend</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>Suspend merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/activate</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>Activate merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants/{merchantId}/settings</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>Get merchant settings</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/merchants/{merchantId}/settings</code>
+    <span class="tags">admin/merchants</span>
+  </div>
+  <p>Update merchant settings</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants/{merchantId}/users</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>List users belonging to a merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/users</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>Invite or assign a user role on a merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/merchants/{merchantId}/users/{userId}</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>Update a user role on a merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/admin/merchants/{merchantId}/users/{userId}</code>
+    <span class="tags">admin/users</span>
+  </div>
+  <p>Remove a user from a merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants/{merchantId}/api-keys</code>
+    <span class="tags">admin/api-keys</span>
+  </div>
+  <p>List merchant API keys</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/api-keys</code>
+    <span class="tags">admin/api-keys</span>
+  </div>
+  <p>Issue a new scoped API key (returns secret once)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/api-keys/{id}/rotate</code>
+    <span class="tags">admin/api-keys</span>
+  </div>
+  <p>Revoke existing API key and issue replacement with same scopes</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/api-keys/{id}/revoke</code>
+    <span class="tags">admin/api-keys</span>
+  </div>
+  <p>Revoke an API key immediately</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants/{merchantId}/cards</code>
+    <span class="tags">admin/cards</span>
+  </div>
+  <p>List cards for a merchant (supports CSV export)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/cards</code>
+    <span class="tags">admin/cards</span>
+  </div>
+  <p>Create a bank card for a merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/merchants/{merchantId}/cards/{id}</code>
+    <span class="tags">admin/cards</span>
+  </div>
+  <p>Update a bank card</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/admin/merchants/{merchantId}/cards/{id}</code>
+    <span class="tags">admin/cards</span>
+  </div>
+  <p>Soft-delete a bank card</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/device/pair</code>
+    <span class="tags">Devices, device</span>
+  </div>
+  <p>Pair an Android relay device using a one-time pairing code</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/device/heartbeat</code>
+    <span class="tags">Devices, device</span>
+  </div>
+  <p>Report device telemetry and refresh allowed notification packages</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/device/config</code>
+    <span class="tags">Devices, device</span>
+  </div>
+  <p>Fetch active device configuration and allowed packages</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/device/rotate-secret</code>
+    <span class="tags">Devices, device</span>
+  </div>
+  <p>Rotate authenticated device HMAC secret without re-pairing</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/devices</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>List devices and health telemetry across accessible merchants</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants/{merchantId}/devices</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>List devices for a specific merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/merchants/{merchantId}/devices</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>Create a pending device and issue an expiring pairing code</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/devices/{id}/disable</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>Disable a paired device</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/devices/{id}/enable</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>Re-enable a disabled device</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/devices/{id}/re-pair</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>Reset device credentials and issue a fresh 8-digit pairing code</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/devices/{id}/diagnostics</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>Export diagnostic JSON bundle for a device including recent events</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/devices/{id}/dev-override/rotate</code>
+    <span class="tags">Devices, admin/devices</span>
+  </div>
+  <p>Rotate 32-char owner developer HTTP override code and reset flag</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/bank-patterns</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>List bank regex parser patterns (supports CSV export)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/bank-patterns</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Create a new bank SMS/notification parser pattern</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/bank-patterns/{id}</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Update a bank pattern (auto-increments version and hot-reloads)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/admin/bank-patterns/{id}</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Delete a bank pattern and hot-reload cache</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/bank-patterns/test</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Test a regex + field extraction config against sample SMS text</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/bank-patterns/{id}/samples</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Append a verified SMS/notification sample to a bank pattern</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/bank-patterns/reload</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Force hot-reload active bank patterns and senders cache</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/bank-senders</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>List registered bank SMS senders</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/bank-senders</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Add a bank SMS sender mapping</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/admin/bank-senders/{bankCode}/{sender}</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Delete a bank SMS sender mapping</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/bank-packages</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>List allowed bank Android app notification packages</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/bank-packages</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Add or update a bank Android notification package</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/bank-packages/{id}</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Toggle or edit an allowed bank Android package</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/admin/bank-packages/{id}</code>
+    <span class="tags">admin/bank-patterns</span>
+  </div>
+  <p>Delete a bank Android package entry</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/orders</code>
+    <span class="tags">Orders, orders</span>
+  </div>
+  <p>Reserve a unique Rial payment amount for an order</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/orders/{id}</code>
+    <span class="tags">Orders, orders</span>
+  </div>
+  <p>Get order detail and timeline for merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/orders/{id}/cancel</code>
+    <span class="tags">Orders, orders</span>
+  </div>
+  <p>Cancel a pending order</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/orders</code>
+    <span class="tags">Orders, admin/orders</span>
+  </div>
+  <p>List paginated orders with server-side filters and CSV export</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/orders/summary</code>
+    <span class="tags">Orders, admin/orders</span>
+  </div>
+  <p>Get aggregated dashboard KPIs in Rial</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/orders/{id}</code>
+    <span class="tags">Orders, admin/orders</span>
+  </div>
+  <p>Get full order detail, timeline, and matched inbound message</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/orders/{id}/cancel</code>
+    <span class="tags">Orders, admin/orders</span>
+  </div>
+  <p>Cancel a pending order from the admin panel</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/payment-links</code>
+    <span class="tags">PaymentLinks, payment-links</span>
+  </div>
+  <p>Create a checkout payment link and reserve a unique Rial order</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/payment-links</code>
+    <span class="tags">PaymentLinks, payment-links</span>
+  </div>
+  <p>List paginated payment links for merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/payment-links/{id}</code>
+    <span class="tags">PaymentLinks, payment-links</span>
+  </div>
+  <p>Get payment link detail, events timeline, and deliveries</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/payment-links/{id}/status</code>
+    <span class="tags">PaymentLinks, payment-links</span>
+  </div>
+  <p>Lightweight payment link status polling endpoint for bots</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/payment-links/{id}/cancel</code>
+    <span class="tags">PaymentLinks, payment-links</span>
+  </div>
+  <p>Cancel a pending payment link and its reserved order</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/public/payment-links/{id}</code>
+    <span class="tags">PaymentLinks, public</span>
+  </div>
+  <p>Public rate-limited checkout view of a payment link (no PII/secrets)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/public/payment-links/{id}/poll</code>
+    <span class="tags">PaymentLinks, public</span>
+  </div>
+  <p>Public long-poll status endpoint (returns on change or 204 after 25s)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/payment-links</code>
+    <span class="tags">PaymentLinks, admin/payment-links</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/payment-links/{id}</code>
+    <span class="tags">PaymentLinks, admin/payment-links</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/payment-links/{id}/cancel</code>
+    <span class="tags">PaymentLinks, admin/payment-links</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/payment-links/{id}/simulate</code>
+    <span class="tags">PaymentLinks, admin/payment-links</span>
+  </div>
+  <p>Env-gated sandbox helper injecting matching synthetic SMS via ingest</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/system/features</code>
+    <span class="tags">PaymentLinks, admin/payment-links</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/ingest</code>
+    <span class="tags">Ingest, ingest</span>
+  </div>
+  <p>Ingest raw bank SMS or notification from an authenticated device</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/inbound</code>
+    <span class="tags">Ingest, admin/inbound</span>
+  </div>
+  <p>List raw inbound messages and parsed JSON side by side</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/inbound/{id}/raw</code>
+    <span class="tags">Ingest, admin/inbound</span>
+  </div>
+  <p>Retrieve full raw stored inbound payload for dispute verification (audited)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/inbound/{id}/fix-context</code>
+    <span class="tags">Ingest, admin/inbound</span>
+  </div>
+  <p>Load bank hints, active patterns, and pending order candidates for inline fix-it UI</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/inbound/{id}/replay</code>
+    <span class="tags">Ingest, admin/inbound</span>
+  </div>
+  <p>Re-parse stored inbound message with latest patterns and attempt matching (audited)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/webhooks</code>
+    <span class="tags">admin/webhooks</span>
+  </div>
+  <p>List webhook deliveries across accessible merchants</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/merchants/{merchantId}/webhooks</code>
+    <span class="tags">admin/webhooks</span>
+  </div>
+  <p>List webhook deliveries for a specific merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/webhooks/{id}/replay</code>
+    <span class="tags">admin/webhooks</span>
+  </div>
+  <p>Replay an outbound webhook delivery via BullMQ</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/webhooks</code>
+    <span class="tags">WebhookEndpoints, webhooks</span>
+  </div>
+  <p>List registered webhook endpoints for merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/webhooks</code>
+    <span class="tags">WebhookEndpoints, webhooks</span>
+  </div>
+  <p>Register a webhook endpoint and generate a signing secret (shown once)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/webhooks/{id}</code>
+    <span class="tags">WebhookEndpoints, webhooks</span>
+  </div>
+  <p>Update or rotate secret of a webhook endpoint</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/webhooks/{id}</code>
+    <span class="tags">WebhookEndpoints, webhooks</span>
+  </div>
+  <p>Delete a webhook endpoint</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/webhooks/{id}/test</code>
+    <span class="tags">WebhookEndpoints, webhooks</span>
+  </div>
+  <p>Dispatch a sample signed webhook.test event to endpoint</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/events</code>
+    <span class="tags">WebhookEndpoints, events</span>
+  </div>
+  <p>List immutable outbox events for merchant</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/events/{id}/replay</code>
+    <span class="tags">WebhookEndpoints, events</span>
+  </div>
+  <p>Re-enqueue all webhook deliveries for a specific event</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/webhook-endpoints</code>
+    <span class="tags">WebhookEndpoints, admin/webhooks</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/webhook-endpoints</code>
+    <span class="tags">WebhookEndpoints, admin/webhooks</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/webhook-endpoints/{id}</code>
+    <span class="tags">WebhookEndpoints, admin/webhooks</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-delete">DELETE</span>
+    <code>/v1/admin/webhook-endpoints/{id}</code>
+    <span class="tags">WebhookEndpoints, admin/webhooks</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/webhook-endpoints/{id}/test</code>
+    <span class="tags">WebhookEndpoints, admin/webhooks</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/events</code>
+    <span class="tags">WebhookEndpoints, admin/webhooks</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/events/{id}/replay</code>
+    <span class="tags">WebhookEndpoints, admin/webhooks</span>
+  </div>
+  <p></p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/unmatched</code>
+    <span class="tags">admin/unmatched</span>
+  </div>
+  <p>List unmatched/invalid inbound messages queue (CSV export supported)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/unmatched/{id}/confirm</code>
+    <span class="tags">admin/unmatched</span>
+  </div>
+  <p>Manually confirm an unmatched inbound message against an order</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/unmatched/{id}/ignore</code>
+    <span class="tags">admin/unmatched</span>
+  </div>
+  <p>Mark an unmatched inbound message as ignored with optional reason</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/app/latest</code>
+    <span class="tags">AppReleases, app</span>
+  </div>
+  <p>Check latest published Android APK release metadata</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/app/download/{id}</code>
+    <span class="tags">AppReleases, app</span>
+  </div>
+  <p>Download APK binary using a short-lived signed token</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/v1/admin/app-releases</code>
+    <span class="tags">AppReleases, admin/app-releases</span>
+  </div>
+  <p>List published Android APK releases</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-post">POST</span>
+    <code>/v1/admin/app-releases</code>
+    <span class="tags">AppReleases, admin/app-releases</span>
+  </div>
+  <p>Upload and publish a new signed Android APK release</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-patch">PATCH</span>
+    <code>/v1/admin/app-releases/{id}</code>
+    <span class="tags">AppReleases, admin/app-releases</span>
+  </div>
+  <p>Update release flags (active/force/min_supported_version_code/notes)</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/healthz</code>
+    <span class="tags">health</span>
+  </div>
+  <p>Liveness probe</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/readyz</code>
+    <span class="tags">health</span>
+  </div>
+  <p>Readiness probe checking PostgreSQL and Redis</p>
+</article>
+<article class="card">
+  <div class="row">
+    <span class="badge m-get">GET</span>
+    <code>/metrics</code>
+    <span class="tags">health</span>
+  </div>
+  <p>Prometheus metrics endpoint (protected by internal token)</p>
+</article>
+</body>
+</html>

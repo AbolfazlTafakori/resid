@@ -1,0 +1,23 @@
+packages:
+  - "apps/api"
+  - "apps/admin"
+  - "apps/checkout"
+  - "packages/*"
+
+allowBuilds:
+  "@scarf/scarf": false
+  cpu-features: false
+  esbuild: true
+  msgpackr-extract: false
+  protobufjs: true
+  sharp: true
+  ssh2: false
+
+overrides:
+  postcss: ">=8.5.23"
+  undici: ">=6.29.1"
+  "@fastify/busboy": ">=3.2.2"
+  esbuild: ">=0.25.0"
+  uuid: ">=11.1.1"
+  minimatch: ">=11.0.8"
+  glob: ">=14.0.6"

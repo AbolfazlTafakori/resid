@@ -1,0 +1,232 @@
+import { describe, expect, it, vi } from 'vitest';
+import { ERROR_CODES } from '@resid/shared';
+import { AppProblemException } from '../../src/common/errors/problem.exception';
+import type { MetricsService } from '../../src/common/metrics/metrics.service';
+import type { RedisService } from '../../src/common/redis/redis.service';
+import type { TenancyService } from '../../src/common/tenancy/tenancy.service';
+import type { MerchantAuthContext } from '../../src/common/types/auth.types';
+import type { AuditService } from '../../src/modules/audit/audit.service';
+import { OrdersService } from '../../src/modules/orders/orders.service';
+import type { OrdersRepository } from '../../src/modules/orders/orders.repository';
+import { OrderEffectsService } from '../../src/worker/order-effects.service';
+import type { QueueService } from '../../src/worker/queue.service';
+
+const merchantCtx: MerchantAuthContext = {
+  merchantId: '11111111-1111-1111-1111-111111111111',
+  apiKeyId: '22222222-2222-2222-2222-222222222222',
+  keyId: 'rk_test_001',
+  scopes: ['orders:read', 'orders:write'],
+  settings: {},
+};
+
+const sampleCard = {
+  id: '33333333-3333-3333-3333-333333333333',
+  merchantId: merchantCtx.merchantId,
+  bankCode: 'melli',
+  cardNumberMasked: '6037-99**-****-1234',
+  cardNumberEncrypted: null,
+  sheba: 'IR060170000000100324200001',
+  ownerName: 'Test Shop',
+  status: 'active' as const,
+  deletedAt: null,
+  createdAt: new Date(),
+  updatedAt: new Date(),
+};
+
+type TryInsertFn = OrdersRepository['tryInsertReservation'];
+
+function createOrdersService(repoOverrides: Partial<OrdersRepository> = {}) {
+  const repo = {
+    findActiveCard: vi.fn<OrdersRepository['findActiveCard']>().mockResolvedValue(sampleCard),
+    findByMerchantRef: vi.fn<OrdersRepository['findByMerchantRef']>().mockResolvedValue(null),
+    tryInsertReservation: vi.fn<TryInsertFn>(),
+    ...repoOverrides,
+  } as unknown as OrdersRepository;
+
+  const redis = {
+    getIdempotency: vi.fn().mockResolvedValue(null),
+    setIdempotency: vi.fn().mockResolvedValue(undefined),
+  } as unknown as RedisService;
+
+  const queue = {
+    enqueueOrderExpiry: vi.fn().mockResolvedValue(undefined),
+  } as unknown as QueueService;
+
+  const metrics = {
+    incCounter: vi.fn(),
+  } as unknown as MetricsService;
+
+  const tenancy = {} as TenancyService;
+  const audit = { log: vi.fn() } as unknown as AuditService;
+
+  const effects = new OrderEffectsService(queue, metrics);
+
+  return {
+    service: new OrdersService(repo, redis, effects, tenancy, audit),
+    repo,
+    queue,
+  };
+}
+
+describe('OrdersService Reserve Algorithm', () => {
+  it('reserves a unique amount with +15m expiry and +45m cooldown', async () => {
+    const tryInsertReservation = vi.fn<TryInsertFn>(async (params) => ({
+      id: '44444444-4444-4444-4444-444444444444',
+      merchantId: params.merchantId,
+      cardId: params.cardId,
+      merchantOrderRef: params.merchantOrderRef,
+      baseAmountRial: params.baseAmountRial,
+      code: params.code,
+      totalAmountRial: params.totalAmountRial,
+      status: 'pending',
+      reservedAt: params.reservedAt,
+      expiresAt: params.expiresAt,
+      cooldownUntil: params.cooldownUntil,
+      paidAt: null,
+      matchedInboundId: null,
+      metadata: params.metadata,
+      createdAt: params.reservedAt,
+      updatedAt: params.reservedAt,
+    }));
+
+    const { service, repo, queue } = createOrdersService({ tryInsertReservation });
+
+    const result = await service.reserveOrder(
+      merchantCtx,
+      { merchant_order_ref: 'REF-1', base_amount_rial: 10000 },
+      undefined,
+      () => 45,
+    );
+
+    expect(result.total_amount_rial).toBe(10045);
+    expect(result.code).toBe(45);
+    expect(result.card_number_masked).toBe('6037-99**-****-1234');
+    expect(repo.tryInsertReservation).toHaveBeenCalledTimes(1);
+    const callArg = tryInsertReservation.mock.calls[0]?.[0];
+    expect(callArg).toBeDefined();
+    if (!callArg) return;
+    expect(callArg.expiresAt.getTime() - callArg.reservedAt.getTime()).toBe(15 * 60_000);
+    expect(callArg.cooldownUntil.getTime() - callArg.reservedAt.getTime()).toBe(45 * 60_000);
+    expect(queue.enqueueOrderExpiry).toHaveBeenCalledTimes(1);
+  });
+
+  it('retries on amount collision and succeeds within 5 attempts', async () => {
+    let calls = 0;
+    const tryInsertReservation = vi.fn<TryInsertFn>(async (params) => {
+      calls++;
+      if (calls < 4) return null;
+      return {
+        id: '55555555-5555-5555-5555-555555555555',
+        merchantId: params.merchantId,
+        cardId: params.cardId,
+        merchantOrderRef: params.merchantOrderRef,
+        baseAmountRial: params.baseAmountRial,
+        code: params.code,
+        totalAmountRial: params.totalAmountRial,
+        status: 'pending',
+        reservedAt: params.reservedAt,
+        expiresAt: params.expiresAt,
+        cooldownUntil: params.cooldownUntil,
+        paidAt: null,
+        matchedInboundId: null,
+        metadata: {},
+        createdAt: params.reservedAt,
+        updatedAt: params.reservedAt,
+      };
+    });
+
+    const { service, repo } = createOrdersService({ tryInsertReservation });
+
+    const codes = [10, 10, 10, 47];
+    let idx = 0;
+    const res = await service.reserveOrder(
+      merchantCtx,
+      { merchant_order_ref: 'REF-2', base_amount_rial: 10000 },
+      undefined,
+      () => codes[idx++] ?? 47,
+    );
+
+    expect(repo.tryInsertReservation).toHaveBeenCalledTimes(4);
+    expect(res.total_amount_rial).toBe(10047);
+  });
+
+  it('throws AMOUNT_RANGE_EXHAUSTED after 5 collisions', async () => {
+    const { service, repo } = createOrdersService({
+      tryInsertReservation: vi.fn<TryInsertFn>().mockResolvedValue(null),
+    });
+
+    await expect(
+      service.reserveOrder(
+        merchantCtx,
+        { merchant_order_ref: 'REF-3', base_amount_rial: 10000 },
+        undefined,
+        () => 12,
+      ),
+    ).rejects.toMatchObject({
+      code: ERROR_CODES.AMOUNT_RANGE_EXHAUSTED,
+    });
+    expect(repo.tryInsertReservation).toHaveBeenCalledTimes(5);
+  });
+
+  it('throws DUPLICATE_ORDER_REF when merchant_order_ref already exists', async () => {
+    const { service } = createOrdersService({
+      findByMerchantRef: vi.fn<OrdersRepository['findByMerchantRef']>().mockResolvedValue({
+        id: 'existing',
+      } as Awaited<ReturnType<OrdersRepository['findByMerchantRef']>>),
+    });
+
+    try {
+      await service.reserveOrder(merchantCtx, {
+        merchant_order_ref: 'DUP-REF',
+        base_amount_rial: 10000,
+      });
+      expect.fail('Expected DUPLICATE_ORDER_REF');
+    } catch (err) {
+      expect(err).toBeInstanceOf(AppProblemException);
+      expect((err as AppProblemException).code).toBe(ERROR_CODES.DUPLICATE_ORDER_REF);
+    }
+  });
+
+  it('guarantees unique reserved amounts under concurrent reservation calls', async () => {
+    const takenTotals = new Set<string>();
+    const { service } = createOrdersService({
+      tryInsertReservation: vi.fn<TryInsertFn>(async (params) => {
+        const key = `${params.merchantId}:${params.cardId}:${params.totalAmountRial.toString()}`;
+        if (takenTotals.has(key)) {
+          return null;
+        }
+        takenTotals.add(key);
+        return {
+          id: `order-${takenTotals.size}`,
+          merchantId: params.merchantId,
+          cardId: params.cardId,
+          merchantOrderRef: params.merchantOrderRef,
+          baseAmountRial: params.baseAmountRial,
+          code: params.code,
+          totalAmountRial: params.totalAmountRial,
+          status: 'pending',
+          reservedAt: params.reservedAt,
+          expiresAt: params.expiresAt,
+          cooldownUntil: params.cooldownUntil,
+          paidAt: null,
+          matchedInboundId: null,
+          metadata: {},
+          createdAt: params.reservedAt,
+          updatedAt: params.reservedAt,
+        };
+      }),
+    });
+
+    const results = await Promise.all(
+      Array.from({ length: 12 }, (_, i) =>
+        service.reserveOrder(merchantCtx, {
+          merchant_order_ref: `CONC-${i}`,
+          base_amount_rial: 100000,
+        }),
+      ),
+    );
+
+    const uniqueTotals = new Set(results.map((r) => r.total_amount_rial));
+    expect(uniqueTotals.size).toBe(12);
+  });
+});

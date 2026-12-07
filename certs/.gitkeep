@@ -1,0 +1,1 @@
+# Keep directory tracked in git while ignoring generated CA/server keys and lan-tls.caddy

@@ -1,0 +1,83 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --primary: 161 84% 25%;
+    --primary-foreground: 0 0% 100%;
+    --warning: 32 95% 36%;
+    --warning-foreground: 0 0% 100%;
+    --destructive: 0 74% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --muted: 210 20% 95%;
+    --muted-foreground: 215 18% 36%;
+    --border: 214 22% 88%;
+    --input: 214 22% 85%;
+    --ring: 161 84% 25%;
+    color-scheme: light dark;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --background: 222 47% 7%;
+      --foreground: 210 40% 96%;
+      --card: 222 40% 10%;
+      --card-foreground: 210 40% 96%;
+      --primary: 160 84% 39%;
+      --primary-foreground: 222 47% 7%;
+      --warning: 38 92% 52%;
+      --warning-foreground: 222 47% 7%;
+      --destructive: 0 78% 58%;
+      --destructive-foreground: 0 0% 100%;
+      --muted: 217 32% 15%;
+      --muted-foreground: 215 20% 72%;
+      --border: 217 26% 20%;
+      --input: 217 26% 24%;
+      --ring: 160 84% 39%;
+    }
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-vazirmatn), Tahoma, system-ui, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes scaleCheckIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.84);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.animate-check-in {
+  animation: scaleCheckIn 180ms ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-check-in,
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}

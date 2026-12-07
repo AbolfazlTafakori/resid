@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  Trusts both system CAs and user-installed local CA certificates (Workstream A1).
+  Cleartext HTTP gating is enforced strictly in OkHttp (UrlPolicy + BaseUrlInterceptor + AppUpdateManager)
+  so Release builds block all http:// traffic unless the owner's 32-char dev_override_code unlocks a private LAN IP.
+-->
+<network-security-config>
+    <base-config cleartextTrafficPermitted="true">
+        <trust-anchors>
+            <certificates src="system" />
+            <certificates src="user" />
+        </trust-anchors>
+    </base-config>
+</network-security-config>

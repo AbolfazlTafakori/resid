@@ -1,0 +1,168 @@
+services:
+  postgres:
+    image: postgres:16.8-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-resid}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB:-resid}
+    volumes:
+      - resid_pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER:-resid} -d $${POSTGRES_DB:-resid}"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - resid_internal
+
+  redis:
+    image: redis:7.4.2-alpine
+    restart: unless-stopped
+    command: ["redis-server", "--appendonly", "yes", "--save", "60", "1"]
+    volumes:
+      - resid_redis_data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - resid_internal
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-resid}:${POSTGRES_PASSWORD:-CHANGE_ME_DB_PASSWORD}@postgres:5432/${POSTGRES_DB:-resid}
+      REDIS_URL: redis://redis:6379
+      JWT_SECRET: ${JWT_SECRET:-CHANGE_ME_JWT_ACCESS_SECRET_MIN_32_CHARS}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-CHANGE_ME_JWT_REFRESH_SECRET_MIN_32_CHARS}
+      APP_ENCRYPTION_KEY: ${APP_ENCRYPTION_KEY:-CHANGE_ME_ENCRYPTION_KEY_MIN_32_CHARS}
+      METRICS_TOKEN: ${METRICS_TOKEN:-CHANGE_ME_METRICS_TOKEN}
+      TENANCY_MODE: ${TENANCY_MODE:-multi}
+      SINGLE_TENANT_MERCHANT_ID: ${SINGLE_TENANT_MERCHANT_ID:-}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+      PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
+      CHECKOUT_BASE_URL: ${CHECKOUT_BASE_URL:-http://pay.localhost}
+      ALLOW_SIMULATE_PAYMENT: ${ALLOW_SIMULATE_PAYMENT:-false}
+      APP_RELEASES_DIR: /app/apps/api/data/releases
+      RUN_WORKERS: "true"
+      RUN_SEED_ON_BOOT: ${RUN_SEED_ON_BOOT:-false}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_CHAT_ID: ${TELEGRAM_CHAT_ID:-}
+    volumes:
+      - resid_app_releases:/app/apps/api/data/releases
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001/readyz').then(r => process.exit(r.ok ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+    networks:
+      - resid_internal
+
+  admin:
+    build:
+      context: .
+      dockerfile: apps/admin/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 3000
+      HOSTNAME: 0.0.0.0
+      API_BASE_URL: http://api:3001
+      COOKIE_SECURE: ${COOKIE_SECURE:-false}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    networks:
+      - resid_internal
+
+  checkout:
+    build:
+      context: .
+      dockerfile: apps/checkout/Dockerfile
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      NODE_ENV: production
+      PORT: 3002
+      HOSTNAME: 0.0.0.0
+      API_BASE_URL: http://api:3001
+      NEXT_PUBLIC_API_ORIGIN: ${NEXT_PUBLIC_API_ORIGIN:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3002/').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+    networks:
+      - resid_internal
+
+  caddy:
+    image: caddy:2.9.1-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      admin:
+        condition: service_healthy
+      checkout:
+        condition: service_healthy
+    env_file:
+      - path: .env.prod
+        required: false
+    environment:
+      RESID_SITE_ADDRESS: ${RESID_SITE_ADDRESS:-:80}
+      RESID_CHECKOUT_ADDRESS: ${RESID_CHECKOUT_ADDRESS:-http://pay.localhost}
+      RESID_API_ADDRESS: ${RESID_API_ADDRESS:-http://api.localhost}
+      RESID_PUBLIC_API_ORIGIN: ${RESID_PUBLIC_API_ORIGIN:-https://api.localhost}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/etc/caddy/certs:ro
+      - resid_caddy_data:/data
+      - resid_caddy_config:/config
+    networks:
+      - resid_internal
+
+volumes:
+  resid_pg_data:
+  resid_redis_data:
+  resid_app_releases:
+  resid_caddy_data:
+  resid_caddy_config:
+
+networks:
+  resid_internal:
+    driver: bridge

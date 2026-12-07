@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">رسید | رله پرداخت</string>
+    <string name="notification_listener_label">شنونده پیام‌های بانکی رسید</string>
+    <string name="foreground_channel_name">سرویس رله پرداخت رسید</string>
+    <string name="foreground_notification_title">رله پرداخت رسید فعال است</string>
+    <string name="foreground_notification_body">در حال پایش بی‌صدا و ایمن پیامک و اعلان‌های بانکی</string>
+    <string name="nav_status">وضعیت</string>
+    <string name="nav_pairing">راه‌اندازی</string>
+    <string name="nav_diagnostics">عیب‌یابی</string>
+    <string name="nav_settings">تنظیمات</string>
+    <string name="cd_status_banner">نشانگر وضعیت اتصال درگاه</string>
+    <string name="cd_permission_ok">دسترسی فعال است</string>
+    <string name="cd_permission_missing">دسترسی نیازمند تنظیم است</string>
+</resources>

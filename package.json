@@ -1,0 +1,30 @@
+{
+  "name": "resid-monorepo",
+  "private": true,
+  "packageManager": "pnpm@12.26.0",
+  "engines": {
+    "node": ">=22.0.0"
+  },
+  "scripts": {
+    "dev": "turbo run dev",
+    "build": "turbo run build",
+    "test": "turbo run test",
+    "test:integration": "pnpm --filter @resid/api test:integration",
+    "lint": "turbo run lint",
+    "typecheck": "turbo run typecheck",
+    "format": "prettier --write \"apps/{api,admin}/**/*.{ts,tsx,js,mjs,json,md}\" \"packages/**/*.{ts,tsx,js,mjs,json,md}\"",
+    "db:generate": "pnpm --filter @resid/db db:generate",
+    "db:migrate": "pnpm --filter @resid/db db:migrate",
+    "db:seed": "pnpm --filter @resid/db db:seed",
+    "openapi:export": "pnpm --filter @resid/api openapi:export && pnpm --filter @resid/shared generate:client && node scripts/generate-api-docs.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "eslint": "^9.25.0",
+    "jscpd": "4.0.5",
+    "knip": "5.85.0",
+    "prettier": "^3.5.3",
+    "turbo": "^2.5.0",
+    "typescript": "^5.8.3"
+  }
+}

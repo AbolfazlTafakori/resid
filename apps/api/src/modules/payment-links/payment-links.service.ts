@@ -1,0 +1,319 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import {
+  bigIntRialToSafeNumber,
+  type CreatePaymentLinkInput,
+  type CreatePaymentLinkResponse,
+  ERROR_CODES,
+} from '@resid/shared';
+import { generateBase62Token } from '@resid/shared/server';
+import { AppConfigService } from '../../common/config/app-config.service';
+import { AppProblemException } from '../../common/errors/problem.exception';
+import { recordOutboxEventInTx } from '../../common/events/outbox-event.util';
+import { patchRequestContext } from '../../common/logger/request-context';
+import { TenancyService } from '../../common/tenancy/tenancy.service';
+import type { MerchantAuthContext } from '../../common/types/auth.types';
+import { OrderEffectsService } from '../../worker/order-effects.service';
+import { OrdersService } from '../orders/orders.service';
+import type { PaymentLinksQueryInput } from './payment-links.dto';
+import { PaymentLinksRepository } from './payment-links.repository';
+
+export function serializeMerchantLinkSummary(row: {
+  link: {
+    publicId: string;
+    orderId: string;
+    orderRef: string;
+    customerRef: string | null;
+    callbackUrl: string | null;
+    baseAmountRial: bigint;
+    code: number;
+    totalAmountRial: bigint;
+    status: 'pending' | 'paid' | 'expired' | 'cancelled';
+    expiresAt: Date;
+    viewedAt: Date | null;
+    paidAt: Date | null;
+    cancelledAt: Date | null;
+    expiredAt: Date | null;
+    inboundSource: string | null;
+    metadata: Record<string, unknown>;
+    createdAt: Date;
+    updatedAt: Date;
+  };
+  merchantName: string;
+  bankCode: string;
+  cardMasked: string;
+}) {
+  return {
+    id: row.link.publicId,
+    order_id: row.link.orderId,
+    merchant_name: row.merchantName,
+    order_ref: row.link.orderRef,
+    customer_ref: row.link.customerRef,
+    callback_url: row.link.callbackUrl,
+    base_amount_rial: bigIntRialToSafeNumber(row.link.baseAmountRial),
+    code: row.link.code,
+    total_amount_rial: bigIntRialToSafeNumber(row.link.totalAmountRial),
+    status: row.link.status,
+    bank_code: row.bankCode,
+    card_number_masked: row.cardMasked,
+    expires_at: row.link.expiresAt.toISOString(),
+    viewed_at: row.link.viewedAt?.toISOString() ?? null,
+    paid_at: row.link.paidAt?.toISOString() ?? null,
+    cancelled_at: row.link.cancelledAt?.toISOString() ?? null,
+    expired_at: row.link.expiredAt?.toISOString() ?? null,
+    inbound_source: row.link.inboundSource,
+    metadata: row.link.metadata,
+    created_at: row.link.createdAt.toISOString(),
+    updated_at: row.link.updatedAt.toISOString(),
+  };
+}
+
+@Injectable()
+export class PaymentLinksService {
+  constructor(
+    private readonly repo: PaymentLinksRepository,
+    private readonly ordersService: OrdersService,
+    private readonly config: AppConfigService,
+    private readonly effects: OrderEffectsService,
+    private readonly tenancy: TenancyService,
+  ) {}
+
+  private buildCheckoutUrl(publicId: string): string {
+    const base = this.config.env.CHECKOUT_BASE_URL.replace(/\/+$/, '');
+    return `${base}/p/${publicId}`;
+  }
+
+  private async persistPaymentLinkRecord(params: {
+    merchantId: string;
+    publicId: string;
+    orderId: string;
+    cardId: string;
+    orderRef: string;
+    input: CreatePaymentLinkInput;
+    totalAmountRial: number;
+    code: number;
+    expiresAtIso: string;
+  }) {
+    return this.repo.runInTransaction(async (tx) => {
+      const link = await this.repo.insertPaymentLinkInTx(tx, {
+        publicId: params.publicId,
+        merchantId: params.merchantId,
+        orderId: params.orderId,
+        cardId: params.cardId,
+        orderRef: params.orderRef,
+        customerRef: params.input.customer_ref ?? null,
+        callbackUrl: params.input.callback_url ?? null,
+        baseAmountRial: BigInt(params.input.base_amount_rial),
+        code: params.code,
+        totalAmountRial: BigInt(params.totalAmountRial),
+        status: 'pending',
+        expiresAt: new Date(params.expiresAtIso),
+        metadata: params.input.metadata ?? {},
+      });
+      if (!link) throw new Error('Failed to create payment link');
+
+      const outbox = await recordOutboxEventInTx(tx, {
+        merchantId: params.merchantId,
+        paymentLinkId: params.publicId,
+        orderId: params.orderId,
+        event: 'payment_link.created',
+        data: {
+          payment_link_id: params.publicId,
+          order_ref: params.orderRef,
+          total_rial: params.totalAmountRial,
+          status: 'pending',
+        },
+      });
+      return { link, deliveryIds: outbox.deliveryIds };
+    });
+  }
+
+  async createLink(
+    merchant: MerchantAuthContext,
+    input: CreatePaymentLinkInput,
+    idempotencyKey?: string,
+  ): Promise<CreatePaymentLinkResponse> {
+    const publicId = generateBase62Token(24);
+    const orderRef = input.order_ref?.trim() || `PL-${publicId.slice(0, 14)}`;
+    const reserved = await this.ordersService.reserveOrder(
+      merchant,
+      {
+        merchant_order_ref: orderRef,
+        base_amount_rial: input.base_amount_rial,
+        ...(input.card_id ? { card_id: input.card_id } : {}),
+        ...(input.metadata ? { metadata: input.metadata } : {}),
+      },
+      idempotencyKey,
+      undefined,
+      input.ttl_seconds,
+    );
+
+    const existing = await this.repo.findByOrderId(reserved.order_id);
+    if (existing) {
+      return {
+        id: existing.publicId,
+        url: this.buildCheckoutUrl(existing.publicId),
+        order_id: reserved.order_id,
+        order_ref: existing.orderRef,
+        base_amount_rial: bigIntRialToSafeNumber(existing.baseAmountRial),
+        total_amount_rial: bigIntRialToSafeNumber(existing.totalAmountRial),
+        code: existing.code,
+        expires_at: existing.expiresAt.toISOString(),
+        card_number_masked: reserved.card_number_masked,
+      };
+    }
+
+    const orderCard = await this.repo.findOrderCardRow(reserved.order_id);
+    if (!orderCard) throw new Error('Reserved order missing from database');
+    const txRes = await this.persistPaymentLinkRecord({
+      merchantId: merchant.merchantId,
+      publicId,
+      orderId: reserved.order_id,
+      cardId: orderCard.card.id,
+      orderRef,
+      input,
+      totalAmountRial: reserved.total_amount_rial,
+      code: reserved.code,
+      expiresAtIso: reserved.expires_at,
+    });
+
+    await this.effects.enqueueWebhookDeliveries(txRes.deliveryIds, true);
+    patchRequestContext({ orderId: reserved.order_id });
+    return {
+      id: publicId,
+      url: this.buildCheckoutUrl(publicId),
+      order_id: reserved.order_id,
+      order_ref: orderRef,
+      base_amount_rial: input.base_amount_rial,
+      total_amount_rial: reserved.total_amount_rial,
+      code: reserved.code,
+      expires_at: reserved.expires_at,
+      card_number_masked: reserved.card_number_masked,
+    };
+  }
+
+  async getMerchantLinkStatus(merchantId: string, publicId: string) {
+    const row = await this.repo.findByPublicIdScoped(publicId, [merchantId]);
+    if (!row) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.PAYMENT_LINK_NOT_FOUND,
+        title: 'Payment Link Not Found',
+        detail: 'Payment link does not exist for this merchant',
+      });
+    }
+    return {
+      id: row.link.publicId,
+      status: row.link.status,
+      paid_at: row.link.paidAt?.toISOString() ?? null,
+      expires_at: row.link.expiresAt.toISOString(),
+      total_rial: bigIntRialToSafeNumber(row.link.totalAmountRial),
+      order_ref: row.link.orderRef,
+      inbound_source: (row.link.inboundSource as 'sms' | 'notification' | 'manual' | null) ?? null,
+    };
+  }
+
+  async listLinks(
+    allowedMerchantIds: string[],
+    query: PaymentLinksQueryInput,
+    explicitMerchantId?: string,
+  ) {
+    const scopedMerchantId = await this.tenancy.resolveMerchantScope(
+      explicitMerchantId ?? query.merchant_id,
+      allowedMerchantIds,
+    );
+    const res = await this.repo.findPaginated({
+      allowedMerchantIds,
+      ...(scopedMerchantId ? { merchantId: scopedMerchantId } : {}),
+      ...(query.status ? { status: query.status } : {}),
+      ...(query.search ? { search: query.search } : {}),
+      ...(query.from ? { from: new Date(query.from) } : {}),
+      ...(query.to ? { to: new Date(query.to) } : {}),
+      page: query.page,
+      limit: query.limit,
+      exportAll: query.export === 'csv',
+    });
+
+    return {
+      items: res.items.map(serializeMerchantLinkSummary),
+      total: res.total,
+      page: query.page,
+      limit: query.limit,
+    };
+  }
+
+  async cancelMerchantLink(merchant: MerchantAuthContext, publicId: string) {
+    const existing = await this.repo.findByPublicIdScoped(publicId, [merchant.merchantId]);
+    if (!existing) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.PAYMENT_LINK_NOT_FOUND,
+        title: 'Payment Link Not Found',
+        detail: 'Payment link does not exist',
+      });
+    }
+
+    await this.ordersService.cancelOrder(merchant, existing.link.orderId);
+    const now = new Date();
+    const txRes = await this.repo.runInTransaction(async (tx) => {
+      await this.repo.markCancelledInTx(tx, publicId, merchant.merchantId, now);
+      return recordOutboxEventInTx(tx, {
+        merchantId: merchant.merchantId,
+        paymentLinkId: publicId,
+        orderId: existing.link.orderId,
+        event: 'payment_link.cancelled',
+        createdAt: now,
+        data: {
+          payment_link_id: publicId,
+          order_ref: existing.link.orderRef,
+          total_rial: bigIntRialToSafeNumber(existing.link.totalAmountRial),
+          status: 'cancelled',
+        },
+      });
+    });
+
+    await this.effects.enqueueWebhookDeliveries(txRes.deliveryIds, true);
+    await this.effects.publishPaymentLinkStatus(publicId, 'cancelled');
+    return { id: publicId, status: 'cancelled' as const, cancelled_at: now.toISOString() };
+  }
+
+  async getScopedDetail(allowedMerchantIds: string[], publicId: string) {
+    const row = await this.repo.findByPublicIdScoped(publicId, allowedMerchantIds);
+    if (!row) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.PAYMENT_LINK_NOT_FOUND,
+        title: 'Payment Link Not Found',
+        detail: 'Payment link does not exist',
+      });
+    }
+    const { events, deliveries } = await this.repo.findDetailArtifacts(
+      row.link.publicId,
+      row.link.orderId,
+      row.link.merchantId,
+    );
+    return {
+      payment_link: serializeMerchantLinkSummary(row),
+      order_status: row.orderStatus,
+      simulate_payment_enabled: this.config.env.ALLOW_SIMULATE_PAYMENT,
+      events: events.map((e) => ({
+        id: e.id,
+        event: e.event,
+        payload: e.payload,
+        created_at: e.createdAt.toISOString(),
+      })),
+      webhook_deliveries: deliveries.map((d) => ({
+        id: d.id,
+        event_id: d.eventId,
+        endpoint_id: d.endpointId,
+        target_url: d.targetUrl,
+        event: d.event,
+        status: d.status,
+        attempts: d.attempts,
+        response_code: d.responseCode,
+        last_error: d.lastError,
+        sent_at: d.sentAt?.toISOString() ?? null,
+        created_at: d.createdAt.toISOString(),
+      })),
+    };
+  }
+}

@@ -1,0 +1,115 @@
+# Resid Production & LAN Reverse Proxy (Caddy 2)
+#
+# Multi-hostname production layout (Phase 5):
+#   1) <domain>       -> admin:3000    (RESID_SITE_ADDRESS=admin.yourdomain.ir)
+#   2) pay.<domain>   -> checkout:3002 (RESID_CHECKOUT_ADDRESS=pay.yourdomain.ir)
+#   3) api.<domain>   -> api:3001      (RESID_API_ADDRESS=api.yourdomain.ir)
+#
+# Local HTTP / LAN CA fallback:
+#   Keep RESID_SITE_ADDRESS=:80; LAN HTTPS imports /etc/caddy/certs/*.caddy automatically.
+
+(resid_security_headers) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		X-Frame-Options "DENY"
+		Permissions-Policy "camera=(), microphone=(), geolocation=()"
+		-Server
+	}
+}
+
+(resid_api_routes) {
+	import resid_security_headers
+
+	@metrics path /metrics
+	handle @metrics {
+		respond "Forbidden" 403
+	}
+
+	handle {
+		reverse_proxy api:3001
+	}
+}
+
+(resid_checkout_routes) {
+	import resid_security_headers
+
+	@public_poll path /v1/public/*
+	handle @public_poll {
+		header Cache-Control "private, no-store"
+		reverse_proxy api:3001
+	}
+
+	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		reverse_proxy checkout:3002
+	}
+}
+
+(resid_routes) {
+	import resid_security_headers
+
+	# Protect internal Prometheus endpoint and direct Swagger JSON from untrusted proxy traffic
+	@metrics path /metrics
+	handle @metrics {
+		respond "Forbidden" 403
+	}
+
+	# Next.js Admin BFF & Auth Cookie Routes MUST stay on admin:3000
+	@admin_api path /api/auth/* /api/bff/*
+	handle @admin_api {
+		reverse_proxy admin:3000
+	}
+
+	# Checkout paths when accessed via single-hostname LAN fallback
+	@checkout_fallback path /p/* /api/poll/* /api-reference.html /openapi.json /docs
+	handle @checkout_fallback {
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		reverse_proxy checkout:3002
+	}
+
+	# Next.js static chunks/icons on single-host mode: check admin first, fall back to checkout on 404
+	@next_static path /_next/* /icon.svg
+	handle @next_static {
+		reverse_proxy admin:3000 {
+			@not_found status 404
+			handle_response @not_found {
+				reverse_proxy checkout:3002
+			}
+		}
+	}
+
+	# Direct API & Relay Routes
+	@direct_api path /v1/* /healthz /readyz
+	handle @direct_api {
+		reverse_proxy api:3001
+	}
+
+	# Prefix-stripped API mount (/api/v1/* -> api:3001/v1/*)
+	handle_path /api/* {
+		reverse_proxy api:3001
+	}
+
+	# Admin Panel Frontend with strict CSP
+	handle {
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		reverse_proxy admin:3000
+	}
+}
+
+# LAN CA TLS site block written by scripts/create-local-ca.{ps1,sh} (if present)
+import /etc/caddy/certs/*.caddy
+
+{$RESID_CHECKOUT_ADDRESS:http://pay.localhost} {
+	import resid_checkout_routes
+}
+
+{$RESID_API_ADDRESS:http://api.localhost} {
+	import resid_api_routes
+}
+
+{$RESID_SITE_ADDRESS::80} {
+	import resid_routes
+}

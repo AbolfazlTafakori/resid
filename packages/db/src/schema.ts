@@ -1,0 +1,420 @@
+import { sql } from 'drizzle-orm';
+import {
+  bigint,
+  boolean,
+  index,
+  integer,
+  jsonb,
+  pgEnum,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  unique,
+  uniqueIndex,
+  uuid,
+} from 'drizzle-orm/pg-core';
+import type { BankPatternFields, MerchantSettings, ParsedInboundData } from '@resid/shared';
+
+export const merchantStatusEnum = pgEnum('merchant_status', ['active', 'suspended']);
+export const userStatusEnum = pgEnum('user_status', ['active', 'disabled']);
+export const merchantRoleEnum = pgEnum('merchant_role', ['owner', 'admin', 'support']);
+export const cardStatusEnum = pgEnum('card_status', ['active', 'inactive']);
+export const deviceStatusEnum = pgEnum('device_status', ['pending', 'active', 'disabled']);
+export const orderStatusEnum = pgEnum('order_status', [
+  'pending',
+  'paid',
+  'expired',
+  'cooling',
+  'cancelled',
+]);
+export const inboundSourceEnum = pgEnum('inbound_source', ['sms', 'notification']);
+export const inboundMatchStatusEnum = pgEnum('inbound_match_status', [
+  'new',
+  'matched',
+  'unmatched',
+  'ignored',
+  'invalid',
+]);
+export const webhookDeliveryStatusEnum = pgEnum('webhook_delivery_status', [
+  'pending',
+  'sent',
+  'failed',
+]);
+export const paymentLinkStatusEnum = pgEnum('payment_link_status', [
+  'pending',
+  'paid',
+  'expired',
+  'cancelled',
+]);
+
+export const merchants = pgTable('merchants', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  name: text('name').notNull(),
+  slug: text('slug').notNull().unique(),
+  status: merchantStatusEnum('status').notNull().default('active'),
+  webhookUrl: text('webhook_url'),
+  webhookSecret: text('webhook_secret'),
+  settings: jsonb('settings').$type<MerchantSettings>().notNull().default({}),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const users = pgTable('users', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  email: text('email').notNull().unique(),
+  passwordHash: text('password_hash').notNull(),
+  totpSecret: text('totp_secret'),
+  mustChangePassword: boolean('must_change_password').notNull().default(false),
+  totpRequired: boolean('totp_required').notNull().default(false),
+  status: userStatusEnum('status').notNull().default('active'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const merchantUsers = pgTable(
+  'merchant_users',
+  {
+    userId: uuid('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    role: merchantRoleEnum('role').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.userId, t.merchantId] })],
+);
+
+export const apiKeys = pgTable('api_keys', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  merchantId: uuid('merchant_id')
+    .notNull()
+    .references(() => merchants.id, { onDelete: 'cascade' }),
+  keyId: text('key_id').notNull().unique(),
+  keySecretHash: text('key_secret_hash').notNull(),
+  scopes: text('scopes').array().notNull(),
+  lastUsedAt: timestamp('last_used_at', { withTimezone: true }),
+  revokedAt: timestamp('revoked_at', { withTimezone: true }),
+  expiresAt: timestamp('expires_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cards = pgTable('cards', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  merchantId: uuid('merchant_id')
+    .notNull()
+    .references(() => merchants.id, { onDelete: 'cascade' }),
+  bankCode: text('bank_code').notNull(),
+  cardNumberMasked: text('card_number_masked').notNull(),
+  cardNumberEncrypted: text('card_number_encrypted'),
+  sheba: text('sheba').notNull(),
+  ownerName: text('owner_name').notNull(),
+  status: cardStatusEnum('status').notNull().default('active'),
+  deletedAt: timestamp('deleted_at', { withTimezone: true }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const devices = pgTable('devices', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  merchantId: uuid('merchant_id')
+    .notNull()
+    .references(() => merchants.id, { onDelete: 'cascade' }),
+  cardId: uuid('card_id')
+    .notNull()
+    .references(() => cards.id, { onDelete: 'restrict' }),
+  deviceUuid: text('device_uuid').unique(),
+  label: text('label').notNull(),
+  hmacSecretHash: text('hmac_secret_hash'),
+  simLabel: text('sim_label'),
+  status: deviceStatusEnum('status').notNull().default('pending'),
+  pairingCode: text('pairing_code'),
+  pairingCodeHash: text('pairing_code_hash'),
+  pairingExpiresAt: timestamp('pairing_expires_at', { withTimezone: true }),
+  lastHeartbeatAt: timestamp('last_heartbeat_at', { withTimezone: true }),
+  appVersion: text('app_version'),
+  versionCode: integer('version_code'),
+  deviceModel: text('device_model'),
+  androidVersion: text('android_version'),
+  manufacturer: text('manufacturer'),
+  batteryOptimized: boolean('battery_optimized'),
+  exactAlarm: boolean('exact_alarm'),
+  simCount: integer('sim_count'),
+  lastSmsAt: timestamp('last_sms_at', { withTimezone: true }),
+  battery: integer('battery'),
+  network: text('network'),
+  notifAccess: boolean('notif_access').notNull().default(false),
+  devOverride: boolean('dev_override').notNull().default(false),
+  devOverrideCode: text('dev_override_code'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const orders = pgTable(
+  'orders',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'restrict' }),
+    merchantOrderRef: text('merchant_order_ref').notNull(),
+    baseAmountRial: bigint('base_amount_rial', { mode: 'bigint' }).notNull(),
+    code: integer('code').notNull(),
+    totalAmountRial: bigint('total_amount_rial', { mode: 'bigint' }).notNull(),
+    status: orderStatusEnum('status').notNull().default('pending'),
+    reservedAt: timestamp('reserved_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    cooldownUntil: timestamp('cooldown_until', { withTimezone: true }).notNull(),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    matchedInboundId: uuid('matched_inbound_id'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    unique('orders_merchant_id_merchant_order_ref_key').on(t.merchantId, t.merchantOrderRef),
+    uniqueIndex('uniq_open_amount')
+      .on(t.merchantId, t.cardId, t.totalAmountRial)
+      .where(sql`${t.status} IN ('pending', 'cooling')`),
+    index('idx_orders_pending')
+      .on(t.merchantId, t.cardId, t.totalAmountRial)
+      .where(sql`${t.status} = 'pending'`),
+  ],
+);
+
+export const inboundMessages = pgTable(
+  'inbound_messages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    deviceId: uuid('device_id')
+      .notNull()
+      .references(() => devices.id, { onDelete: 'restrict' }),
+    cardId: uuid('card_id').references(() => cards.id, { onDelete: 'set null' }),
+    source: inboundSourceEnum('source').notNull(),
+    dedupeHash: text('dedupe_hash').notNull().unique(),
+    sender: text('sender').notNull(),
+    packageName: text('package_name'),
+    body: text('body').notNull(),
+    bankTs: timestamp('bank_ts', { withTimezone: true }).notNull(),
+    receivedAt: timestamp('received_at', { withTimezone: true }).notNull().defaultNow(),
+    parsed: jsonb('parsed').$type<ParsedInboundData | null>(),
+    matchStatus: inboundMatchStatusEnum('match_status').notNull().default('new'),
+    matchedOrderId: uuid('matched_order_id').references(() => orders.id, { onDelete: 'set null' }),
+    failureReason: text('failure_reason'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_inbound_new')
+      .on(t.merchantId, t.receivedAt)
+      .where(sql`${t.matchStatus} = 'new'`),
+  ],
+);
+
+export const bankPatterns = pgTable('bank_patterns', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  bankCode: text('bank_code').notNull(),
+  priority: integer('priority').notNull(),
+  regex: text('regex').notNull(),
+  fields: jsonb('fields').$type<BankPatternFields>().notNull(),
+  active: boolean('active').notNull().default(true),
+  version: integer('version').notNull().default(1),
+  verifiedSamples: jsonb('verified_samples').$type<string[]>().notNull().default([]),
+  createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const bankSenders = pgTable(
+  'bank_senders',
+  {
+    bankCode: text('bank_code').notNull(),
+    sender: text('sender').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.bankCode, t.sender] })],
+);
+
+export const webhookEndpoints = pgTable(
+  'webhook_endpoints',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    url: text('url').notNull(),
+    secretEncrypted: text('secret_encrypted').notNull(),
+    events: text('events').array().notNull().default(sql`'{}'::text[]`),
+    description: text('description'),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index('idx_webhook_endpoints_merchant_active').on(t.merchantId, t.active)],
+);
+
+export const paymentLinks = pgTable(
+  'payment_links',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    publicId: text('public_id').notNull(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id')
+      .notNull()
+      .unique()
+      .references(() => orders.id, { onDelete: 'cascade' }),
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'restrict' }),
+    orderRef: text('order_ref').notNull(),
+    customerRef: text('customer_ref'),
+    callbackUrl: text('callback_url'),
+    baseAmountRial: bigint('base_amount_rial', { mode: 'bigint' }).notNull(),
+    code: integer('code').notNull(),
+    totalAmountRial: bigint('total_amount_rial', { mode: 'bigint' }).notNull(),
+    status: paymentLinkStatusEnum('status').notNull().default('pending'),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    viewedAt: timestamp('viewed_at', { withTimezone: true }),
+    paidAt: timestamp('paid_at', { withTimezone: true }),
+    cancelledAt: timestamp('cancelled_at', { withTimezone: true }),
+    expiredAt: timestamp('expired_at', { withTimezone: true }),
+    inboundSource: text('inbound_source'),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uniq_payment_links_public_id').on(t.publicId),
+    index('idx_payment_links_merchant_created').on(t.merchantId, t.createdAt),
+    index('idx_payment_links_order_id').on(t.orderId),
+  ],
+);
+
+export const events = pgTable(
+  'events',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    paymentLinkId: text('payment_link_id'),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'set null' }),
+    event: text('event').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uniq_events_id').on(t.id),
+    index('idx_events_merchant_created').on(t.merchantId, t.createdAt),
+    index('idx_events_payment_link_id').on(t.paymentLinkId, t.createdAt),
+  ],
+);
+
+export const webhookDeliveries = pgTable(
+  'webhook_deliveries',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    orderId: uuid('order_id').references(() => orders.id, { onDelete: 'cascade' }),
+    eventId: uuid('event_id').references(() => events.id, { onDelete: 'restrict' }),
+    endpointId: uuid('endpoint_id').references(() => webhookEndpoints.id, { onDelete: 'set null' }),
+    targetUrl: text('target_url'),
+    event: text('event').notNull(),
+    payload: jsonb('payload').$type<Record<string, unknown>>().notNull(),
+    status: webhookDeliveryStatusEnum('status').notNull().default('pending'),
+    attempts: integer('attempts').notNull().default(0),
+    lastError: text('last_error'),
+    nextRetryAt: timestamp('next_retry_at', { withTimezone: true }),
+    sentAt: timestamp('sent_at', { withTimezone: true }),
+    responseCode: integer('response_code'),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_webhook_deliveries_event_endpoint_status').on(t.eventId, t.endpointId, t.status),
+    uniqueIndex('uniq_webhook_deliveries_event_endpoint')
+      .on(t.eventId, t.endpointId)
+      .where(sql`${t.eventId} IS NOT NULL AND ${t.endpointId} IS NOT NULL`),
+  ],
+);
+
+export const auditLog = pgTable('audit_log', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  actorUserId: uuid('actor_user_id').references(() => users.id, { onDelete: 'set null' }),
+  merchantId: uuid('merchant_id').references(() => merchants.id, { onDelete: 'set null' }),
+  action: text('action').notNull(),
+  entity: text('entity').notNull(),
+  entityId: text('entity_id').notNull(),
+  before: jsonb('before').$type<Record<string, unknown> | null>(),
+  after: jsonb('after').$type<Record<string, unknown> | null>(),
+  ip: text('ip'),
+  userAgent: text('user_agent'),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const bankPackages = pgTable('bank_packages', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  bankCode: text('bank_code').notNull(),
+  packageName: text('package_name').notNull().unique(),
+  appNameFa: text('app_name_fa').notNull(),
+  verified: boolean('verified').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const appReleases = pgTable('app_releases', {
+  id: uuid('id').defaultRandom().primaryKey(),
+  versionCode: integer('version_code').notNull().unique(),
+  versionName: text('version_name').notNull(),
+  minSupportedVersionCode: integer('min_supported_version_code').notNull().default(1),
+  force: boolean('force').notNull().default(false),
+  notes: text('notes').notNull().default(''),
+  sha256: text('sha256').notNull(),
+  fileSizeBytes: bigint('file_size_bytes', { mode: 'bigint' }).notNull(),
+  storageFilename: text('storage_filename').notNull(),
+  active: boolean('active').notNull().default(true),
+  publishedBy: uuid('published_by').references(() => users.id, { onDelete: 'set null' }),
+  publishedAt: timestamp('published_at', { withTimezone: true }).notNull().defaultNow(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const alerts = pgTable(
+  'alerts',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id').references(() => merchants.id, { onDelete: 'cascade' }),
+    rule: text('rule').notNull(),
+    severity: text('severity').notNull().default('warning'),
+    entityId: text('entity_id'),
+    dedupeKey: text('dedupe_key').notNull(),
+    title: text('title').notNull(),
+    message: text('message').notNull(),
+    metadata: jsonb('metadata').$type<Record<string, unknown>>().notNull().default({}),
+    readAt: timestamp('read_at', { withTimezone: true }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_alerts_dedupe_created').on(t.dedupeKey, t.createdAt),
+    index('idx_alerts_unread_created').on(t.readAt, t.createdAt),
+  ],
+);

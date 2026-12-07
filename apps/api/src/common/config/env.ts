@@ -1,0 +1,80 @@
+import path from 'node:path';
+import { loadWorkspaceEnv } from '@resid/shared/server';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(3001),
+  DATABASE_URL: z
+    .string()
+    .min(1)
+    .default('postgresql://resid:resid_dev_password@127.0.0.1:5433/resid'),
+  REDIS_URL: z.string().min(1).default('redis://127.0.0.1:6379'),
+  JWT_SECRET: z.string().min(16).default('change-me-jwt-access-secret-min-32-chars'),
+  JWT_REFRESH_SECRET: z
+    .string()
+    .min(16)
+    .default('change-me-jwt-refresh-secret-min-32-chars'),
+  APP_ENCRYPTION_KEY: z
+    .string()
+    .min(16)
+    .default('change-me-app-encryption-key-min-32-chars'),
+  APP_ENCRYPTION_PREVIOUS_KEYS: z.string().optional().default(''),
+  METRICS_TOKEN: z.string().min(8).default('change-me-internal-metrics-token'),
+  TENANCY_MODE: z.enum(['multi', 'single']).default('multi'),
+  SINGLE_TENANT_MERCHANT_ID: z.uuid().optional().or(z.literal('')),
+  CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  RUN_WORKERS: z
+    .string()
+    .optional()
+    .transform((v) => v !== 'false'),
+  WEBHOOK_BACKOFF_MS: z.coerce.number().int().min(10).max(600_000).default(10_000),
+  APP_RELEASES_DIR: z
+    .string()
+    .trim()
+    .min(1)
+    .default(path.resolve(process.cwd(), 'data/releases')),
+  PUBLIC_BASE_URL: z.string().trim().optional().or(z.literal('')),
+  CHECKOUT_BASE_URL: z.string().trim().default('http://localhost:3002'),
+  ALLOW_SIMULATE_PAYMENT: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+  TELEGRAM_BOT_TOKEN: z.string().trim().optional().or(z.literal('')),
+  TELEGRAM_CHAT_ID: z.string().trim().optional().or(z.literal('')),
+});
+
+export type AppEnv = z.infer<typeof envSchema>;
+
+const PLACEHOLDER_SECRET_KEYS = [
+  'JWT_SECRET',
+  'JWT_REFRESH_SECRET',
+  'APP_ENCRYPTION_KEY',
+  'METRICS_TOKEN',
+  'DATABASE_URL',
+] as const;
+
+function assertProductionSecrets(parsed: AppEnv): void {
+  if (parsed.NODE_ENV !== 'production') {
+    return;
+  }
+  const insecure = PLACEHOLDER_SECRET_KEYS.filter((key) => {
+    const val = parsed[key];
+    return val.includes('change-me') || val.includes('CHANGE_ME');
+  });
+  if (insecure.length > 0) {
+    throw new Error(
+      `Refusing to boot in production with placeholder secrets: ${insecure.join(', ')}`,
+    );
+  }
+}
+
+export function loadAppEnv(raw: NodeJS.ProcessEnv = process.env): AppEnv {
+  if (raw === process.env && process.env.NODE_ENV !== 'test') {
+    loadWorkspaceEnv(process.cwd());
+  }
+  const parsed = envSchema.parse(raw);
+  assertProductionSecrets(parsed);
+  return parsed;
+}

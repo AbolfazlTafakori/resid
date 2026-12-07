@@ -1,0 +1,70 @@
+package ir.resid.app.di
+
+import android.content.Context
+import androidx.room.Room
+import androidx.room.migration.Migration
+import androidx.sqlite.db.SupportSQLiteDatabase
+import dagger.Module
+import dagger.Provides
+import dagger.hilt.InstallIn
+import dagger.hilt.android.qualifiers.ApplicationContext
+import dagger.hilt.components.SingletonComponent
+import ir.resid.app.data.db.AllowedPackageDao
+import ir.resid.app.data.db.DeviceConfigDao
+import ir.resid.app.data.db.EventLogDao
+import ir.resid.app.data.db.PendingMessageDao
+import ir.resid.app.data.db.ResidDatabase
+import javax.inject.Singleton
+
+private val MIGRATION_1_2 = object : Migration(1, 2) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE device_config ADD COLUMN watched_sim_slot INTEGER NOT NULL DEFAULT -1")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS event_logs (
+                id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL,
+                ts_ms INTEGER NOT NULL,
+                level TEXT NOT NULL,
+                category TEXT NOT NULL,
+                message TEXT NOT NULL,
+                detail TEXT
+            )
+            """.trimIndent(),
+        )
+    }
+}
+
+private val MIGRATION_2_3 = object : Migration(2, 3) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE device_config ADD COLUMN dev_override_enabled INTEGER NOT NULL DEFAULT 0")
+        db.execSQL("ALTER TABLE device_config ADD COLUMN dev_override_code TEXT")
+    }
+}
+
+@Module
+@InstallIn(SingletonComponent::class)
+object DatabaseModule {
+    @Provides
+    @Singleton
+    fun provideDatabase(@ApplicationContext context: Context): ResidDatabase {
+        return Room.databaseBuilder(
+            context,
+            ResidDatabase::class.java,
+            "resid_relay.db",
+        )
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .build()
+    }
+
+    @Provides
+    fun providePendingMessageDao(db: ResidDatabase): PendingMessageDao = db.pendingMessageDao()
+
+    @Provides
+    fun provideDeviceConfigDao(db: ResidDatabase): DeviceConfigDao = db.deviceConfigDao()
+
+    @Provides
+    fun provideAllowedPackageDao(db: ResidDatabase): AllowedPackageDao = db.allowedPackageDao()
+
+    @Provides
+    fun provideEventLogDao(db: ResidDatabase): EventLogDao = db.eventLogDao()
+}

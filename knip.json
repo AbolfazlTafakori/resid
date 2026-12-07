@@ -1,0 +1,22 @@
+{
+  "$schema": "https://unpkg.com/knip@5/schema.json",
+  "ignoreExportsUsedInFile": true,
+  "workspaces": {
+    "apps/api": {
+      "entry": [
+        "src/main.ts",
+        "src/openapi-export.ts",
+        "test/**/*.spec.ts",
+        "vitest*.config.ts"
+      ]
+    },
+    "packages/db": {
+      "entry": [
+        "src/index.ts",
+        "src/migrate.ts",
+        "src/seed.ts",
+        "drizzle.config.ts"
+      ]
+    }
+  }
+}

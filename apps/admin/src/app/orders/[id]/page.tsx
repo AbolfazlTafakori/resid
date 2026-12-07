@@ -1,0 +1,453 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  CheckCircle2,
+  ChevronDown,
+  ChevronUp,
+  Clock,
+  RefreshCw,
+  Send,
+  XCircle,
+} from 'lucide-react';
+import { useParams } from 'next/navigation';
+import * as React from 'react';
+import { toast } from 'sonner';
+import { AdminShell } from '@/components/admin-shell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
+import { CopyButton } from '@/components/ui/copy-button';
+import { Skeleton } from '@/components/ui/skeleton';
+import { bffFetch } from '@/lib/api-client';
+import {
+  cn,
+  formatJalaliDateTime,
+  formatRial,
+  formatToman,
+  INBOUND_STATUS_FA,
+  ORDER_STATUS_FA,
+  toPersianDigits,
+  WEBHOOK_STATUS_FA,
+} from '@/lib/format';
+
+interface OrderDetailResponse {
+  order: {
+    id: string;
+    merchant_id: string;
+    merchant_order_ref: string;
+    base_amount_rial: number;
+    code: number;
+    total_amount_rial: number;
+    status: string;
+    card_number_masked?: string;
+    sheba?: string;
+    owner_name?: string;
+    reserved_at: string;
+    expires_at: string;
+    cooldown_until: string;
+    paid_at: string | null;
+  };
+  timeline: Array<{ type: string; at: string; detail: Record<string, unknown> }>;
+  inbound_messages: Array<{
+    id: string;
+    source: string;
+    sender: string;
+    body: string;
+    bank_ts: string;
+    received_at: string;
+    match_status: string;
+    parsed: unknown;
+  }>;
+  webhook_deliveries: Array<{
+    id: string;
+    event: string;
+    status: string;
+    attempts: number;
+    response_code: number | null;
+    last_error: string | null;
+    sent_at: string | null;
+    created_at: string;
+  }>;
+}
+
+const TIMELINE_LABELS: Record<string, string> = {
+  reserved: 'رزرو مبلغ یکتا',
+  matched: 'تطبیق با پیام بانکی',
+  paid: 'تایید و پرداخت موفق',
+  webhook_sent: 'ارسال وب‌هوک به فروشگاه',
+  expired: 'انقضای مهلت پرداخت',
+  cooling: 'ورود به دوره انتظار (کول‌داون)',
+  cancelled: 'لغو سفارش',
+};
+
+export default function OrderDetailPage() {
+  const { id } = useParams<{ id: string }>();
+  const qc = useQueryClient();
+  const [confirmCancelOpen, setConfirmCancelOpen] = React.useState(false);
+  const [expandedDeliveries, setExpandedDeliveries] = React.useState<Record<string, boolean>>({});
+
+  const detailQuery = useQuery({
+    queryKey: ['order-detail', id],
+    queryFn: () => bffFetch<OrderDetailResponse>(`orders/${id}`),
+  });
+
+  const replayMutation = useMutation({
+    mutationFn: (deliveryId: string) =>
+      bffFetch(`webhooks/${deliveryId}/replay`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success('ارسال مجدد وب‌هوک در صف قرار گرفت');
+      void qc.invalidateQueries({ queryKey: ['order-detail', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const cancelMutation = useMutation({
+    mutationFn: () => bffFetch(`orders/${id}/cancel`, { method: 'POST' }),
+    onSuccess: () => {
+      toast.success('سفارش با موفقیت لغو شد');
+      setConfirmCancelOpen(false);
+      void qc.invalidateQueries({ queryKey: ['order-detail', id] });
+      void qc.invalidateQueries({ queryKey: ['orders'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const data = detailQuery.data;
+  const o = data?.order;
+
+  const fiveSteps = React.useMemo(() => {
+    if (!data) return [];
+    const order = data.order;
+    const matchedEvt = data.timeline.find((t) => t.type === 'matched');
+    const webhookEvt = data.webhook_deliveries[0];
+    const terminalType =
+      order.status === 'cancelled' || order.status === 'expired' || order.status === 'cooling'
+        ? order.status
+        : null;
+    return [
+      {
+        key: 'reserved',
+        title: '۱. رزرو مبلغ یکتا',
+        done: true,
+        at: order.reserved_at,
+        detail: `${formatToman(order.total_amount_rial)} (کد +${toPersianDigits(order.code)})`,
+      },
+      {
+        key: 'inbound',
+        title: '۲. دریافت پیامک / اعلان بانکی',
+        done: Boolean(data.inbound_messages.length > 0 || matchedEvt),
+        at: data.inbound_messages[0]?.received_at ?? matchedEvt?.at ?? null,
+        detail: data.inbound_messages[0]?.sender ?? 'در انتظار دریافت پیام از دستگاه رله',
+      },
+      {
+        key: 'paid',
+        title: '۳. تایید و ثبت پرداخت',
+        done: order.status === 'paid' && Boolean(order.paid_at),
+        at: order.paid_at,
+        detail: order.paid_at ? 'پرداخت با موفقیت تایید شد' : 'تایید نشده',
+      },
+      {
+        key: 'webhook',
+        title: '۴. تحویل وب‌هوک به فروشگاه',
+        done: webhookEvt?.status === 'sent',
+        at: webhookEvt?.sent_at ?? null,
+        detail: webhookEvt
+          ? `${WEBHOOK_STATUS_FA[webhookEvt.status] ?? webhookEvt.status} (کد HTTP: ${webhookEvt.response_code ? toPersianDigits(webhookEvt.response_code) : '—'})`
+          : 'در انتظار رویداد نهایی',
+      },
+      {
+        key: 'lifecycle',
+        title: '۵. مهلت اعتبار و کول‌داون',
+        done: Boolean(terminalType || order.status === 'paid'),
+        at: terminalType ? order.expires_at : order.cooldown_until,
+        detail: terminalType
+          ? (TIMELINE_LABELS[terminalType] ?? terminalType)
+          : `انقضا: ${formatJalaliDateTime(order.expires_at)}`,
+      },
+    ];
+  }, [data]);
+
+  return (
+    <AdminShell
+      title={o ? `جزئیات سفارش ${o.merchant_order_ref}` : 'جزئیات سفارش'}
+      actions={
+        o && (
+          <div className="flex flex-wrap items-center gap-2">
+            <CopyButton
+              value={o.id}
+              label="کپی شناسه سفارش"
+              toastMessage="شناسه سفارش کپی شد"
+              variant="outline"
+              showText
+            />
+            <CopyButton
+              value={String(o.total_amount_rial)}
+              label="کپی مبلغ (ریال)"
+              toastMessage="مبلغ نهایی به ریال کپی شد"
+              variant="outline"
+              showText
+            />
+            {o.status === 'pending' && (
+              <Button
+                type="button"
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmCancelOpen(true)}
+              >
+                <XCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                <span>لغو سفارش</span>
+              </Button>
+            )}
+          </div>
+        )
+      }
+    >
+      {detailQuery.isLoading ? (
+        <div className="grid gap-6 lg:grid-cols-3">
+          <Skeleton className="h-64 w-full" />
+          <Skeleton className="h-64 w-full lg:col-span-2" />
+        </div>
+      ) : (
+        o && (
+          <div className="space-y-6">
+            {/* 5-Step Progress Stepper */}
+            <Card>
+              <CardHeader className="pb-3">
+                <CardTitle>چرخه‌عمر سفارش (۵ مرحله)</CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ol className="grid gap-3 md:grid-cols-5">
+                  {fiveSteps.map((step) => (
+                    <li
+                      key={step.key}
+                      className={cn(
+                        'rounded-lg border p-3 text-xs transition-colors',
+                        step.done
+                          ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/30'
+                          : 'border-border bg-muted/20',
+                      )}
+                    >
+                      <div className="flex items-center gap-1.5 font-semibold">
+                        {step.done ? (
+                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        ) : (
+                          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                        )}
+                        <span>{step.title}</span>
+                      </div>
+                      <p className="mt-1.5 text-muted-foreground">{step.detail}</p>
+                      <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                        {step.at ? formatJalaliDateTime(step.at) : '—'}
+                      </p>
+                    </li>
+                  ))}
+                </ol>
+              </CardContent>
+            </Card>
+
+            <div className="grid gap-6 lg:grid-cols-3">
+              {/* Payment Summary Card */}
+              <Card>
+                <CardHeader>
+                  <CardTitle>اطلاعات پرداخت و کارت</CardTitle>
+                </CardHeader>
+                <CardContent className="space-y-3 text-sm">
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">وضعیت:</span>
+                    <Badge
+                      variant={
+                        o.status === 'paid'
+                          ? 'success'
+                          : o.status === 'pending'
+                            ? 'warning'
+                            : 'destructive'
+                      }
+                    >
+                      {ORDER_STATUS_FA[o.status] ?? o.status}
+                    </Badge>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">مبلغ پایه:</span>
+                    <span className="tabular-nums">{formatToman(o.base_amount_rial)}</span>
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-muted-foreground">کد یکتا:</span>
+                    <span className="font-mono tabular-nums">+{toPersianDigits(o.code)} ریال</span>
+                  </div>
+                  <div className="flex items-center justify-between border-t pt-2 font-semibold">
+                    <span>مبلغ نهایی قابل واریز:</span>
+                    <span className="text-primary tabular-nums">{formatToman(o.total_amount_rial)}</span>
+                  </div>
+                  <div className="text-xs text-muted-foreground text-end tabular-nums">
+                    {formatRial(o.total_amount_rial)}
+                  </div>
+                  <div className="border-t pt-2 space-y-1.5 text-xs">
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">کارت مقصد:</span>
+                      <span dir="ltr" className="font-mono">{o.card_number_masked ?? '—'}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">دارنده کارت:</span>
+                      <span>{o.owner_name ?? '—'}</span>
+                    </div>
+                    {o.sheba && (
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="text-muted-foreground">شبا:</span>
+                        <span dir="ltr" className="truncate font-mono">{o.sheba}</span>
+                      </div>
+                    )}
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">انقضای رزرو:</span>
+                      <span className="tabular-nums">{formatJalaliDateTime(o.expires_at)}</span>
+                    </div>
+                    <div className="flex items-center justify-between">
+                      <span className="text-muted-foreground">پایان کول‌داون:</span>
+                      <span className="tabular-nums">{formatJalaliDateTime(o.cooldown_until)}</span>
+                    </div>
+                  </div>
+                </CardContent>
+              </Card>
+
+              {/* Expandable Webhook Attempts + Raw Inbound Messages */}
+              <div className="space-y-6 lg:col-span-2">
+                <Card>
+                  <CardHeader>
+                    <CardTitle>تلاش‌های ارسال وب‌هوک</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-2.5 text-sm">
+                    {data.webhook_deliveries.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        هنوز وب‌هوکی برای این سفارش ایجاد نشده است.
+                      </p>
+                    ) : (
+                      data.webhook_deliveries.map((d) => {
+                        const isOpen = Boolean(expandedDeliveries[d.id]);
+                        return (
+                          <div key={d.id} className="rounded-lg border p-3">
+                            <div className="flex flex-wrap items-center justify-between gap-2">
+                              <div className="flex items-center gap-2">
+                                <Badge variant={d.status === 'sent' ? 'success' : d.status === 'failed' ? 'destructive' : 'warning'}>
+                                  {WEBHOOK_STATUS_FA[d.status] ?? d.status}
+                                </Badge>
+                                <span dir="ltr" className="font-mono text-xs font-semibold">
+                                  {d.event}
+                                </span>
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  ({toPersianDigits(d.attempts)} تلاش · HTTP {d.response_code ? toPersianDigits(d.response_code) : '—'})
+                                </span>
+                              </div>
+                              <div className="flex items-center gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setExpandedDeliveries((prev) => ({
+                                      ...prev,
+                                      [d.id]: !prev[d.id],
+                                    }))
+                                  }
+                                >
+                                  {isOpen ? (
+                                    <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
+                                  ) : (
+                                    <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
+                                  )}
+                                  <span>جزئیات</span>
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={replayMutation.isPending}
+                                  onClick={() => replayMutation.mutate(d.id)}
+                                >
+                                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                  <span>ارسال مجدد</span>
+                                </Button>
+                              </div>
+                            </div>
+
+                            {isOpen && (
+                              <div className="mt-3 space-y-1.5 border-t pt-2.5 text-xs">
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">شناسه تحویل:</span>
+                                  <span dir="ltr" className="font-mono">{d.id}</span>
+                                </div>
+                                <div className="flex justify-between">
+                                  <span className="text-muted-foreground">زمان ارسال موفق:</span>
+                                  <span className="tabular-nums">{formatJalaliDateTime(d.sent_at)}</span>
+                                </div>
+                                {d.last_error && (
+                                  <div className="rounded bg-destructive/10 p-2 font-mono text-destructive" dir="ltr">
+                                    {d.last_error}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </CardContent>
+                </Card>
+
+                <Card>
+                  <CardHeader>
+                    <CardTitle>پیامک / اعلان بانکی تطبیق‌یافته</CardTitle>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    {data.inbound_messages.length === 0 ? (
+                      <p className="text-xs text-muted-foreground">
+                        هیچ پیام بانکی به این سفارش متصل نشده است.
+                      </p>
+                    ) : (
+                      data.inbound_messages.map((m) => (
+                        <div key={m.id} className="grid gap-3 rounded-lg border p-3 md:grid-cols-2">
+                          <div>
+                            <div className="mb-2 flex items-center justify-between text-xs">
+                              <Badge variant="outline">
+                                <Send className="h-3 w-3" aria-hidden="true" />
+                                <span>{m.source === 'sms' ? 'پیامک' : 'اعلان اپ'} · {m.sender}</span>
+                              </Badge>
+                              <span className="text-muted-foreground">
+                                {INBOUND_STATUS_FA[m.match_status] ?? m.match_status}
+                              </span>
+                            </div>
+                            <pre className="whitespace-pre-wrap rounded-md bg-muted p-2.5 font-sans text-xs leading-relaxed">
+                              {m.body}
+                            </pre>
+                          </div>
+                          <div>
+                            <p className="mb-2 text-xs font-medium text-muted-foreground">
+                              خروجی استخراج‌شده توسط سرور (JSON)
+                            </p>
+                            <pre dir="ltr" className="max-h-48 overflow-auto rounded-md bg-muted p-2.5 font-mono text-[11px]">
+                              {JSON.stringify(m.parsed, null, 2)}
+                            </pre>
+                          </div>
+                        </div>
+                      ))
+                    )}
+                  </CardContent>
+                </Card>
+              </div>
+            </div>
+          </div>
+        )
+      )}
+
+      <ConfirmDialog
+        open={confirmCancelOpen}
+        onOpenChange={setConfirmCancelOpen}
+        title="لغو سفارش در انتظار"
+        description={`آیا از لغو سفارش «${o?.merchant_order_ref ?? ''}» مطمئن هستید؟ مبلغ رزروشده بلافاصله آزاد می‌شود و دیگر نمی‌توان آن را با پیامک تطبیق داد.`}
+        confirmLabel="بله، سفارش لغو شود"
+        loading={cancelMutation.isPending}
+        onConfirm={() => void cancelMutation.mutateAsync()}
+      />
+    </AdminShell>
+  );
+}

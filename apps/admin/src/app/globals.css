@@ -1,0 +1,93 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    --background: 210 20% 98%;
+    --foreground: 222 47% 11%;
+    --surface: 0 0% 100%;
+    --card: 0 0% 100%;
+    --card-foreground: 222 47% 11%;
+    --popover: 0 0% 100%;
+    --popover-foreground: 222 47% 11%;
+    --primary: 161 78% 27%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 210 24% 94%;
+    --secondary-foreground: 222 47% 11%;
+    --muted: 210 20% 95%;
+    --muted-foreground: 215 18% 40%;
+    --accent: 161 55% 94%;
+    --accent-foreground: 161 78% 22%;
+    --destructive: 0 74% 46%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 69% 29%;
+    --success-foreground: 0 0% 100%;
+    --warning: 32 95% 36%;
+    --warning-foreground: 0 0% 100%;
+    --info: 217 84% 46%;
+    --info-foreground: 0 0% 100%;
+    --border: 214 22% 88%;
+    --input: 214 22% 85%;
+    --ring: 161 78% 27%;
+    --radius: 0.625rem;
+    --chart-1: 161 76% 32%;
+    --chart-2: 217 84% 52%;
+    --chart-3: 35 92% 48%;
+    --chart-4: 0 74% 52%;
+  }
+
+  .dark {
+    --background: 222 47% 6%;
+    --foreground: 210 40% 96%;
+    --surface: 222 40% 9%;
+    --card: 222 40% 9%;
+    --card-foreground: 210 40% 96%;
+    --popover: 222 40% 10%;
+    --popover-foreground: 210 40% 96%;
+    --primary: 161 78% 28%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 217 30% 16%;
+    --secondary-foreground: 210 40% 96%;
+    --muted: 217 32% 14%;
+    --muted-foreground: 215 20% 72%;
+    --accent: 161 48% 15%;
+    --accent-foreground: 161 72% 80%;
+    --destructive: 0 72% 45%;
+    --destructive-foreground: 0 0% 100%;
+    --success: 152 65% 34%;
+    --success-foreground: 0 0% 100%;
+    --warning: 35 90% 44%;
+    --warning-foreground: 0 0% 100%;
+    --info: 217 82% 52%;
+    --info-foreground: 0 0% 100%;
+    --border: 217 26% 19%;
+    --input: 217 26% 22%;
+    --ring: 161 70% 42%;
+    --chart-1: 161 72% 46%;
+    --chart-2: 217 85% 62%;
+    --chart-3: 38 92% 56%;
+    --chart-4: 0 76% 60%;
+  }
+
+  * {
+    @apply border-border;
+  }
+
+  html {
+    color-scheme: light;
+  }
+
+  html.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    @apply bg-background text-foreground antialiased;
+    font-family: var(--font-vazirmatn), Tahoma, system-ui, sans-serif;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}

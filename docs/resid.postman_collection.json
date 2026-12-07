@@ -1,0 +1,2801 @@
+{
+  "info": {
+    "_postman_id": "f3d74b3e-8d4b-4b7f-a8fd-19f35c8d0001",
+    "name": "Resid Payment Gateway API",
+    "description": "Automated card-to-card payment gateway with HMAC signing & webhooks",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:3001"
+    },
+    {
+      "key": "apiId",
+      "value": "rk_demo_001"
+    },
+    {
+      "key": "apiSecret",
+      "value": "YOUR_API_SECRET"
+    }
+  ],
+  "event": [
+    {
+      "listen": "prerequest",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "const ts = Math.floor(Date.now() / 1000).toString();",
+          "const rawBody = pm.request.body && pm.request.body.raw ? pm.request.body.raw : '';",
+          "const apiId = pm.collectionVariables.get('apiId');",
+          "const apiSecret = pm.collectionVariables.get('apiSecret');",
+          "const sig = CryptoJS.HmacSHA256(rawBody + ts, apiSecret).toString(CryptoJS.enc.Hex);",
+          "pm.request.headers.upsert({ key: 'X-Api-Id', value: apiId });",
+          "pm.request.headers.upsert({ key: 'X-Timestamp', value: ts });",
+          "pm.request.headers.upsert({ key: 'X-Signature', value: sig });"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "GET /v1/admin/alerts",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/alerts",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "alerts"
+          ]
+        },
+        "description": "List operational alerts and unread notification badge count"
+      }
+    },
+    {
+      "name": "POST /v1/admin/alerts/{id}/read",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/alerts/{id}/read",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "alerts",
+            "{id}",
+            "read"
+          ]
+        },
+        "description": "Mark a single alert notification as read"
+      }
+    },
+    {
+      "name": "POST /v1/admin/alerts/read-all",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/alerts/read-all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "alerts",
+            "read-all"
+          ]
+        },
+        "description": "Mark all accessible alerts as read"
+      }
+    },
+    {
+      "name": "GET /v1/admin/audit",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/audit",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "audit"
+          ]
+        },
+        "description": "List immutable audit log entries (supports CSV export)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/auth/login",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/login",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "login"
+          ]
+        },
+        "description": "Admin login with email, password, and optional TOTP"
+      }
+    },
+    {
+      "name": "POST /v1/admin/auth/refresh",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/refresh",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "refresh"
+          ]
+        },
+        "description": "Refresh admin JWT session using httpOnly cookie or body token"
+      }
+    },
+    {
+      "name": "POST /v1/admin/auth/logout",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/logout",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "logout"
+          ]
+        },
+        "description": "Clear admin httpOnly session cookies and revoke session"
+      }
+    },
+    {
+      "name": "POST /v1/admin/auth/logout-all",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/logout-all",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "logout-all"
+          ]
+        },
+        "description": "Revoke all active admin sessions across every browser/token"
+      }
+    },
+    {
+      "name": "GET /v1/admin/auth/me",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/me",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "me"
+          ]
+        },
+        "description": "Get authenticated admin profile and merchant memberships"
+      }
+    },
+    {
+      "name": "POST /v1/admin/auth/change-password",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/change-password",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "change-password"
+          ]
+        },
+        "description": "Change admin password and clear must_change_password flag"
+      }
+    },
+    {
+      "name": "POST /v1/admin/auth/totp/setup",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/totp/setup",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "totp",
+            "setup"
+          ]
+        },
+        "description": "Begin TOTP 2FA enrollment (returns secret + QR data URL)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/auth/totp/verify",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/auth/totp/verify",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "auth",
+            "totp",
+            "verify"
+          ]
+        },
+        "description": "Verify 6-digit TOTP code and enable 2FA"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants"
+          ]
+        },
+        "description": "List merchants accessible to the admin user (supports CSV export)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants"
+          ]
+        },
+        "description": "Create a new merchant and assign creator as owner"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants/{merchantId}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}"
+          ]
+        },
+        "description": "Get merchant details"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/merchants/{merchantId}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}"
+          ]
+        },
+        "description": "Update merchant profile, webhook config, or settings"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/suspend",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/suspend",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "suspend"
+          ]
+        },
+        "description": "Suspend merchant"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/activate",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/activate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "activate"
+          ]
+        },
+        "description": "Activate merchant"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants/{merchantId}/settings",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "settings"
+          ]
+        },
+        "description": "Get merchant settings"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/merchants/{merchantId}/settings",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/settings",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "settings"
+          ]
+        },
+        "description": "Update merchant settings"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants/{merchantId}/users",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users"
+          ]
+        },
+        "description": "List users belonging to a merchant"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/users",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users"
+          ]
+        },
+        "description": "Invite or assign a user role on a merchant"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/merchants/{merchantId}/users/{userId}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users/{userId}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users",
+            "{userId}"
+          ]
+        },
+        "description": "Update a user role on a merchant"
+      }
+    },
+    {
+      "name": "DELETE /v1/admin/merchants/{merchantId}/users/{userId}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/users/{userId}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "users",
+            "{userId}"
+          ]
+        },
+        "description": "Remove a user from a merchant"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants/{merchantId}/api-keys",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/api-keys",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "api-keys"
+          ]
+        },
+        "description": "List merchant API keys"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/api-keys",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/api-keys",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "api-keys"
+          ]
+        },
+        "description": "Issue a new scoped API key (returns secret once)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/api-keys/{id}/rotate",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/api-keys/{id}/rotate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "api-keys",
+            "{id}",
+            "rotate"
+          ]
+        },
+        "description": "Revoke existing API key and issue replacement with same scopes"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/api-keys/{id}/revoke",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/api-keys/{id}/revoke",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "api-keys",
+            "{id}",
+            "revoke"
+          ]
+        },
+        "description": "Revoke an API key immediately"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants/{merchantId}/cards",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "cards"
+          ]
+        },
+        "description": "List cards for a merchant (supports CSV export)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/cards",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/cards",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "cards"
+          ]
+        },
+        "description": "Create a bank card for a merchant"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/merchants/{merchantId}/cards/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/cards/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "cards",
+            "{id}"
+          ]
+        },
+        "description": "Update a bank card"
+      }
+    },
+    {
+      "name": "DELETE /v1/admin/merchants/{merchantId}/cards/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/cards/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "cards",
+            "{id}"
+          ]
+        },
+        "description": "Soft-delete a bank card"
+      }
+    },
+    {
+      "name": "POST /v1/device/pair",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/device/pair",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "device",
+            "pair"
+          ]
+        },
+        "description": "Pair an Android relay device using a one-time pairing code"
+      }
+    },
+    {
+      "name": "POST /v1/device/heartbeat",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/device/heartbeat",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "device",
+            "heartbeat"
+          ]
+        },
+        "description": "Report device telemetry and refresh allowed notification packages"
+      }
+    },
+    {
+      "name": "GET /v1/device/config",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/device/config",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "device",
+            "config"
+          ]
+        },
+        "description": "Fetch active device configuration and allowed packages"
+      }
+    },
+    {
+      "name": "POST /v1/device/rotate-secret",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/device/rotate-secret",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "device",
+            "rotate-secret"
+          ]
+        },
+        "description": "Rotate authenticated device HMAC secret without re-pairing"
+      }
+    },
+    {
+      "name": "GET /v1/admin/devices",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "devices"
+          ]
+        },
+        "description": "List devices and health telemetry across accessible merchants"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants/{merchantId}/devices",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "devices"
+          ]
+        },
+        "description": "List devices for a specific merchant"
+      }
+    },
+    {
+      "name": "POST /v1/admin/merchants/{merchantId}/devices",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/devices",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "devices"
+          ]
+        },
+        "description": "Create a pending device and issue an expiring pairing code"
+      }
+    },
+    {
+      "name": "POST /v1/admin/devices/{id}/disable",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/devices/{id}/disable",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "devices",
+            "{id}",
+            "disable"
+          ]
+        },
+        "description": "Disable a paired device"
+      }
+    },
+    {
+      "name": "POST /v1/admin/devices/{id}/enable",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/devices/{id}/enable",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "devices",
+            "{id}",
+            "enable"
+          ]
+        },
+        "description": "Re-enable a disabled device"
+      }
+    },
+    {
+      "name": "POST /v1/admin/devices/{id}/re-pair",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/devices/{id}/re-pair",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "devices",
+            "{id}",
+            "re-pair"
+          ]
+        },
+        "description": "Reset device credentials and issue a fresh 8-digit pairing code"
+      }
+    },
+    {
+      "name": "GET /v1/admin/devices/{id}/diagnostics",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/devices/{id}/diagnostics",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "devices",
+            "{id}",
+            "diagnostics"
+          ]
+        },
+        "description": "Export diagnostic JSON bundle for a device including recent events"
+      }
+    },
+    {
+      "name": "POST /v1/admin/devices/{id}/dev-override/rotate",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/devices/{id}/dev-override/rotate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "devices",
+            "{id}",
+            "dev-override",
+            "rotate"
+          ]
+        },
+        "description": "Rotate 32-char owner developer HTTP override code and reset flag"
+      }
+    },
+    {
+      "name": "GET /v1/admin/bank-patterns",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-patterns",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-patterns"
+          ]
+        },
+        "description": "List bank regex parser patterns (supports CSV export)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/bank-patterns",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-patterns",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-patterns"
+          ]
+        },
+        "description": "Create a new bank SMS/notification parser pattern"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/bank-patterns/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-patterns/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-patterns",
+            "{id}"
+          ]
+        },
+        "description": "Update a bank pattern (auto-increments version and hot-reloads)"
+      }
+    },
+    {
+      "name": "DELETE /v1/admin/bank-patterns/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-patterns/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-patterns",
+            "{id}"
+          ]
+        },
+        "description": "Delete a bank pattern and hot-reload cache"
+      }
+    },
+    {
+      "name": "POST /v1/admin/bank-patterns/test",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-patterns/test",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-patterns",
+            "test"
+          ]
+        },
+        "description": "Test a regex + field extraction config against sample SMS text"
+      }
+    },
+    {
+      "name": "POST /v1/admin/bank-patterns/{id}/samples",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-patterns/{id}/samples",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-patterns",
+            "{id}",
+            "samples"
+          ]
+        },
+        "description": "Append a verified SMS/notification sample to a bank pattern"
+      }
+    },
+    {
+      "name": "POST /v1/admin/bank-patterns/reload",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-patterns/reload",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-patterns",
+            "reload"
+          ]
+        },
+        "description": "Force hot-reload active bank patterns and senders cache"
+      }
+    },
+    {
+      "name": "GET /v1/admin/bank-senders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-senders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-senders"
+          ]
+        },
+        "description": "List registered bank SMS senders"
+      }
+    },
+    {
+      "name": "POST /v1/admin/bank-senders",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-senders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-senders"
+          ]
+        },
+        "description": "Add a bank SMS sender mapping"
+      }
+    },
+    {
+      "name": "DELETE /v1/admin/bank-senders/{bankCode}/{sender}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-senders/{bankCode}/{sender}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-senders",
+            "{bankCode}",
+            "{sender}"
+          ]
+        },
+        "description": "Delete a bank SMS sender mapping"
+      }
+    },
+    {
+      "name": "GET /v1/admin/bank-packages",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-packages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-packages"
+          ]
+        },
+        "description": "List allowed bank Android app notification packages"
+      }
+    },
+    {
+      "name": "POST /v1/admin/bank-packages",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-packages",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-packages"
+          ]
+        },
+        "description": "Add or update a bank Android notification package"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/bank-packages/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-packages/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-packages",
+            "{id}"
+          ]
+        },
+        "description": "Toggle or edit an allowed bank Android package"
+      }
+    },
+    {
+      "name": "DELETE /v1/admin/bank-packages/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/bank-packages/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "bank-packages",
+            "{id}"
+          ]
+        },
+        "description": "Delete a bank Android package entry"
+      }
+    },
+    {
+      "name": "POST /v1/orders",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"merchant_order_ref\": \"INV-1001\",\n  \"base_amount_rial\": 100000\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "orders"
+          ]
+        },
+        "description": "Reserve a unique Rial payment amount for an order"
+      }
+    },
+    {
+      "name": "GET /v1/orders/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/orders/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "orders",
+            "{id}"
+          ]
+        },
+        "description": "Get order detail and timeline for merchant"
+      }
+    },
+    {
+      "name": "POST /v1/orders/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/orders/{id}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "orders",
+            "{id}",
+            "cancel"
+          ]
+        },
+        "description": "Cancel a pending order"
+      }
+    },
+    {
+      "name": "GET /v1/admin/orders",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/orders",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "orders"
+          ]
+        },
+        "description": "List paginated orders with server-side filters and CSV export"
+      }
+    },
+    {
+      "name": "GET /v1/admin/orders/summary",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/orders/summary",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "orders",
+            "summary"
+          ]
+        },
+        "description": "Get aggregated dashboard KPIs in Rial"
+      }
+    },
+    {
+      "name": "GET /v1/admin/orders/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/orders/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "orders",
+            "{id}"
+          ]
+        },
+        "description": "Get full order detail, timeline, and matched inbound message"
+      }
+    },
+    {
+      "name": "POST /v1/admin/orders/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/orders/{id}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "orders",
+            "{id}",
+            "cancel"
+          ]
+        },
+        "description": "Cancel a pending order from the admin panel"
+      }
+    },
+    {
+      "name": "POST /v1/payment-links",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"base_amount_rial\": 100000,\n  \"order_ref\": \"SHOP-1001\",\n  \"ttl_seconds\": 900\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/payment-links",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payment-links"
+          ]
+        },
+        "description": "Create a checkout payment link and reserve a unique Rial order"
+      }
+    },
+    {
+      "name": "GET /v1/payment-links",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/payment-links",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payment-links"
+          ]
+        },
+        "description": "List paginated payment links for merchant"
+      }
+    },
+    {
+      "name": "GET /v1/payment-links/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/payment-links/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payment-links",
+            "{id}"
+          ]
+        },
+        "description": "Get payment link detail, events timeline, and deliveries"
+      }
+    },
+    {
+      "name": "GET /v1/payment-links/{id}/status",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/payment-links/{id}/status",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payment-links",
+            "{id}",
+            "status"
+          ]
+        },
+        "description": "Lightweight payment link status polling endpoint for bots"
+      }
+    },
+    {
+      "name": "POST /v1/payment-links/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/payment-links/{id}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "payment-links",
+            "{id}",
+            "cancel"
+          ]
+        },
+        "description": "Cancel a pending payment link and its reserved order"
+      }
+    },
+    {
+      "name": "GET /v1/public/payment-links/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/public/payment-links/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "public",
+            "payment-links",
+            "{id}"
+          ]
+        },
+        "description": "Public rate-limited checkout view of a payment link (no PII/secrets)"
+      }
+    },
+    {
+      "name": "GET /v1/public/payment-links/{id}/poll",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/public/payment-links/{id}/poll",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "public",
+            "payment-links",
+            "{id}",
+            "poll"
+          ]
+        },
+        "description": "Public long-poll status endpoint (returns on change or 204 after 25s)"
+      }
+    },
+    {
+      "name": "GET /v1/admin/payment-links",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/payment-links",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "payment-links"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/admin/payment-links/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/payment-links/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "payment-links",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/admin/payment-links/{id}/cancel",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/payment-links/{id}/cancel",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "payment-links",
+            "{id}",
+            "cancel"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/admin/payment-links/{id}/simulate",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/payment-links/{id}/simulate",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "payment-links",
+            "{id}",
+            "simulate"
+          ]
+        },
+        "description": "Env-gated sandbox helper injecting matching synthetic SMS via ingest"
+      }
+    },
+    {
+      "name": "GET /v1/admin/system/features",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/system/features",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "system",
+            "features"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/ingest",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/ingest",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "ingest"
+          ]
+        },
+        "description": "Ingest raw bank SMS or notification from an authenticated device"
+      }
+    },
+    {
+      "name": "GET /v1/admin/inbound",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/inbound",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "inbound"
+          ]
+        },
+        "description": "List raw inbound messages and parsed JSON side by side"
+      }
+    },
+    {
+      "name": "GET /v1/admin/inbound/{id}/raw",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/inbound/{id}/raw",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "inbound",
+            "{id}",
+            "raw"
+          ]
+        },
+        "description": "Retrieve full raw stored inbound payload for dispute verification (audited)"
+      }
+    },
+    {
+      "name": "GET /v1/admin/inbound/{id}/fix-context",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/inbound/{id}/fix-context",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "inbound",
+            "{id}",
+            "fix-context"
+          ]
+        },
+        "description": "Load bank hints, active patterns, and pending order candidates for inline fix-it UI"
+      }
+    },
+    {
+      "name": "POST /v1/admin/inbound/{id}/replay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/inbound/{id}/replay",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "inbound",
+            "{id}",
+            "replay"
+          ]
+        },
+        "description": "Re-parse stored inbound message with latest patterns and attempt matching (audited)"
+      }
+    },
+    {
+      "name": "GET /v1/admin/webhooks",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/webhooks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "webhooks"
+          ]
+        },
+        "description": "List webhook deliveries across accessible merchants"
+      }
+    },
+    {
+      "name": "GET /v1/admin/merchants/{merchantId}/webhooks",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/merchants/{merchantId}/webhooks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "merchants",
+            "{merchantId}",
+            "webhooks"
+          ]
+        },
+        "description": "List webhook deliveries for a specific merchant"
+      }
+    },
+    {
+      "name": "POST /v1/admin/webhooks/{id}/replay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/webhooks/{id}/replay",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "webhooks",
+            "{id}",
+            "replay"
+          ]
+        },
+        "description": "Replay an outbound webhook delivery via BullMQ"
+      }
+    },
+    {
+      "name": "GET /v1/webhooks",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/webhooks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "webhooks"
+          ]
+        },
+        "description": "List registered webhook endpoints for merchant"
+      }
+    },
+    {
+      "name": "POST /v1/webhooks",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"url\": \"https://bot.example.ir/webhooks/resid\",\n  \"events\": [\n    \"payment_link.paid\"\n  ]\n}"
+        },
+        "url": {
+          "raw": "{{baseUrl}}/v1/webhooks",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "webhooks"
+          ]
+        },
+        "description": "Register a webhook endpoint and generate a signing secret (shown once)"
+      }
+    },
+    {
+      "name": "PATCH /v1/webhooks/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/webhooks/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "webhooks",
+            "{id}"
+          ]
+        },
+        "description": "Update or rotate secret of a webhook endpoint"
+      }
+    },
+    {
+      "name": "DELETE /v1/webhooks/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/webhooks/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "webhooks",
+            "{id}"
+          ]
+        },
+        "description": "Delete a webhook endpoint"
+      }
+    },
+    {
+      "name": "POST /v1/webhooks/{id}/test",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/webhooks/{id}/test",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "webhooks",
+            "{id}",
+            "test"
+          ]
+        },
+        "description": "Dispatch a sample signed webhook.test event to endpoint"
+      }
+    },
+    {
+      "name": "GET /v1/events",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "events"
+          ]
+        },
+        "description": "List immutable outbox events for merchant"
+      }
+    },
+    {
+      "name": "POST /v1/events/{id}/replay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/events/{id}/replay",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "events",
+            "{id}",
+            "replay"
+          ]
+        },
+        "description": "Re-enqueue all webhook deliveries for a specific event"
+      }
+    },
+    {
+      "name": "GET /v1/admin/webhook-endpoints",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/webhook-endpoints",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "webhook-endpoints"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/admin/webhook-endpoints",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/webhook-endpoints",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "webhook-endpoints"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/webhook-endpoints/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/webhook-endpoints/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "webhook-endpoints",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "DELETE /v1/admin/webhook-endpoints/{id}",
+      "request": {
+        "method": "DELETE",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/webhook-endpoints/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "webhook-endpoints",
+            "{id}"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/admin/webhook-endpoints/{id}/test",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/webhook-endpoints/{id}/test",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "webhook-endpoints",
+            "{id}",
+            "test"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/admin/events",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/events",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "events"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "POST /v1/admin/events/{id}/replay",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/events/{id}/replay",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "events",
+            "{id}",
+            "replay"
+          ]
+        },
+        "description": ""
+      }
+    },
+    {
+      "name": "GET /v1/admin/unmatched",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/unmatched",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "unmatched"
+          ]
+        },
+        "description": "List unmatched/invalid inbound messages queue (CSV export supported)"
+      }
+    },
+    {
+      "name": "POST /v1/admin/unmatched/{id}/confirm",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/unmatched/{id}/confirm",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "unmatched",
+            "{id}",
+            "confirm"
+          ]
+        },
+        "description": "Manually confirm an unmatched inbound message against an order"
+      }
+    },
+    {
+      "name": "POST /v1/admin/unmatched/{id}/ignore",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/unmatched/{id}/ignore",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "unmatched",
+            "{id}",
+            "ignore"
+          ]
+        },
+        "description": "Mark an unmatched inbound message as ignored with optional reason"
+      }
+    },
+    {
+      "name": "GET /v1/app/latest",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/app/latest",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "app",
+            "latest"
+          ]
+        },
+        "description": "Check latest published Android APK release metadata"
+      }
+    },
+    {
+      "name": "GET /v1/app/download/{id}",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/app/download/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "app",
+            "download",
+            "{id}"
+          ]
+        },
+        "description": "Download APK binary using a short-lived signed token"
+      }
+    },
+    {
+      "name": "GET /v1/admin/app-releases",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/app-releases",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "app-releases"
+          ]
+        },
+        "description": "List published Android APK releases"
+      }
+    },
+    {
+      "name": "POST /v1/admin/app-releases",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/app-releases",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "app-releases"
+          ]
+        },
+        "description": "Upload and publish a new signed Android APK release"
+      }
+    },
+    {
+      "name": "PATCH /v1/admin/app-releases/{id}",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/v1/admin/app-releases/{id}",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "v1",
+            "admin",
+            "app-releases",
+            "{id}"
+          ]
+        },
+        "description": "Update release flags (active/force/min_supported_version_code/notes)"
+      }
+    },
+    {
+      "name": "GET /healthz",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/healthz",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "healthz"
+          ]
+        },
+        "description": "Liveness probe"
+      }
+    },
+    {
+      "name": "GET /readyz",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/readyz",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "readyz"
+          ]
+        },
+        "description": "Readiness probe checking PostgreSQL and Redis"
+      }
+    },
+    {
+      "name": "GET /metrics",
+      "request": {
+        "method": "GET",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": {
+          "raw": "{{baseUrl}}/metrics",
+          "host": [
+            "{{baseUrl}}"
+          ],
+          "path": [
+            "metrics"
+          ]
+        },
+        "description": "Prometheus metrics endpoint (protected by internal token)"
+      }
+    }
+  ]
+}

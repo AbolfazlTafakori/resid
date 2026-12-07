@@ -1,0 +1,301 @@
+'use client';
+
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { Download, FileUp, ShieldAlert, Upload } from 'lucide-react';
+import * as React from 'react';
+import { toast } from 'sonner';
+import { AdminShell } from '@/components/admin-shell';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { CopyButton } from '@/components/ui/copy-button';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input, Label, Textarea } from '@/components/ui/input';
+import { TableSkeleton } from '@/components/ui/skeleton';
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from '@/components/ui/table';
+import { bffFetch, bffUploadForm } from '@/lib/api-client';
+import { formatJalaliDateTime, toPersianDigits } from '@/lib/format';
+
+interface AppReleaseItem {
+  id: string;
+  version_code: number;
+  version_name: string;
+  min_supported_version_code: number;
+  force: boolean;
+  notes: string;
+  sha256: string;
+  file_size_bytes: number;
+  active: boolean;
+  published_at: string;
+}
+
+export default function AppReleasesPage() {
+  const qc = useQueryClient();
+  const [versionCode, setVersionCode] = React.useState('2');
+  const [versionName, setVersionName] = React.useState('1.0.1');
+  const [minSupported, setMinSupported] = React.useState('1');
+  const [force, setForce] = React.useState(false);
+  const [notes, setNotes] = React.useState('');
+  const [apkFile, setApkFile] = React.useState<File | null>(null);
+  const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+
+  const releasesQuery = useQuery({
+    queryKey: ['admin-app-releases'],
+    queryFn: () => bffFetch<{ items: AppReleaseItem[] }>('app-releases'),
+  });
+
+  const publishMutation = useMutation({
+    mutationFn: async () => {
+      if (!apkFile) {
+        throw new Error('لطفاً فایل APK امضاشده را انتخاب کنید');
+      }
+      const fd = new FormData();
+      fd.set('apk', apkFile);
+      fd.set('version_code', versionCode.trim());
+      fd.set('version_name', versionName.trim());
+      fd.set('min_supported_version_code', minSupported.trim() || '1');
+      fd.set('force', force ? 'true' : 'false');
+      fd.set('notes', notes.trim());
+      return bffUploadForm<AppReleaseItem>('app-releases', fd);
+    },
+    onSuccess: (created) => {
+      toast.success(`نسخه ${created.version_name} با موفقیت منتشر شد`);
+      setApkFile(null);
+      setNotes('');
+      if (fileInputRef.current) fileInputRef.current.value = '';
+      void qc.invalidateQueries({ queryKey: ['admin-app-releases'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const toggleMutation = useMutation({
+    mutationFn: ({ id, patch }: { id: string; patch: { active?: boolean; force?: boolean } }) =>
+      bffFetch(`app-releases/${id}`, {
+        method: 'PATCH',
+        body: JSON.stringify(patch),
+      }),
+    onSuccess: () => {
+      toast.success('تنظیمات نسخه بروزرسانی شد');
+      void qc.invalidateQueries({ queryKey: ['admin-app-releases'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const items = releasesQuery.data?.items ?? [];
+
+  return (
+    <AdminShell
+      title="انتشار و بروزرسانی خودکار اپلیکیشن اندروید"
+      subtitle="بارگذاری APK امضاشده برای بروزرسانی داخلی گوشی‌های رله بدون نیاز به Google Play (همراه با بررسی SHA-256)"
+    >
+      <div className="grid gap-6 lg:grid-cols-5">
+        <Card className="lg:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <FileUp className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>انتشار نسخه جدید (Release APK)</span>
+            </CardTitle>
+            <CardDescription>
+              حتماً فایل <code dir="ltr">app-release.apk</code> امضاشده با کلید واحد فروشگاه را بارگذاری کنید تا گوشی‌ها قادر به نصب بروزرسانی باشند.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              className="space-y-3"
+              onSubmit={(e) => {
+                e.preventDefault();
+                publishMutation.mutate();
+              }}
+            >
+              <div className="grid grid-cols-2 gap-3">
+                <div className="space-y-1">
+                  <Label htmlFor="rel-code">کد نسخه (versionCode)</Label>
+                  <Input
+                    id="rel-code"
+                    type="number"
+                    dir="ltr"
+                    min={1}
+                    required
+                    value={versionCode}
+                    onChange={(e) => setVersionCode(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1">
+                  <Label htmlFor="rel-name">نام نسخه (versionName)</Label>
+                  <Input
+                    id="rel-name"
+                    dir="ltr"
+                    required
+                    placeholder="1.0.1"
+                    value={versionName}
+                    onChange={(e) => setVersionName(e.target.value)}
+                  />
+                </div>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="rel-min">حداقل کد نسخه مجاز (minSupported)</Label>
+                <Input
+                  id="rel-min"
+                  type="number"
+                  dir="ltr"
+                  min={1}
+                  required
+                  value={minSupported}
+                  onChange={(e) => setMinSupported(e.target.value)}
+                />
+                <p className="text-[11px] text-muted-foreground">
+                  گوشی‌هایی با کد نسخه کمتر از این عدد، پیام بروزرسانی اجباری غیرقابل رد دریافت می‌کنند.
+                </p>
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="rel-apk">فایل APK امضاشده (.apk)</Label>
+                <input
+                  ref={fileInputRef}
+                  id="rel-apk"
+                  type="file"
+                  accept=".apk,application/vnd.android.package-archive"
+                  required
+                  onChange={(e) => setApkFile(e.target.files?.[0] ?? null)}
+                  className="block w-full rounded-md border border-input bg-background px-3 py-2 text-xs file:me-3 file:rounded file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary"
+                />
+              </div>
+
+              <div className="space-y-1">
+                <Label htmlFor="rel-notes">توضیحات تغییرات (نمایش در دیالوگ گوشی)</Label>
+                <Textarea
+                  id="rel-notes"
+                  rows={3}
+                  placeholder="بهبود پایداری دو سیم‌کارت و دریافت اعلان بانک‌ها..."
+                  value={notes}
+                  onChange={(e) => setNotes(e.target.value)}
+                />
+              </div>
+
+              <label className="flex items-center gap-2 text-xs cursor-pointer">
+                <input
+                  type="checkbox"
+                  checked={force}
+                  onChange={(e) => setForce(e.target.checked)}
+                  className="h-4 w-4 rounded border-input accent-primary"
+                />
+                <span>بروزرسانی اجباری برای تمام دستگاه‌ها (Force Update)</span>
+              </label>
+
+              <Button type="submit" className="w-full" disabled={publishMutation.isPending}>
+                <Upload className="h-4 w-4" aria-hidden="true" />
+                <span>{publishMutation.isPending ? 'در حال بارگذاری و محاسبه SHA-256...' : 'انتشار نسخه جدید'}</span>
+              </Button>
+            </form>
+          </CardContent>
+        </Card>
+
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle>تاریخچه نسخه‌های منتشرشده</CardTitle>
+            <CardDescription>
+              گوشی‌های رله هنگام باز شدن و هر ۲۴ ساعت یک‌بار جدیدترین نسخه فعال را از سرور استعلام می‌کنند.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            {releasesQuery.isLoading ? (
+              <TableSkeleton rows={4} cols={6} />
+            ) : items.length === 0 ? (
+              <EmptyState
+                icon={Download}
+                title="هنوز نسخه‌ای منتشر نشده است"
+                description="از فرم کنار صفحه اولین نسخه Release APK را منتشر کنید."
+              />
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>نسخه</TableHead>
+                    <TableHead>حداقل مجاز</TableHead>
+                    <TableHead>SHA-256</TableHead>
+                    <TableHead>حجم</TableHead>
+                    <TableHead>وضعیت</TableHead>
+                    <TableHead>عملیات</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {items.map((rel) => (
+                    <TableRow key={rel.id}>
+                      <TableCell>
+                        <div className="font-mono text-xs font-bold" dir="ltr">
+                          v{rel.version_name} ({rel.version_code})
+                        </div>
+                        <div className="text-[11px] text-muted-foreground">
+                          {formatJalaliDateTime(rel.published_at)}
+                        </div>
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs">
+                        {toPersianDigits(rel.min_supported_version_code)}
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex items-center gap-1">
+                          <code dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+                            {rel.sha256.slice(0, 12)}…
+                          </code>
+                          <CopyButton value={rel.sha256} label="کپی هش SHA-256" toastMessage="هش SHA-256 کپی شد" />
+                        </div>
+                      </TableCell>
+                      <TableCell className="tabular-nums text-xs">
+                        {toPersianDigits((rel.file_size_bytes / (1024 * 1024)).toFixed(2))} MB
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1">
+                          <Badge variant={rel.active ? 'success' : 'secondary'}>
+                            {rel.active ? 'فعال' : 'غیرفعال'}
+                          </Badge>
+                          {rel.force && (
+                            <Badge variant="warning" className="gap-1">
+                              <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                              <span>اجباری</span>
+                            </Badge>
+                          )}
+                        </div>
+                      </TableCell>
+                      <TableCell>
+                        <div className="flex flex-wrap gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              toggleMutation.mutate({ id: rel.id, patch: { active: !rel.active } })
+                            }
+                          >
+                            {rel.active ? 'غیرفعال' : 'فعال'}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              toggleMutation.mutate({ id: rel.id, patch: { force: !rel.force } })
+                            }
+                          >
+                            {rel.force ? 'لغو اجبار' : 'اجباری'}
+                          </Button>
+                        </div>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            )}
+          </CardContent>
+        </Card>
+      </div>
+    </AdminShell>
+  );
+}

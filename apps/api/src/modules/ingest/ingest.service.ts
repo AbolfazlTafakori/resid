@@ -1,0 +1,713 @@
+import { HttpStatus, Injectable } from '@nestjs/common';
+import { paymentLinks } from '@resid/db';
+import {
+  bigIntRialToSafeNumber,
+  ERROR_CODES,
+  type IngestMessageInput,
+  type ParsedInboundData,
+  type Rial,
+  toRial,
+} from '@resid/shared';
+import { computeInboundDedupeHash } from '@resid/shared/server';
+import { and, eq } from 'drizzle-orm';
+import { AppProblemException } from '../../common/errors/problem.exception';
+import { recordOutboxEventInTx } from '../../common/events/outbox-event.util';
+import { patchRequestContext } from '../../common/logger/request-context';
+import { buildOrderPaidWebhookPayload } from '../../common/orders/order-paid-webhook.util';
+import { TenancyService } from '../../common/tenancy/tenancy.service';
+import type { AdminAuthContext, DeviceAuthContext } from '../../common/types/auth.types';
+import { OrderEffectsService } from '../../worker/order-effects.service';
+import { AuditService } from '../audit/audit.service';
+import { BankPatternsService } from '../bank-patterns/bank-patterns.service';
+import type { InboundQueryInput, IngestResponseDto } from './ingest.dto';
+import { type DbTx, IngestRepository } from './ingest.repository';
+
+interface IngestTxResult {
+  response: IngestResponseDto;
+  deliveryIdToEnqueue: string | null;
+  outboxDeliveryIds: string[];
+  paidPaymentLinkPublicId: string | null;
+  unmatchedNotification: { merchantId: string; entityId: string; summary: string } | null;
+}
+
+@Injectable()
+export class IngestService {
+  constructor(
+    private readonly repo: IngestRepository,
+    private readonly bankPatterns: BankPatternsService,
+    private readonly effects: OrderEffectsService,
+    private readonly tenancy: TenancyService,
+    private readonly audit: AuditService,
+  ) {}
+
+  private async resolvePaymentLinkPaidInTx(params: {
+    tx: DbTx;
+    order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number];
+    merchantId: string;
+    inboundSource: 'sms' | 'notification';
+    paidAt: Date;
+  }): Promise<{ publicId: string | null; outboxDeliveryIds: string[] }> {
+    const dbTx = params.tx as unknown as {
+      update?: typeof params.tx.update;
+    };
+    if (typeof dbTx.update !== 'function') {
+      return { publicId: null, outboxDeliveryIds: [] };
+    }
+    const updatedLinks = await params.tx
+      .update(paymentLinks)
+      .set({
+        status: 'paid',
+        paidAt: params.paidAt,
+        inboundSource: params.inboundSource,
+        updatedAt: params.paidAt,
+      })
+      .where(and(eq(paymentLinks.orderId, params.order.id), eq(paymentLinks.status, 'pending')))
+      .returning({ publicId: paymentLinks.publicId, orderRef: paymentLinks.orderRef });
+
+    const pl = updatedLinks[0];
+    if (!pl) {
+      return { publicId: null, outboxDeliveryIds: [] };
+    }
+    const outbox = await recordOutboxEventInTx(params.tx, {
+      merchantId: params.merchantId,
+      paymentLinkId: pl.publicId,
+      orderId: params.order.id,
+      event: 'payment_link.paid',
+      createdAt: params.paidAt,
+      data: {
+        payment_link_id: pl.publicId,
+        order_ref: pl.orderRef,
+        total_rial: bigIntRialToSafeNumber(params.order.totalAmountRial),
+        status: 'paid',
+        paid_at: params.paidAt.toISOString(),
+        inbound_source: params.inboundSource,
+      },
+    });
+    return { publicId: pl.publicId, outboxDeliveryIds: outbox.deliveryIds };
+  }
+
+  private async maybeCreateLegacyPaidWebhookInTx(params: {
+    tx: DbTx;
+    inboundId: string;
+    merchantId: string;
+    paidAt: Date;
+    order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number];
+  }): Promise<string | null> {
+    const webhookUrl = await this.repo.findMerchantWebhookUrl(params.tx, params.merchantId);
+    if (!webhookUrl) return null;
+    const delivery = await this.repo.createWebhookDelivery(params.tx, {
+      merchantId: params.merchantId,
+      orderId: params.order.id,
+      event: 'order.paid',
+      payload: buildOrderPaidWebhookPayload({
+        order: params.order,
+        inboundId: params.inboundId,
+        paidAt: params.paidAt,
+      }),
+    });
+    return delivery?.id ?? null;
+  }
+
+  private async recordMatchedOrderInTx(params: {
+    tx: DbTx;
+    inboundId: string;
+    merchantId: string;
+    inboundSource: 'sms' | 'notification';
+    parsed: ParsedInboundData;
+    order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number];
+  }): Promise<{
+    deliveryIdToEnqueue: string | null;
+    outboxDeliveryIds: string[];
+    paidPaymentLinkPublicId: string | null;
+  }> {
+    const paidAt = new Date();
+    const updatedOrder = await this.repo.markOrderPaid(params.tx, {
+      orderId: params.order.id,
+      merchantId: params.merchantId,
+      inboundId: params.inboundId,
+      paidAt,
+    });
+    if (!updatedOrder) {
+      throw new AppProblemException({
+        status: HttpStatus.CONFLICT,
+        code: ERROR_CODES.ORDER_NOT_PENDING,
+        title: 'Order Already Resolved',
+        detail: 'Order transitioned out of pending status concurrently',
+      });
+    }
+
+    await this.repo.updateInboundStatus(params.tx, {
+      inboundId: params.inboundId,
+      matchStatus: 'matched',
+      parsed: params.parsed,
+      matchedOrderId: params.order.id,
+      cardId: params.order.cardId,
+      failureReason: null,
+    });
+    patchRequestContext({ orderId: params.order.id });
+
+    const plOutcome = await this.resolvePaymentLinkPaidInTx({
+      tx: params.tx,
+      order: params.order,
+      merchantId: params.merchantId,
+      inboundSource: params.inboundSource,
+      paidAt,
+    });
+    const deliveryIdToEnqueue = await this.maybeCreateLegacyPaidWebhookInTx({
+      tx: params.tx,
+      inboundId: params.inboundId,
+      merchantId: params.merchantId,
+      paidAt,
+      order: params.order,
+    });
+    return {
+      deliveryIdToEnqueue,
+      outboxDeliveryIds: plOutcome.outboxDeliveryIds,
+      paidPaymentLinkPublicId: plOutcome.publicId,
+    };
+  }
+
+  private async applyCandidatesInTx(params: {
+    tx: DbTx;
+    inboundId: string;
+    merchantId: string;
+    cardId?: string;
+    inboundSource: 'sms' | 'notification';
+    bankTsIso: string;
+    parsed: ParsedInboundData;
+  }): Promise<
+    | {
+        matched: true;
+        orderId: string;
+        deliveryIdToEnqueue: string | null;
+        outboxDeliveryIds: string[];
+        paidPaymentLinkPublicId: string | null;
+      }
+    | { matched: false; candidatesCount: number; failureReason: string }
+  > {
+    const amountRial: Rial = toRial(params.parsed.amountRial);
+    const candidates = await this.repo.lockCandidateOrders(params.tx, {
+      merchantId: params.merchantId,
+      cardId: params.cardId,
+      totalAmountRial: amountRial,
+      bankTsIso: params.bankTsIso,
+      ...(params.parsed.cardLast4 ? { cardLast4: params.parsed.cardLast4 } : {}),
+    });
+
+    const order = candidates.length === 1 ? candidates[0] : undefined;
+    if (!order) {
+      const failureReason =
+        candidates.length === 0 ? 'NO_MATCHING_PENDING_ORDER' : 'MULTIPLE_MATCHING_ORDERS';
+      await this.repo.updateInboundStatus(params.tx, {
+        inboundId: params.inboundId,
+        matchStatus: 'unmatched',
+        parsed: params.parsed,
+        matchedOrderId: null,
+        failureReason,
+      });
+      return { matched: false, candidatesCount: candidates.length, failureReason };
+    }
+
+    const matchedOutcome = await this.recordMatchedOrderInTx({
+      tx: params.tx,
+      inboundId: params.inboundId,
+      merchantId: params.merchantId,
+      inboundSource: params.inboundSource,
+      parsed: params.parsed,
+      order,
+    });
+    return {
+      matched: true,
+      orderId: order.id,
+      deliveryIdToEnqueue: matchedOutcome.deliveryIdToEnqueue,
+      outboxDeliveryIds: matchedOutcome.outboxDeliveryIds,
+      paidPaymentLinkPublicId: matchedOutcome.paidPaymentLinkPublicId,
+    };
+  }
+
+  private async handleDedupeConflict(tx: DbTx, dedupeHash: string): Promise<IngestTxResult> {
+    const existing = await this.repo.findByDedupeHash(tx, dedupeHash);
+    if (!existing) {
+      throw new Error('Dedupe conflict occurred but existing record missing');
+    }
+    return {
+      response: {
+        accepted: true,
+        dedupe: true,
+        match: existing.matchStatus === 'matched',
+        inbound_id: existing.id,
+        match_status: existing.matchStatus,
+        order_id: existing.matchedOrderId,
+      },
+      deliveryIdToEnqueue: null,
+      outboxDeliveryIds: [],
+      paidPaymentLinkPublicId: null,
+      unmatchedNotification: null,
+    };
+  }
+
+  private async recordUnmatchedOutboxIfRealTx(params: {
+    tx: DbTx;
+    merchantId: string;
+    inboundId: string;
+    amountRial: number;
+    source: 'sms' | 'notification';
+  }): Promise<string[]> {
+    const dbTx = params.tx as unknown as { insert?: typeof params.tx.insert };
+    if (typeof dbTx.insert !== 'function') {
+      return [];
+    }
+    const outbox = await recordOutboxEventInTx(params.tx, {
+      merchantId: params.merchantId,
+      paymentLinkId: null,
+      orderId: null,
+      event: 'payment_link.unmatched',
+      data: {
+        payment_link_id: null,
+        order_ref: null,
+        total_rial: params.amountRial,
+        status: 'unmatched',
+        inbound_source: params.source,
+        inbound_id: params.inboundId,
+      },
+      allowLegacyFallback: false,
+    });
+    return outbox.deliveryIds;
+  }
+
+  private async markInvalidInboundInTx(
+    tx: DbTx,
+    inboundId: string,
+    reason: string,
+  ): Promise<IngestTxResult> {
+    await this.repo.updateInboundStatus(tx, {
+      inboundId,
+      matchStatus: 'invalid',
+      parsed: null,
+      matchedOrderId: null,
+      failureReason: reason,
+    });
+    return {
+      response: {
+        accepted: true,
+        dedupe: false,
+        match: false,
+        inbound_id: inboundId,
+        match_status: 'invalid',
+        order_id: null,
+      },
+      deliveryIdToEnqueue: null,
+      outboxDeliveryIds: [],
+      paidPaymentLinkPublicId: null,
+      unmatchedNotification: null,
+    };
+  }
+
+  private async parseAndResolveNewInbound(
+    tx: DbTx,
+    inboundId: string,
+    device: DeviceAuthContext,
+    input: IngestMessageInput,
+    bankTsDate: Date,
+  ): Promise<IngestTxResult> {
+    const parseResult = await this.bankPatterns.parseInbound({
+      body: input.body,
+      sender: input.sender,
+      preferredBankCode: device.cardBankCode,
+    });
+    if (!parseResult.ok) {
+      return this.markInvalidInboundInTx(tx, inboundId, parseResult.reason);
+    }
+
+    const matchOutcome = await this.applyCandidatesInTx({
+      tx,
+      inboundId,
+      merchantId: device.merchantId,
+      cardId: device.cardId,
+      inboundSource: input.source,
+      bankTsIso: bankTsDate.toISOString(),
+      parsed: parseResult.parsed,
+    });
+    if (matchOutcome.matched) {
+      return {
+        response: { accepted: true, dedupe: false, match: true, inbound_id: inboundId, match_status: 'matched', order_id: matchOutcome.orderId },
+        deliveryIdToEnqueue: matchOutcome.deliveryIdToEnqueue,
+        outboxDeliveryIds: matchOutcome.outboxDeliveryIds,
+        paidPaymentLinkPublicId: matchOutcome.paidPaymentLinkPublicId,
+        unmatchedNotification: null,
+      };
+    }
+
+    const unmatchedOutboxDeliveryIds = await this.recordUnmatchedOutboxIfRealTx({
+      tx,
+      merchantId: device.merchantId,
+      inboundId,
+      amountRial: parseResult.parsed.amountRial,
+      source: input.source,
+    });
+    return {
+      response: { accepted: true, dedupe: false, match: false, inbound_id: inboundId, match_status: 'unmatched', order_id: null },
+      deliveryIdToEnqueue: null,
+      outboxDeliveryIds: unmatchedOutboxDeliveryIds,
+      paidPaymentLinkPublicId: null,
+      unmatchedNotification: {
+        merchantId: device.merchantId,
+        entityId: inboundId,
+        summary: `Unmatched credit ${parseResult.parsed.amountRial} Rial (candidates=${matchOutcome.candidatesCount})`,
+      },
+    };
+  }
+
+  private async executeIngestTx(
+    tx: DbTx,
+    device: DeviceAuthContext,
+    input: IngestMessageInput,
+    dedupeHash: string,
+    bankTsDate: Date,
+  ): Promise<IngestTxResult> {
+    const inserted = await this.repo.tryInsertNewInbound(tx, {
+      merchantId: device.merchantId,
+      deviceId: device.deviceId,
+      cardId: device.cardId,
+      source: input.source,
+      dedupeHash,
+      sender: input.sender,
+      packageName: input.package_name ?? null,
+      body: input.body,
+      bankTs: bankTsDate,
+      receivedAt: new Date(),
+    });
+    if (!inserted) return this.handleDedupeConflict(tx, dedupeHash);
+    return this.parseAndResolveNewInbound(tx, inserted.id, device, input, bankTsDate);
+  }
+
+  async ingestMessage(device: DeviceAuthContext, input: IngestMessageInput): Promise<IngestResponseDto> {
+    const startedAtNs = process.hrtime.bigint();
+    const bankTsDate = new Date(input.bank_ts);
+    const dedupeHash = computeInboundDedupeHash({
+      deviceUuid: device.deviceUuid,
+      sender: input.sender,
+      bankTsIso: bankTsDate.toISOString(),
+      body: input.body,
+    });
+
+    const txResult = await this.repo.runInTransaction((tx) =>
+      this.executeIngestTx(tx, device, input, dedupeHash, bankTsDate),
+    );
+
+    const elapsedSec = Number(process.hrtime.bigint() - startedAtNs) / 1_000_000_000;
+    this.effects.recordIngestOutcome({
+      source: input.source,
+      elapsedSec,
+      matchStatus: txResult.response.match_status,
+      dedupe: txResult.response.dedupe,
+      merchantId: device.merchantId,
+    });
+    await this.effects.enqueueWebhookDelivery(txResult.deliveryIdToEnqueue);
+    await this.effects.enqueueWebhookDeliveries(txResult.outboxDeliveryIds, true);
+    await this.effects.publishPaymentLinkStatus(txResult.paidPaymentLinkPublicId, 'paid');
+    if (txResult.unmatchedNotification) {
+      await this.effects.notifyUnmatchedInbound(txResult.unmatchedNotification);
+    }
+    return txResult.response;
+  }
+
+  async listAdminInbound(admin: AdminAuthContext, query: InboundQueryInput) {
+    const allowedMerchantIds = admin.memberships.map((m) => m.merchantId);
+    const scopedMerchantId = await this.tenancy.resolveMerchantScope(
+      query.merchant_id,
+      allowedMerchantIds,
+    );
+
+    const result = await this.repo.findPaginated({
+      allowedMerchantIds,
+      merchantId: scopedMerchantId,
+      matchStatus: query.match_status,
+      source: query.source,
+      search: query.search,
+      from: query.from ? new Date(query.from) : undefined,
+      to: query.to ? new Date(query.to) : undefined,
+      page: query.page,
+      limit: query.limit,
+      exportAll: query.export === 'csv',
+    });
+
+    return {
+      items: result.items.map((m) => ({
+        id: m.id,
+        merchant_id: m.merchantId,
+        device_id: m.deviceId,
+        card_id: m.cardId,
+        source: m.source,
+        dedupe_hash: m.dedupeHash,
+        sender: m.sender,
+        package_name: m.packageName,
+        body: m.body,
+        bank_ts: m.bankTs.toISOString(),
+        received_at: m.receivedAt.toISOString(),
+        parsed: m.parsed,
+        match_status: m.matchStatus,
+        matched_order_id: m.matchedOrderId,
+        failure_reason: m.failureReason,
+      })),
+      total: result.total,
+      page: query.page,
+      limit: query.limit,
+    };
+  }
+
+  async getRawInbound(admin: AdminAuthContext, inboundId: string, ip: string) {
+    const row = await this.repo.findById(inboundId);
+    if (!row) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Inbound Message Not Found',
+        detail: 'Inbound record does not exist',
+      });
+    }
+
+    await this.tenancy.resolveMerchantScope(
+      row.merchantId,
+      admin.memberships.map((m) => m.merchantId),
+    );
+
+    await this.audit.log({
+      actorUserId: admin.userId,
+      merchantId: row.merchantId,
+      action: 'inbound.raw_export',
+      entity: 'inbound_message',
+      entityId: row.id,
+      before: null,
+      after: { match_status: row.matchStatus, sender: row.sender },
+      ip,
+    });
+
+    return {
+      id: row.id,
+      merchant_id: row.merchantId,
+      device_id: row.deviceId,
+      card_id: row.cardId,
+      source: row.source,
+      dedupe_hash: row.dedupeHash,
+      sender: row.sender,
+      package_name: row.packageName,
+      body: row.body,
+      bank_ts: row.bankTs.toISOString(),
+      received_at: row.receivedAt.toISOString(),
+      parsed: row.parsed,
+      match_status: row.matchStatus,
+      matched_order_id: row.matchedOrderId,
+      failure_reason: row.failureReason,
+    };
+  }
+
+  async getFixContext(admin: AdminAuthContext, inboundId: string) {
+    const row = await this.repo.findById(inboundId);
+    if (!row) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Inbound Message Not Found',
+        detail: 'Inbound record does not exist',
+      });
+    }
+
+    await this.tenancy.resolveMerchantScope(
+      row.merchantId,
+      admin.memberships.map((m) => m.merchantId),
+    );
+
+    const detectedBank = this.bankPatterns.detectBankHintFromBody(row.body);
+    const [candidatePatterns, pendingOrders] = await Promise.all([
+      this.bankPatterns.findPatternsForBank(detectedBank?.bank_code),
+      this.repo.findPendingOrdersForMerchant(row.merchantId, 15),
+    ]);
+    const parsedAmountRial = row.parsed?.amountRial ?? null;
+
+    return {
+      inbound_id: row.id,
+      source: row.source,
+      sender: row.sender,
+      package_name: row.packageName,
+      body: row.body,
+      match_status: row.matchStatus,
+      failure_reason: row.failureReason,
+      parsed: row.parsed,
+      detected_bank: detectedBank,
+      bank_catalog: this.bankPatterns.getBankCatalogSummary(),
+      candidate_patterns: candidatePatterns,
+      pending_orders: pendingOrders.map((o) => {
+        const totalRial = bigIntRialToSafeNumber(o.order.totalAmountRial);
+        return {
+          id: o.order.id,
+          merchant_order_ref: o.order.merchantOrderRef,
+          total_amount_rial: totalRial,
+          base_amount_rial: bigIntRialToSafeNumber(o.order.baseAmountRial),
+          code: o.order.code,
+          card_masked: o.cardMasked,
+          bank_code: o.bankCode,
+          reserved_at: o.order.reservedAt.toISOString(),
+          expires_at: o.order.expiresAt.toISOString(),
+          amount_diff_rial: parsedAmountRial !== null ? parsedAmountRial - totalRial : null,
+        };
+      }),
+    };
+  }
+
+  private async commitInvalidReplayOutcome(
+    tx: DbTx,
+    inboundId: string,
+    merchantId: string,
+    reason: string,
+    auditBefore: Record<string, unknown>,
+  ) {
+    await this.repo.updateInboundStatus(tx, {
+      inboundId,
+      matchStatus: 'invalid',
+      parsed: null,
+      matchedOrderId: null,
+      failureReason: reason,
+    });
+    return {
+      payload: {
+        replayed: true,
+        already_matched: false,
+        match: false,
+        inbound_id: inboundId,
+        match_status: 'invalid' as const,
+        order_id: null,
+        parsed: null,
+        failure_reason: reason,
+      },
+      merchantId,
+      deliveryIdToEnqueue: null as string | null,
+      outboxDeliveryIds: [] as string[],
+      paidPaymentLinkPublicId: null as string | null,
+      auditBefore,
+      auditAfter: { match_status: 'invalid', matched_order_id: null, failure_reason: reason },
+    };
+  }
+
+  private async runReplayMatch(
+    tx: DbTx,
+    existing: NonNullable<Awaited<ReturnType<IngestRepository['lockInboundById']>>>,
+    auditBefore: Record<string, unknown>,
+  ) {
+    const preferredBankCode = await this.repo.findCardBankCode(existing.cardId);
+    const parseResult = await this.bankPatterns.parseInbound({
+      body: existing.body,
+      sender: existing.sender,
+      ...(preferredBankCode ? { preferredBankCode } : {}),
+      forceReload: true,
+    });
+    if (!parseResult.ok) {
+      return this.commitInvalidReplayOutcome(
+        tx,
+        existing.id,
+        existing.merchantId,
+        parseResult.reason,
+        auditBefore,
+      );
+    }
+
+    const matchOutcome = await this.applyCandidatesInTx({
+      tx,
+      inboundId: existing.id,
+      merchantId: existing.merchantId,
+      cardId: existing.cardId ?? undefined,
+      inboundSource: existing.source,
+      bankTsIso: existing.bankTs.toISOString(),
+      parsed: parseResult.parsed,
+    });
+    const matchStatus = matchOutcome.matched ? ('matched' as const) : ('unmatched' as const);
+    const orderId = matchOutcome.matched ? matchOutcome.orderId : null;
+    const failureReason = matchOutcome.matched ? null : matchOutcome.failureReason;
+
+    return {
+      payload: {
+        replayed: true,
+        already_matched: false,
+        match: matchOutcome.matched,
+        inbound_id: existing.id,
+        match_status: matchStatus,
+        order_id: orderId,
+        parsed: parseResult.parsed,
+        failure_reason: failureReason,
+      },
+      merchantId: existing.merchantId,
+      deliveryIdToEnqueue: matchOutcome.matched ? matchOutcome.deliveryIdToEnqueue : null,
+      outboxDeliveryIds: matchOutcome.matched ? matchOutcome.outboxDeliveryIds : [],
+      paidPaymentLinkPublicId: matchOutcome.matched ? matchOutcome.paidPaymentLinkPublicId : null,
+      auditBefore,
+      auditAfter: { match_status: matchStatus, matched_order_id: orderId, failure_reason: failureReason },
+    };
+  }
+
+  private async executeReplayTx(tx: DbTx, allowedMerchantIds: string[], inboundId: string) {
+    const existing = await this.repo.lockInboundById(tx, inboundId);
+    if (!existing) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Inbound Message Not Found',
+        detail: 'Inbound record does not exist',
+      });
+    }
+    await this.tenancy.resolveMerchantScope(existing.merchantId, allowedMerchantIds);
+
+    if (existing.matchStatus === 'matched' && existing.matchedOrderId) {
+      return {
+        payload: {
+          replayed: false,
+          already_matched: true,
+          match: true,
+          inbound_id: existing.id,
+          match_status: 'matched' as const,
+          order_id: existing.matchedOrderId,
+          parsed: existing.parsed,
+          failure_reason: null as string | null,
+        },
+        merchantId: existing.merchantId,
+        deliveryIdToEnqueue: null as string | null,
+        outboxDeliveryIds: [] as string[],
+        paidPaymentLinkPublicId: null as string | null,
+        auditBefore: null as Record<string, unknown> | null,
+        auditAfter: null as Record<string, unknown> | null,
+      };
+    }
+
+    return this.runReplayMatch(tx, existing, {
+      match_status: existing.matchStatus,
+      matched_order_id: existing.matchedOrderId,
+      failure_reason: existing.failureReason,
+    });
+  }
+
+  async replayInbound(admin: AdminAuthContext, inboundId: string, ip: string) {
+    const allowedMerchantIds = admin.memberships.map((m) => m.merchantId);
+    const txResult = await this.repo.runInTransaction((tx) =>
+      this.executeReplayTx(tx, allowedMerchantIds, inboundId),
+    );
+
+    if (txResult.auditAfter) {
+      await this.audit.log({
+        actorUserId: admin.userId,
+        merchantId: txResult.merchantId,
+        action: 'inbound.replay',
+        entity: 'inbound_message',
+        entityId: inboundId,
+        before: txResult.auditBefore,
+        after: txResult.auditAfter,
+        ip,
+      });
+    }
+    if (txResult.payload.match && txResult.payload.replayed) {
+      this.effects.recordOrderPaid(txResult.merchantId);
+    }
+    await this.effects.enqueueWebhookDelivery(txResult.deliveryIdToEnqueue);
+    await this.effects.enqueueWebhookDeliveries(txResult.outboxDeliveryIds, true);
+    await this.effects.publishPaymentLinkStatus(txResult.paidPaymentLinkPublicId, 'paid');
+    return txResult.payload;
+  }
+}

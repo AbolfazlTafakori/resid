@@ -1,0 +1,68 @@
+import type { Metadata } from 'next';
+import { notFound } from 'next/navigation';
+import { CheckoutView } from '@/components/checkout-view';
+import { fetchPublicPaymentLink } from '@/lib/api';
+import { formatAmountNumber } from '@/lib/format';
+import { resolveLocale } from '@/lib/i18n';
+
+export const dynamic = 'force-dynamic';
+
+export async function generateMetadata({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ lang?: string | string[] }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const sp = await searchParams;
+  const locale = resolveLocale(sp.lang);
+  const res = await fetchPublicPaymentLink(id);
+  if (!res.ok) {
+    return {
+      title: locale === 'en' ? 'Resid Checkout' : 'پرداخت امن | رسید',
+      description:
+        locale === 'en'
+          ? 'Instant card-to-card payment gateway'
+          : 'تأیید خودکار واریز کارت‌به‌کارت بدون نیاز به ارسال فیش',
+    };
+  }
+  const amount = formatAmountNumber(res.data.total_toman, locale);
+  const title =
+    locale === 'en'
+      ? `Pay ${amount} Toman — ${res.data.merchant_name}`
+      : `پرداخت ${amount} تومان — ${res.data.merchant_name}`;
+  const description =
+    locale === 'en'
+      ? `Order ${res.data.order_ref} • Instant card-to-card confirmation`
+      : `سفارش ${res.data.order_ref} • تأیید خودکار واریز بدون فیش`;
+  return {
+    title,
+    description,
+    openGraph: { title, description, type: 'website' },
+  };
+}
+
+export default async function CheckoutPage({
+  params,
+  searchParams,
+}: {
+  params: Promise<{ id: string }>;
+  searchParams: Promise<{ lang?: string | string[] }>;
+}) {
+  const { id } = await params;
+  const sp = await searchParams;
+  const locale = resolveLocale(sp.lang);
+  const res = await fetchPublicPaymentLink(id);
+
+  if (!res.ok) {
+    notFound();
+  }
+
+  const initialSecondsLeft = Math.max(
+    0,
+    Math.floor((Date.parse(res.data.expires_at) - Date.now()) / 1000),
+  );
+
+  return <CheckoutView initialLink={res.data} initialSecondsLeft={initialSecondsLeft} locale={locale} />;
+}
