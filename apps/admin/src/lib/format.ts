@@ -201,6 +201,7 @@ export const ORDER_STATUS_FA: Record<string, string> = {
   cooling: 'دوره انتظار (کول‌داون)',
   expired: 'منقضی‌شده',
   cancelled: 'لغوشده',
+  reversed: 'برگشت‌خورده',
 };
 
 export const INBOUND_STATUS_FA: Record<string, string> = {
@@ -209,6 +210,7 @@ export const INBOUND_STATUS_FA: Record<string, string> = {
   unmatched: 'تطبیق‌نشده',
   ignored: 'نادیده‌گرفته‌شده',
   invalid: 'نامعتبر',
+  reversed: 'برگشت واریز',
 };
 
 export const DEVICE_HEALTH_FA: Record<string, string> = {

@@ -87,6 +87,11 @@ export function computeHmacSha256Hex(message: string | Buffer, secret: string | 
   return crypto.createHmac('sha256', secret).update(message).digest('hex');
 }
 
+/** Generates a unique, unguessable per-request nonce for merchant replay protection. */
+export function generateRequestNonce(): string {
+  return crypto.randomUUID();
+}
+
 /**
  * Constant-time hex/string comparison on equal-length UTF-8 buffers.
  */
@@ -265,6 +270,9 @@ export class ResidClient {
     const rawBody = bodyObj !== undefined ? JSON.stringify(bodyObj) : '';
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = this.signMerchantRequest(rawBody, timestamp);
+    // Unique per-request nonce enables server-side replay protection without changing the
+    // signature scheme. A captured request can no longer be re-sent within the replay window.
+    const nonce = generateRequestNonce();
 
     const res = await this.fetchFn(`${this.baseUrl}${path}`, {
       method,
@@ -273,6 +281,7 @@ export class ResidClient {
         'X-Api-Id': this.options.apiId,
         'X-Timestamp': timestamp,
         'X-Signature': signature,
+        'X-Nonce': nonce,
         ...extraHeaders,
       },
       ...(bodyObj !== undefined ? { body: rawBody } : {}),

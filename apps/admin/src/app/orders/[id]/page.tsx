@@ -133,7 +133,10 @@ export default function OrderDetailPage() {
     const matchedEvt = data.timeline.find((t) => t.type === 'matched');
     const webhookEvt = data.webhook_deliveries[0];
     const terminalType =
-      order.status === 'cancelled' || order.status === 'expired' || order.status === 'cooling'
+      order.status === 'cancelled' ||
+      order.status === 'expired' ||
+      order.status === 'cooling' ||
+      order.status === 'reversed'
         ? order.status
         : null;
     return [

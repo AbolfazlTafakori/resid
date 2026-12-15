@@ -87,6 +87,7 @@ const STATUS_CHIPS = [
   { value: 'cooling', label: 'کول‌داون' },
   { value: 'expired', label: 'منقضی' },
   { value: 'cancelled', label: 'لغوشده' },
+  { value: 'reversed', label: 'برگشت‌خورده' },
 ];
 
 const features = tableFeatures({
@@ -104,10 +105,12 @@ const columnHelper = createColumnHelper<typeof features, OrderItem>();
 
 const STATUS_VARIANT: Record<string, 'success' | 'warning' | 'destructive' | 'secondary' | 'info'> = {
   paid: 'success',
+  paid_review: 'warning',
   pending: 'warning',
   cooling: 'info',
   expired: 'secondary',
   cancelled: 'destructive',
+  reversed: 'destructive',
 };
 
 function OrdersContent() {

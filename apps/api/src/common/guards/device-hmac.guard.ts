@@ -19,7 +19,6 @@ import type { AuthenticatedRequest } from '../types/auth.types';
 import { enforceRateLimitBucket, readDeviceHmacHeaders } from './hmac-guard.helper';
 
 const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const DEVICE_RATE_LIMIT_PER_MIN = 120;
 
 @Injectable()
 export class DeviceHmacGuard implements CanActivate {
@@ -66,7 +65,7 @@ export class DeviceHmacGuard implements CanActivate {
       redis: this.redis,
       res,
       bucketKey: `device:${record.device.id}`,
-      limitPerMin: DEVICE_RATE_LIMIT_PER_MIN,
+      limitPerMin: this.config.env.DEVICE_RATE_LIMIT_PER_MIN,
       detailPrefix: 'Device rate limit exceeded',
     });
 

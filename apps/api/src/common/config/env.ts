@@ -43,6 +43,9 @@ const envSchema = z.object({
   MATCH_WINDOW_GRACE_MINUTES: z.coerce.number().int().min(0).max(120).default(5),
   // How far back (hours) a reversal/failed-deposit SMS may claw back an already-paid order.
   REVERSAL_WINDOW_HOURS: z.coerce.number().int().min(1).max(720).default(48),
+  // Max inbound messages per minute a single paired device may forward. Raise for high-volume
+  // (festival) merchants that funnel many deposits through one SIM; keep per-device to bound abuse.
+  DEVICE_RATE_LIMIT_PER_MIN: z.coerce.number().int().min(1).max(100_000).default(120),
   APP_RELEASES_DIR: z
     .string()
     .trim()

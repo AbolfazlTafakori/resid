@@ -70,6 +70,7 @@ const STATUS_CHIPS = [
   { value: 'cooling', label: 'کول‌داون' },
   { value: 'expired', label: 'منقضی' },
   { value: 'cancelled', label: 'لغوشده' },
+  { value: 'reversed', label: 'برگشت‌خورده' },
 ];
 
 const STATUS_BADGE: Record<string, 'success' | 'warning' | 'destructive' | 'secondary' | 'info'> = {
@@ -79,6 +80,7 @@ const STATUS_BADGE: Record<string, 'success' | 'warning' | 'destructive' | 'seco
   cooling: 'secondary',
   expired: 'secondary',
   cancelled: 'destructive',
+  reversed: 'destructive',
 };
 
 export default function MerchantOrdersPage() {
