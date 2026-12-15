@@ -65,13 +65,31 @@ async function fetchLatestReleaseMeta(): Promise<PublicReleaseMeta | null> {
   }
 }
 
+function syncOriginPort(rawOrigin: string): string {
+  const trimmed = rawOrigin.trim().replace(/\/+$/, '');
+  if (!trimmed) return '';
+  try {
+    const u = new URL(trimmed);
+    const httpPort = Number.parseInt(process.env.CADDY_HTTP_PORT ?? '80', 10) || 80;
+    const httpsPort = Number.parseInt(process.env.CADDY_HTTPS_PORT ?? '443', 10) || 443;
+    if (u.port === '') {
+      if (u.protocol === 'http:' && httpPort !== 80) u.port = String(httpPort);
+      if (u.protocol === 'https:' && httpsPort !== 443) u.port = String(httpsPort);
+    }
+    return `${u.origin}${u.pathname === '/' ? '' : u.pathname}`;
+  } catch {
+    return trimmed;
+  }
+}
+
 async function resolvePublicDownloadQr(): Promise<string> {
   const hdrs = await headers();
   const host = hdrs.get('x-forwarded-host') ?? hdrs.get('host');
   const proto = hdrs.get('x-forwarded-proto') ?? 'https';
-  const origin =
-    process.env.CHECKOUT_BASE_URL?.trim() ||
-    (host ? `${proto}://${host}` : '');
+  const configuredOrigin = process.env.CHECKOUT_BASE_URL?.trim()
+    ? syncOriginPort(process.env.CHECKOUT_BASE_URL)
+    : '';
+  const origin = configuredOrigin || (host ? `${proto}://${host}` : '');
   const url = origin ? `${origin.replace(/\/+$/, '')}/dl/latest.apk` : '/dl/latest.apk';
   return QRCode.toDataURL(url, {
     width: 220,

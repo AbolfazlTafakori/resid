@@ -166,26 +166,39 @@ cmd_logs() {
 }
 
 probe_readyz_url() {
-  local tls_mode site_addr scheme host_hdr
-  tls_mode="$(get_env_val "$INSTALL_DIR/.env.prod" "RESID_TLS_MODE")"
-  site_addr="$(get_env_val "$INSTALL_DIR/.env.prod" "RESID_SITE_ADDRESS")"
+  local env_file="$INSTALL_DIR/.env.prod"
+  local tls_mode site_addr http_port https_port probe_port scheme host_hdr
+  tls_mode="$(get_env_val "$env_file" "RESID_TLS_MODE")"
+  site_addr="$(get_env_val "$env_file" "RESID_SITE_ADDRESS")"
+  http_port="$(get_env_val "$env_file" "CADDY_HTTP_PORT")"
+  https_port="$(get_env_val "$env_file" "CADDY_HTTPS_PORT")"
+  http_port="${http_port:-80}"
+  https_port="${https_port:-443}"
+
   scheme="https"
-  [ "$tls_mode" = "none" ] && scheme="http"
+  probe_port="$https_port"
+  if [ "$tls_mode" = "none" ]; then
+    scheme="http"
+    probe_port="$http_port"
+  fi
   host_hdr=""
   [ "$tls_mode" = "domain" ] && host_hdr="$site_addr"
 
   if [ -n "$host_hdr" ]; then
-    curl -kfsSL --max-time 4 -H "Host: $host_hdr" "${scheme}://127.0.0.1/api/readyz" 2>/dev/null || return 1
+    curl -kfsSL --max-time 4 -H "Host: $host_hdr" "${scheme}://127.0.0.1:${probe_port}/api/readyz" 2>/dev/null || return 1
   else
-    curl -kfsSL --max-time 4 "${scheme}://127.0.0.1/api/readyz" 2>/dev/null || return 1
+    curl -kfsSL --max-time 4 "${scheme}://127.0.0.1:${probe_port}/api/readyz" 2>/dev/null || return 1
   fi
 }
 
 show_cert_expiry() {
-  local tls_mode server_ip site_addr cert_file
-  tls_mode="$(get_env_val "$INSTALL_DIR/.env.prod" "RESID_TLS_MODE")"
-  server_ip="$(get_env_val "$INSTALL_DIR/.env.prod" "RESID_SERVER_IP")"
-  site_addr="$(get_env_val "$INSTALL_DIR/.env.prod" "RESID_SITE_ADDRESS")"
+  local env_file="$INSTALL_DIR/.env.prod"
+  local tls_mode server_ip site_addr https_port cert_file
+  tls_mode="$(get_env_val "$env_file" "RESID_TLS_MODE")"
+  server_ip="$(get_env_val "$env_file" "RESID_SERVER_IP")"
+  site_addr="$(get_env_val "$env_file" "RESID_SITE_ADDRESS")"
+  https_port="$(get_env_val "$env_file" "CADDY_HTTPS_PORT")"
+  https_port="${https_port:-443}"
   cert_file="$INSTALL_DIR/certs/ip/fullchain.pem"
 
   case "$tls_mode" in
@@ -203,9 +216,9 @@ show_cert_expiry() {
     selfsigned|domain)
       local connect_host="127.0.0.1"
       [ "$tls_mode" = "domain" ] && [ -n "$site_addr" ] && connect_host="$site_addr"
-      echo "TLS Mode: $tls_mode ($connect_host)"
+      echo "TLS Mode: $tls_mode ($connect_host:$https_port)"
       if command -v openssl >/dev/null 2>&1; then
-        printf '' | openssl s_client -connect 127.0.0.1:443 -servername "$connect_host" 2>/dev/null \
+        printf '' | openssl s_client -connect "127.0.0.1:${https_port}" -servername "$connect_host" 2>/dev/null \
           | openssl x509 -noout -subject -issuer -dates 2>/dev/null \
           || echo "  Certificate managed dynamically by Caddy."
       fi
@@ -269,8 +282,12 @@ cmd_health() {
 cmd_settings() {
   require_installed
   local env_file="$INSTALL_DIR/.env.prod"
-  local tls_mode public_base checkout_base site_addr site_url tg_tok tg_chat sim enc_key enc_preview
+  local tls_mode http_port https_port public_base checkout_base site_addr site_url tg_tok tg_chat sim enc_key enc_preview
   tls_mode="$(get_env_val "$env_file" "RESID_TLS_MODE")"
+  http_port="$(get_env_val "$env_file" "CADDY_HTTP_PORT")"
+  https_port="$(get_env_val "$env_file" "CADDY_HTTPS_PORT")"
+  http_port="${http_port:-80}"
+  https_port="${https_port:-443}"
   public_base="$(get_env_val "$env_file" "PUBLIC_BASE_URL")"
   checkout_base="$(get_env_val "$env_file" "CHECKOUT_BASE_URL")"
   site_addr="$(get_env_val "$env_file" "RESID_SITE_ADDRESS")"
@@ -286,9 +303,14 @@ cmd_settings() {
 
   site_url="$(get_env_val "$INSTALL_DIR/install-result.env" "PANEL_URL")"
   if [ -z "$site_url" ]; then
-    local scheme="https"
-    [ "$tls_mode" = "none" ] && scheme="http"
-    site_url="${scheme}://${site_addr}"
+    local scheme="https" port_suffix=""
+    if [ "$tls_mode" = "none" ]; then
+      scheme="http"
+      [ "$http_port" != "80" ] && port_suffix=":$http_port"
+    else
+      [ "$https_port" != "443" ] && port_suffix=":$https_port"
+    fi
+    site_url="${scheme}://${site_addr}${port_suffix}"
   fi
 
   printf '\n%b=== Resid Settings & URLs ===%b\n' "$C_BOLD" "$C_RESET"
@@ -297,6 +319,7 @@ cmd_settings() {
   printf '  %-22s %s\n' "API URL (Android):"  "${public_base:-not set}"
   printf '  %-22s %s\n' "Checkout URL:"       "${checkout_base:-not set}"
   printf '  %-22s %s\n' "TLS Mode:"           "${tls_mode:-unknown}"
+  printf '  %-22s %s\n' "Proxy Host Ports:"   "HTTP=$http_port  HTTPS=$https_port"
   printf '  %-22s %s\n' "Sandbox Simulate:"   "${sim:-false}"
   if [ -n "$tg_tok" ] && [ -n "$tg_chat" ]; then
     printf '  %-22s %s\n' "Telegram Alerts:" "enabled (chat_id=$tg_chat)"

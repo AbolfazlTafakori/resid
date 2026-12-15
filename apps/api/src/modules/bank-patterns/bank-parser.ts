@@ -226,14 +226,52 @@ export function validatePatternSafety(regex: string): RegexSafetyResult {
   return { ok: true };
 }
 
+/**
+ * Collapses ZWNJ/ZWJ, Arabic tatweel and ALL whitespace so that spacing or half-space
+ * variants ("بر داشت", "انتقال‌از", "واریز ناموفق") cannot evade the credit/debit/reversal
+ * keyword gates. Compared strings on both sides must be run through this.
+ */
+function stripForKeyword(text: string): string {
+  return text.replace(/[​-‏ـ\s]/g, '');
+}
+
+/**
+ * Global negation/reversal/failure markers. A message containing any of these is NEVER a
+ * settled incoming credit, regardless of per-bank keyword config — it covers failed, reversed,
+ * cancelled, blocked, pending and provisional transactions. Tokens are stored whitespace-free
+ * because they are matched against a stripForKeyword() haystack.
+ */
+const REVERSAL_KEYWORDS: readonly string[] = [
+  'ناموفق',
+  'برگشت', // also covers برگشتی / برگشتخورد
+  'مرجوع',
+  'ابطال',
+  'لغوشد',
+  'لغوگردید',
+  'عدمموفقیت',
+  'درانتظار',
+  'علیالحساب',
+  'ردشد',
+  'مسدود',
+];
+
 function checkCreditDebitKeywords(fields: BankPatternFields, normalizedBody: string): string | null {
+  const haystack = stripForKeyword(normalizedBody);
+
+  if (REVERSAL_KEYWORDS.some((kw) => haystack.includes(kw))) {
+    return 'REVERSAL_OR_FAILED_MESSAGE';
+  }
+
   const hasDebit = (fields.debitKeywords ?? []).some((kw) =>
-    normalizedBody.includes(normalizeBankText(kw)),
+    haystack.includes(stripForKeyword(normalizeBankText(kw))),
   );
   if (hasDebit) return 'DEBIT_OR_NON_CREDIT_MESSAGE';
 
   const creditList = fields.creditKeywords ?? [];
-  if (creditList.length > 0 && !creditList.some((kw) => normalizedBody.includes(normalizeBankText(kw)))) {
+  if (
+    creditList.length > 0 &&
+    !creditList.some((kw) => haystack.includes(stripForKeyword(normalizeBankText(kw))))
+  ) {
     return 'MISSING_CREDIT_KEYWORD';
   }
   return null;
@@ -264,11 +302,41 @@ function buildParsedResult(
   const rawAmountText = execResult[fields.amountGroup]?.trim();
   if (!rawAmountText) return { ok: false, reason: 'AMOUNT_GROUP_EMPTY' };
 
+  // Fail-closed on ambiguous spacing: a bare space/tab may only join valid 3-digit thousand
+  // groups (e.g. "۱۵ ۰۳۲"). Anything else risks merging two unrelated numbers into one inflated
+  // amount ("10 143000"), so reject it for manual review instead of guessing.
+  if (/[ \t]/.test(rawAmountText)) {
+    const spaceGroups = normalizeDigits(rawAmountText)
+      .replace(/[,٬،]/g, '')
+      .trim()
+      .split(/[ \t]+/);
+    const validThousandGrouping =
+      spaceGroups.length > 0 &&
+      /^\d{1,3}$/.test(spaceGroups[0] ?? '') &&
+      spaceGroups.slice(1).every((group) => /^\d{3}$/.test(group));
+    if (!validThousandGrouping) {
+      return { ok: false, reason: 'AMBIGUOUS_AMOUNT_SPACING' };
+    }
+  }
+
   const numericDigits = normalizeDigits(rawAmountText).replace(/[,٬،\u200c\s_]+/g, '');
   if (!/^\d+$/.test(numericDigits)) return { ok: false, reason: 'AMOUNT_NOT_INTEGER' };
 
   const rawAmount: Rial = toRial(numericDigits);
   if (rawAmount <= 0n) return { ok: false, reason: 'AMOUNT_NOT_POSITIVE' };
+
+  // Fail-closed on an unrecognised currency token: if a unit group was captured but is neither
+  // ریال nor تومان/تومن, the 10x scaling cannot be trusted, so reject rather than silently
+  // falling back to the bank default unit.
+  if (fields.unitGroup) {
+    const rawUnitToken = execResult[fields.unitGroup]?.trim();
+    if (rawUnitToken) {
+      const normalizedUnit = normalizeBankText(rawUnitToken);
+      if (normalizedUnit !== 'ریال' && normalizedUnit !== 'تومان' && normalizedUnit !== 'تومن') {
+        return { ok: false, reason: 'AMBIGUOUS_AMOUNT_UNIT' };
+      }
+    }
+  }
 
   const effectiveUnit = resolveAmountUnit(fields, execResult);
   const amountRialBig: Rial = effectiveUnit === 'toman' ? toRial(rawAmount * 10n) : rawAmount;
@@ -341,17 +409,29 @@ export function parseBankMessage(params: {
     return b.version - a.version;
   });
 
-  let sawDebitRejection = false;
+  // When no pattern matches cleanly, surface the most informative rejection reason rather than a
+  // generic NO_PATTERN_MATCHED. A reversal/failure signal outranks a debit signal, which outranks
+  // a fail-closed amount-ambiguity, so a genuine "do not credit" reason is never masked.
+  const REASON_PRIORITY: Record<string, number> = {
+    REVERSAL_OR_FAILED_MESSAGE: 4,
+    DEBIT_OR_NON_CREDIT_MESSAGE: 3,
+    AMBIGUOUS_AMOUNT_SPACING: 2,
+    AMBIGUOUS_AMOUNT_UNIT: 2,
+  };
+  let rejectionReason: string | null = null;
+  let bestRank = 0;
   for (const pattern of prioritized) {
     const res = parseSinglePattern({ pattern, normalizedBody });
     if (res.ok) return res;
-    if (res.reason === 'DEBIT_OR_NON_CREDIT_MESSAGE') {
-      sawDebitRejection = true;
+    const rank = REASON_PRIORITY[res.reason] ?? 0;
+    if (rank > bestRank) {
+      bestRank = rank;
+      rejectionReason = res.reason;
     }
   }
 
   return {
     ok: false,
-    reason: sawDebitRejection ? 'DEBIT_OR_NON_CREDIT_MESSAGE' : 'NO_PATTERN_MATCHED',
+    reason: rejectionReason ?? 'NO_PATTERN_MATCHED',
   };
 }

@@ -47,16 +47,18 @@ export class MerchantHmacGuard implements CanActivate {
 
     const { apiKey, merchant } = await this.loadActiveKeyAndMerchant(headers.apiId);
     this.verifySignatureOrThrow(req, apiKey.keySecretHash, tsCheck.timestampStr, headers.signature);
-    if (headers.nonce) {
-      const fresh = await this.redis.acquireNonce(`merchant:${apiKey.id}`, headers.nonce, 360);
-      if (!fresh) {
-        throw new AppProblemException({
-          status: HttpStatus.UNAUTHORIZED,
-          code: ERROR_CODES.UNAUTHORIZED,
-          title: 'Replay Detected',
-          detail: 'Merchant request nonce already used within replay window',
-        });
-      }
+    // Replay protection for EVERY merchant request, even when the client sends no X-Nonce:
+    // the signature already binds timestamp+body, so re-presenting an identical signed request
+    // within the replay window is detected. Clients that retry must regenerate the timestamp.
+    const replayKey = headers.nonce ?? `sig:${headers.signature}`;
+    const fresh = await this.redis.acquireNonce(`merchant:${apiKey.id}`, replayKey, 360);
+    if (!fresh) {
+      throw new AppProblemException({
+        status: HttpStatus.UNAUTHORIZED,
+        code: ERROR_CODES.UNAUTHORIZED,
+        title: 'Replay Detected',
+        detail: 'Merchant request already used within replay window',
+      });
     }
     this.assertScopes(context, apiKey.scopes);
 

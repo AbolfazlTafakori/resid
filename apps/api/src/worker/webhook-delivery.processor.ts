@@ -6,6 +6,7 @@ import { AppConfigService } from '../common/config/app-config.service';
 import { DrizzleService } from '../common/db/drizzle.service';
 import { PinoLoggerService } from '../common/logger/pino-logger.service';
 import { MetricsService } from '../common/metrics/metrics.service';
+import { assertPublicHttpUrl } from '../common/utils/ssrf-guard';
 import { computeOutboxRetryDelayMs } from './queue.service';
 
 interface DeliveryTarget {
@@ -80,6 +81,9 @@ export class WebhookDeliveryProcessor {
     const signature = secret ? hmacSha256Hex(signingInput, secret) : '';
 
     try {
+      const allowPrivate =
+        this.config.env.WEBHOOK_ALLOW_PRIVATE_HOSTS || this.config.env.NODE_ENV !== 'production';
+      await assertPublicHttpUrl(target.url, allowPrivate);
       const response = await fetch(target.url, {
         method: 'POST',
         headers: {
@@ -91,6 +95,7 @@ export class WebhookDeliveryProcessor {
           ...(signature ? { 'X-Resid-Signature': `sha256=${signature}` } : {}),
         },
         body,
+        redirect: 'error',
         signal: AbortSignal.timeout(10_000),
       });
       if (response.ok) {

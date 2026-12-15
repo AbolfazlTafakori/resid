@@ -189,7 +189,11 @@ export const createMerchantSchema = z.object({
     .min(2)
     .max(64)
     .regex(/^[a-z0-9-]+$/),
-  webhook_url: z.url().nullable().optional(),
+  webhook_url: z
+    .url()
+    .refine((v) => /^https?:\/\//i.test(v), { error: 'webhook_url must use http or https scheme' })
+    .nullable()
+    .optional(),
   settings: merchantSettingsSchema.optional(),
 });
 export type CreateMerchantInput = z.infer<typeof createMerchantSchema>;
@@ -197,7 +201,11 @@ export type CreateMerchantInput = z.infer<typeof createMerchantSchema>;
 export const updateMerchantSchema = z.object({
   name: z.string().trim().min(2).max(120).optional(),
   status: z.enum(['active', 'suspended']).optional(),
-  webhook_url: z.url().nullable().optional(),
+  webhook_url: z
+    .url()
+    .refine((v) => /^https?:\/\//i.test(v), { error: 'webhook_url must use http or https scheme' })
+    .nullable()
+    .optional(),
   rotate_webhook_secret: z.boolean().optional(),
   settings: merchantSettingsSchema.optional(),
 });

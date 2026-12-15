@@ -87,7 +87,7 @@ export class AdminJwtGuard implements CanActivate {
 
   private verifyAccessJwt(token: string): AccessJwtPayload {
     try {
-      const decoded = jwt.verify(token, this.config.env.JWT_SECRET);
+      const decoded = jwt.verify(token, this.config.env.JWT_SECRET, { algorithms: ['HS256'] });
       if (
         typeof decoded !== 'object' ||
         typeof decoded.sub !== 'string' ||

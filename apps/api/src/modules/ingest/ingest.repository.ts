@@ -81,8 +81,14 @@ export class IngestRepository {
       totalAmountRial: bigint;
       bankTsIso: string;
       cardLast4?: string;
+      /**
+       * Grace window (minutes) subtracted from an order's reservation time. The matcher trusts
+       * the device's SMS-receipt time (bank_ts); this grace absorbs clock skew and delivery delay.
+       */
+      graceMinutes?: number;
     },
   ) {
+    const graceMinutes = Number.isFinite(params.graceMinutes) ? Number(params.graceMinutes) : 5;
     if (params.cardLast4 && params.cardLast4.length === 4) {
       const rows = await tx
         .select({
@@ -97,7 +103,7 @@ export class IngestRepository {
             eq(orders.totalAmountRial, params.totalAmountRial),
             eq(orders.status, 'pending'),
             isNull(cards.deletedAt),
-            sql`${params.bankTsIso}::timestamptz >= ${orders.reservedAt} - interval '5 minutes' AND ${params.bankTsIso}::timestamptz <= now()`,
+            sql`${params.bankTsIso}::timestamptz >= ${orders.reservedAt} - (${graceMinutes} * interval '1 minute') AND ${params.bankTsIso}::timestamptz <= now()`,
           ),
         )
         .for('update', { of: orders });
@@ -124,7 +130,7 @@ export class IngestRepository {
       eq(orders.merchantId, params.merchantId),
       eq(orders.totalAmountRial, params.totalAmountRial),
       eq(orders.status, 'pending'),
-      sql`${params.bankTsIso}::timestamptz >= ${orders.reservedAt} - interval '5 minutes' AND ${params.bankTsIso}::timestamptz <= now()`,
+      sql`${params.bankTsIso}::timestamptz >= ${orders.reservedAt} - (${graceMinutes} * interval '1 minute') AND ${params.bankTsIso}::timestamptz <= now()`,
     ];
     if (params.cardId) {
       conditions.push(eq(orders.cardId, params.cardId));

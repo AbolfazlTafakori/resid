@@ -104,8 +104,12 @@ function makeIngestService(overrides: {
 
   const effects = new OrderEffectsService(queue, metrics);
 
+  const config = {
+    env: { MATCH_WINDOW_GRACE_MINUTES: 5 },
+  } as unknown as AppConfigService;
+
   return {
-    service: new IngestService(repo, bankPatterns, effects, tenancy, audit),
+    service: new IngestService(repo, bankPatterns, effects, tenancy, audit, config),
     repo,
     queue,
     audit,

@@ -126,6 +126,71 @@ describe('Iranian Bank SMS Parser', () => {
     }
   });
 
+  it('rejects a FAILED deposit SMS even when it contains a credit keyword (reversal guard)', () => {
+    const res = parseBankMessage({
+      sender: 'BankMelli',
+      body: 'بانک ملی ایران\nواریز ناموفق\nمبلغ: 500,000 ریال\nکارت *1234',
+      patterns,
+      senders,
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toBe('REVERSAL_OR_FAILED_MESSAGE');
+  });
+
+  it('rejects a REVERSED (برگشت) deposit SMS', () => {
+    const res = parseBankMessage({
+      sender: 'BankMellat',
+      body: 'بانک ملت\nتراکنش برگشت خورد\nواریز مبلغ: 250,000 ریال\nکارت *5678',
+      patterns,
+      senders,
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toBe('REVERSAL_OR_FAILED_MESSAGE');
+  });
+
+  it('catches a debit keyword split by a stray space ("بر داشت")', () => {
+    const res = parseBankMessage({
+      sender: 'BankMelli',
+      body: 'بانک ملی ایران\nبر داشت از حساب\nمبلغ: 500,000 ریال',
+      patterns,
+      senders,
+    });
+    expect(res.ok).toBe(false);
+    if (!res.ok) expect(res.reason).toBe('DEBIT_OR_NON_CREDIT_MESSAGE');
+  });
+
+  it('fails closed on ambiguous space-separated amounts, but accepts valid 3-digit grouping', () => {
+    const catalogPatterns: BankPatternCandidate[] = BANK_CATALOG.map((bank, i) => ({
+      id: `cat-${i}`,
+      bankCode: bank.bankCode,
+      priority: bank.priority,
+      regex: bank.regex,
+      fields: bank.fields,
+      version: 1,
+    }));
+    const catalogSenders = BANK_CATALOG.flatMap((bank) =>
+      bank.senders.map((sender) => ({ bankCode: bank.bankCode, sender })),
+    );
+
+    const ambiguous = parseBankMessage({
+      sender: 'BankMelli',
+      body: 'بانک ملی ایران\nواریز به حساب\nمبلغ: 10 143000 ریال',
+      patterns: catalogPatterns,
+      senders: catalogSenders,
+    });
+    expect(ambiguous.ok).toBe(false);
+    if (!ambiguous.ok) expect(ambiguous.reason).toBe('AMBIGUOUS_AMOUNT_SPACING');
+
+    const validGrouping = parseBankMessage({
+      sender: '+9830009417',
+      body: 'بانک ملی ایران\nواریز مبلغ ۱۵ ۰۳۲ تومان\nبه کارت 6037-99**-****-1234',
+      patterns: catalogPatterns,
+      senders: catalogSenders,
+    });
+    expect(validGrouping.ok).toBe(true);
+    if (validGrouping.ok) expect(validGrouping.parsed.amountRial).toBe(150320);
+  });
+
   it('rejects catastrophic ReDoS patterns statically and bounds execution under 100ms (B1)', () => {
     expect(validatePatternSafety('(a+)+$').ok).toBe(false);
     expect(validatePatternSafety('(?<amount>a+)+$').ok).toBe(false);

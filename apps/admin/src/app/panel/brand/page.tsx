@@ -28,10 +28,12 @@ function getCheckoutOrigin(): string {
   const configured = process.env.NEXT_PUBLIC_CHECKOUT_URL?.trim();
   if (configured) return configured.replace(/\/+$/, '');
   if (typeof window === 'undefined') return 'http://localhost:3002';
-  const { protocol, hostname, port } = window.location;
+  const { origin, protocol, hostname, port } = window.location;
   if (port === '3000') return `${protocol}//${hostname}:3002`;
-  if (hostname.startsWith('panel.')) return `${protocol}//pay.${hostname.slice(6)}`;
-  return `${protocol}//${hostname}:3002`;
+  if (hostname.startsWith('panel.')) {
+    return `${protocol}//pay.${hostname.slice(6)}${port ? `:${port}` : ''}`;
+  }
+  return origin;
 }
 
 export default function MerchantBrandPage() {

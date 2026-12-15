@@ -11,7 +11,9 @@
 #   --email ADDR            ACME contact email for Let's Encrypt (env: RESID_ACME_EMAIL)
 #   --ip-cert               Issue 6-day Let's Encrypt IP certificate (default when domain blank; env: RESID_TLS_MODE=ip)
 #   --self-signed           Use Caddy internal self-signed TLS (env: RESID_TLS_MODE=selfsigned)
-#   --no-tls                Plain HTTP on :80 with security warning (env: RESID_TLS_MODE=none)
+#   --no-tls                Plain HTTP on :80 (or --http-port) with security warning (env: RESID_TLS_MODE=none)
+#   --http-port PORT        Host HTTP port for Caddy (env: CADDY_HTTP_PORT / RESID_HTTP_PORT; auto-fallback 8080+ if 80 busy)
+#   --https-port PORT       Host HTTPS port for Caddy (env: CADDY_HTTPS_PORT / RESID_HTTPS_PORT; auto-fallback 8443+ if 443 busy)
 #   --admin-email ADDR      Admin login email on fresh seed (env: RESID_ADMIN_EMAIL, default: admin@resid.local)
 #   --admin-password PASS   Admin initial password on fresh seed (env: RESID_ADMIN_PASSWORD, auto-generated)
 #   --db-password PASS      PostgreSQL password on fresh install (env: RESID_DB_PASSWORD, auto-generated)
@@ -56,6 +58,12 @@ RESID_LOCAL_SOURCE="${RESID_LOCAL_SOURCE:-}"
 RESID_GH_TOKEN="${RESID_GH_TOKEN:-}"
 RESID_SKIP_BUILD="${RESID_SKIP_BUILD:-false}"
 RESID_SETUP_MODE="${RESID_SETUP_MODE:-}"
+CADDY_HTTP_PORT="${CADDY_HTTP_PORT:-${RESID_HTTP_PORT:-}}"
+CADDY_HTTPS_PORT="${CADDY_HTTPS_PORT:-${RESID_HTTPS_PORT:-}}"
+EXPLICIT_HTTP_PORT=false
+EXPLICIT_HTTPS_PORT=false
+[ -n "$CADDY_HTTP_PORT" ] && EXPLICIT_HTTP_PORT=true
+[ -n "$CADDY_HTTPS_PORT" ] && EXPLICIT_HTTPS_PORT=true
 
 if [ -t 1 ]; then
   C_RESET='\033[0m'
@@ -98,6 +106,12 @@ parse_args() {
         RESID_TLS_MODE="selfsigned"; shift ;;
       --no-tls)
         RESID_TLS_MODE="none"; shift ;;
+      --http-port)
+        [ $# -ge 2 ] || { err "Missing value for --http-port"; exit 1; }
+        CADDY_HTTP_PORT="$2"; EXPLICIT_HTTP_PORT=true; shift 2 ;;
+      --https-port)
+        [ $# -ge 2 ] || { err "Missing value for --https-port"; exit 1; }
+        CADDY_HTTPS_PORT="$2"; EXPLICIT_HTTPS_PORT=true; shift 2 ;;
       --admin-email)
         [ $# -ge 2 ] || { err "Missing value for --admin-email"; exit 1; }
         RESID_ADMIN_EMAIL="$2"; shift 2 ;;
@@ -564,6 +578,119 @@ run_wizard() {
     y|Y|yes|YES) RESID_SIMULATE_PAYMENTS="true" ;;
     *) RESID_SIMULATE_PAYMENTS="false" ;;
   esac
+
+  prompt_tty "Host HTTP port for Caddy (if 80 is busy, e.g. 8080)" "${CADDY_HTTP_PORT:-80}" CADDY_HTTP_PORT
+  if [ "$RESID_TLS_MODE" != "none" ]; then
+    prompt_tty "Host HTTPS port for Caddy (if 443 is busy, e.g. 8443)" "${CADDY_HTTPS_PORT:-443}" CADDY_HTTPS_PORT
+  fi
+}
+
+is_valid_port() {
+  case "${1:-}" in
+    ''|*[!0-9]*) return 1 ;;
+    *) [ "$1" -ge 1 ] && [ "$1" -le 65535 ] ;;
+  esac
+}
+
+get_resid_caddy_host_port() {
+  local container_port="$1"
+  [ -f "$INSTALL_DIR/docker-compose.prod.yml" ] || return 0
+  compose_cmd port caddy "$container_port" 2>/dev/null | awk -F: '{print $NF}' | head -n1 || true
+}
+
+is_tcp_port_busy() {
+  local port="$1"
+  local match=""
+  if command -v ss >/dev/null 2>&1; then
+    match="$(ss -H -ltn "sport = :$port" 2>/dev/null || true)"
+    [ -n "$match" ] && return 0
+  elif command -v netstat >/dev/null 2>&1; then
+    match="$(netstat -ltn 2>/dev/null | awk '{print $4}' | grep -E "[:.]${port}$" || true)"
+    [ -n "$match" ] && return 0
+  fi
+  if command -v python3 >/dev/null 2>&1; then
+    if python3 -c "import socket,sys; s=socket.socket();
+try: s.bind(('0.0.0.0', int(sys.argv[1])))
+except OSError: sys.exit(0)
+finally: s.close()
+sys.exit(1)" "$port" 2>/dev/null; then
+      return 0
+    fi
+  fi
+  return 1
+}
+
+pick_free_port() {
+  local preferred="$1"
+  local fallback_start="$2"
+  local avoid_port="${3:-}"
+  local own_port="${4:-}"
+
+  if [ -n "$own_port" ] && [ "$preferred" = "$own_port" ] && [ "$preferred" != "$avoid_port" ]; then
+    printf '%s' "$preferred"
+    return 0
+  fi
+  if [ "$preferred" != "$avoid_port" ] && ! is_tcp_port_busy "$preferred"; then
+    printf '%s' "$preferred"
+    return 0
+  fi
+
+  local candidate="$fallback_start"
+  local limit=$((fallback_start + 50))
+  while [ "$candidate" -le "$limit" ]; do
+    if [ "$candidate" != "$avoid_port" ] && { [ -n "$own_port" ] && [ "$candidate" = "$own_port" ] || ! is_tcp_port_busy "$candidate"; }; then
+      printf '%s' "$candidate"
+      return 0
+    fi
+    candidate=$((candidate + 1))
+  done
+  printf '%s' "$fallback_start"
+}
+
+resolve_proxy_ports() {
+  local env_file="$INSTALL_DIR/.env.prod"
+  local saved_http="" saved_https=""
+  if [ -f "$env_file" ]; then
+    saved_http="$(get_env_val "$env_file" "CADDY_HTTP_PORT")"
+    saved_https="$(get_env_val "$env_file" "CADDY_HTTPS_PORT")"
+  fi
+
+  local own_http own_https
+  own_http="$(get_resid_caddy_host_port 80)"
+  own_https="$(get_resid_caddy_host_port 443)"
+
+  local desired_http="${CADDY_HTTP_PORT:-${saved_http:-80}}"
+  local desired_https="${CADDY_HTTPS_PORT:-${saved_https:-443}}"
+
+  is_valid_port "$desired_http" || { err "Invalid CADDY_HTTP_PORT: $desired_http"; exit 1; }
+  is_valid_port "$desired_https" || { err "Invalid CADDY_HTTPS_PORT: $desired_https"; exit 1; }
+
+  if [ "$EXPLICIT_HTTP_PORT" != "true" ]; then
+    local free_http
+    free_http="$(pick_free_port "$desired_http" 8080 "" "$own_http")"
+    if [ "$free_http" != "$desired_http" ]; then
+      warn "Port $desired_http is already in use on host — falling back to HTTP port $free_http."
+    fi
+    CADDY_HTTP_PORT="$free_http"
+  else
+    CADDY_HTTP_PORT="$desired_http"
+  fi
+
+  if [ "$EXPLICIT_HTTPS_PORT" != "true" ]; then
+    local free_https
+    free_https="$(pick_free_port "$desired_https" 8443 "$CADDY_HTTP_PORT" "$own_https")"
+    if [ "$free_https" != "$desired_https" ]; then
+      warn "Port $desired_https is already in use on host — falling back to HTTPS port $free_https."
+    fi
+    CADDY_HTTPS_PORT="$free_https"
+  else
+    CADDY_HTTPS_PORT="$desired_https"
+  fi
+
+  if [ "$CADDY_HTTP_PORT" = "$CADDY_HTTPS_PORT" ]; then
+    err "CADDY_HTTP_PORT ($CADDY_HTTP_PORT) and CADDY_HTTPS_PORT ($CADDY_HTTPS_PORT) cannot be identical."
+    exit 1
+  fi
 }
 
 ensure_compose_override() {
@@ -577,8 +704,8 @@ services:
       - ./data/brands:/app/apps/api/data/brands
   caddy:
     ports:
-      - "80:80"
-      - "443:443"
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/etc/caddy/certs:ro
@@ -694,11 +821,18 @@ issue_ip_cert_or_fallback() {
 write_caddyfile() {
   local mode="$1"
   local server_ip="$2"
+  local https_suffix=""
+  [ "$CADDY_HTTPS_PORT" != "443" ] && https_suffix=":$CADDY_HTTPS_PORT"
   local caddy_path="$INSTALL_DIR/Caddyfile"
 
   : > "$caddy_path"
-  if [ "$mode" = "domain" ] && [ -n "$RESID_ACME_EMAIL" ]; then
-    printf '{\n\temail %s\n}\n\n' "$RESID_ACME_EMAIL" >> "$caddy_path"
+  if [ "$mode" = "domain" ]; then
+    {
+      printf '{\n'
+      [ -n "$RESID_ACME_EMAIL" ] && printf '\temail %s\n' "$RESID_ACME_EMAIL"
+      [ "$CADDY_HTTPS_PORT" != "443" ] && printf '\tauto_https disable_redirects\n'
+      printf '}\n\n'
+    } >> "$caddy_path"
   elif [ "$mode" = "ip" ] || [ "$mode" = "selfsigned" ]; then
     printf '{\n\tdefault_sni %s\n}\n\n' "$server_ip" >> "$caddy_path"
   fi
@@ -807,6 +941,14 @@ EOF
 
   case "$mode" in
     domain)
+      if [ "$CADDY_HTTPS_PORT" != "443" ]; then
+        cat >> "$caddy_path" <<EOF
+:80 {
+	redir https://{host}:${CADDY_HTTPS_PORT}{uri} 308
+}
+
+EOF
+      fi
       cat >> "$caddy_path" <<'EOF'
 {$RESID_CHECKOUT_ADDRESS} {
 	import resid_checkout_routes
@@ -825,7 +967,7 @@ EOF
     ip)
       cat >> "$caddy_path" <<EOF
 :80 {
-	redir https://${server_ip}{uri} 308
+	redir https://${server_ip}${https_suffix}{uri} 308
 }
 
 https://${server_ip} {
@@ -838,7 +980,7 @@ EOF
     selfsigned)
       cat >> "$caddy_path" <<EOF
 :80 {
-	redir https://{host}{uri} 308
+	redir https://{host}${https_suffix}{uri} 308
 }
 
 https://${server_ip}, https://127.0.0.1, https://localhost {
@@ -895,7 +1037,12 @@ configure_env_and_proxy() {
   fi
 
   if [ "$RESID_TLS_MODE" = "ip" ]; then
-    issue_ip_cert_or_fallback "$server_ip"
+    if [ "$CADDY_HTTP_PORT" != "80" ]; then
+      warn "Port 80 is busy on host (using HTTP port $CADDY_HTTP_PORT). Let's Encrypt IP cert requires port 80 — falling back to self-signed TLS."
+      RESID_TLS_MODE="selfsigned"
+    else
+      issue_ip_cert_or_fallback "$server_ip"
+    fi
   elif [ "$RESID_TLS_MODE" = "none" ]; then
     warn "======================================================================"
     warn "SECURITY WARNING: --no-tls (plain HTTP) enabled!"
@@ -903,15 +1050,19 @@ configure_env_and_proxy() {
     warn "======================================================================"
   fi
 
+  local http_suffix="" https_suffix=""
+  [ "$CADDY_HTTP_PORT" != "80" ] && http_suffix=":$CADDY_HTTP_PORT"
+  [ "$CADDY_HTTPS_PORT" != "443" ] && https_suffix=":$CADDY_HTTPS_PORT"
+
   local site_addr checkout_addr api_addr public_api checkout_base panel_url api_url pay_url cors_origin cookie_secure
   case "$RESID_TLS_MODE" in
     domain)
       site_addr="$RESID_DOMAIN"
       checkout_addr="pay.$RESID_DOMAIN"
       api_addr="api.$RESID_DOMAIN"
-      panel_url="https://$RESID_DOMAIN"
-      api_url="https://api.$RESID_DOMAIN"
-      pay_url="https://pay.$RESID_DOMAIN"
+      panel_url="https://${RESID_DOMAIN}${https_suffix}"
+      api_url="https://api.${RESID_DOMAIN}${https_suffix}"
+      pay_url="https://pay.${RESID_DOMAIN}${https_suffix}"
       public_api="$api_url"
       checkout_base="$pay_url"
       cors_origin="$panel_url,$pay_url"
@@ -921,28 +1072,30 @@ configure_env_and_proxy() {
       site_addr=":443"
       checkout_addr="http://pay.localhost"
       api_addr="http://api.localhost"
-      panel_url="https://$server_ip"
-      api_url="https://$server_ip/api"
-      pay_url="https://$server_ip"
+      panel_url="https://${server_ip}${https_suffix}"
+      api_url="https://${server_ip}${https_suffix}/api"
+      pay_url="https://${server_ip}${https_suffix}"
       public_api="$panel_url"
       checkout_base="$pay_url"
-      cors_origin="$panel_url,https://127.0.0.1,https://localhost"
+      cors_origin="$panel_url,https://127.0.0.1${https_suffix},https://localhost${https_suffix}"
       cookie_secure="true"
       ;;
     none)
       site_addr=":80"
       checkout_addr="http://pay.localhost"
       api_addr="http://api.localhost"
-      panel_url="http://$server_ip"
-      api_url="http://$server_ip/api"
-      pay_url="http://$server_ip"
+      panel_url="http://${server_ip}${http_suffix}"
+      api_url="http://${server_ip}${http_suffix}/api"
+      pay_url="http://${server_ip}${http_suffix}"
       public_api="$panel_url"
       checkout_base="$pay_url"
-      cors_origin="$panel_url,http://127.0.0.1,http://localhost"
+      cors_origin="$panel_url,http://127.0.0.1${http_suffix},http://localhost${http_suffix}"
       cookie_secure="false"
       ;;
   esac
 
+  set_env "$env_file" "CADDY_HTTP_PORT" "$CADDY_HTTP_PORT"
+  set_env "$env_file" "CADDY_HTTPS_PORT" "$CADDY_HTTPS_PORT"
   set_env "$env_file" "RESID_TLS_MODE" "$RESID_TLS_MODE"
   set_env "$env_file" "RESID_SERVER_IP" "$server_ip"
   set_env "$env_file" "RESID_SITE_ADDRESS" "$site_addr"
@@ -953,6 +1106,7 @@ configure_env_and_proxy() {
   set_env "$env_file" "PUBLIC_BASE_URL" "$api_url"
   set_env "$env_file" "CORS_ORIGIN" "$cors_origin"
   set_env "$env_file" "COOKIE_SECURE" "$cookie_secure"
+  set_env "$env_file" "RESID_PREVIEW_FRAME_ANCESTORS" "$panel_url"
 
   if [ "$RESID_SIMULATE_PAYMENTS" = "true" ]; then
     set_env "$env_file" "ALLOW_SIMULATE_PAYMENT" "true"
@@ -993,26 +1147,29 @@ build_and_start_stack() {
 
   info "Waiting for /api/readyz (up to 60 x 3s = 180s)..."
   local ready_ok=false
-  local scheme="https"
-  [ "$RESID_TLS_MODE" = "none" ] && scheme="http"
+  local scheme="https" probe_port="$CADDY_HTTPS_PORT"
+  if [ "$RESID_TLS_MODE" = "none" ]; then
+    scheme="http"
+    probe_port="$CADDY_HTTP_PORT"
+  fi
   local host_header=""
   [ -n "$RESID_DOMAIN" ] && host_header="$RESID_DOMAIN"
 
   local attempt
   for attempt in $(seq 1 60); do
     if [ -n "$host_header" ]; then
-      if curl -kfsSL --max-time 3 -H "Host: $host_header" "${scheme}://127.0.0.1/api/readyz" >/dev/null 2>&1; then
+      if curl -kfsSL --max-time 3 -H "Host: $host_header" "${scheme}://127.0.0.1:${probe_port}/api/readyz" >/dev/null 2>&1; then
         ready_ok=true
         break
       fi
-    elif curl -kfsSL --max-time 3 "${scheme}://127.0.0.1/api/readyz" >/dev/null 2>&1; then
+    elif curl -kfsSL --max-time 3 "${scheme}://127.0.0.1:${probe_port}/api/readyz" >/dev/null 2>&1; then
       ready_ok=true
       break
     fi
 
     # Fallback check directly on api container if Caddy hasn't finished binding cert yet
     if compose_cmd exec -T api node -e "fetch('http://127.0.0.1:3001/readyz').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" >/dev/null 2>&1; then
-      if curl -kfsSL --max-time 3 "${scheme}://127.0.0.1/api/readyz" >/dev/null 2>&1 || [ -n "$host_header" ]; then
+      if curl -kfsSL --max-time 3 "${scheme}://127.0.0.1:${probe_port}/api/readyz" >/dev/null 2>&1 || [ -n "$host_header" ]; then
         ready_ok=true
         break
       fi
@@ -1090,6 +1247,8 @@ ADMIN_EMAIL=$RESID_ADMIN_EMAIL
 ADMIN_INITIAL_PASSWORD=$RESID_OUT_ADMIN_PASSWORD
 DATABASE=postgresql://resid:***@postgres:5432/resid
 TLS_MODE=$RESID_TLS_MODE
+CADDY_HTTP_PORT=$CADDY_HTTP_PORT
+CADDY_HTTPS_PORT=$CADDY_HTTPS_PORT
 INSTALL_DIR=$INSTALL_DIR
 APP_ENCRYPTION_KEY=$enc_key
 EOF
@@ -1106,6 +1265,7 @@ EOF
   printf '  %-20s %s\n' "Admin Password:" "$RESID_OUT_ADMIN_PASSWORD"
   printf '  %-20s %s\n' "Database:"       "PostgreSQL 16 in Docker (postgres:5432/resid)"
   printf '  %-20s %s\n' "TLS Mode:"       "$RESID_TLS_MODE"
+  printf '  %-20s %s\n' "Proxy Ports:"    "HTTP=$CADDY_HTTP_PORT  HTTPS=$CADDY_HTTPS_PORT"
   printf '  %-20s %s\n' "Summary File:"   "$result_file (mode 600)"
   printf '%b+------------------------------------------------------------------------+%b\n' "$C_GREEN" "$C_RESET"
   printf '%b  IMPORTANT WARNINGS:%b\n' "$C_YELLOW" "$C_RESET"
@@ -1130,6 +1290,7 @@ main() {
 
   run_wizard
   sync_repo
+  resolve_proxy_ports
   configure_env_and_proxy "$SERVER_IP"
   build_and_start_stack
   run_seed_safely

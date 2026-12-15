@@ -55,7 +55,9 @@ services:
       METRICS_TOKEN: ${METRICS_TOKEN:-CHANGE_ME_METRICS_TOKEN}
       TENANCY_MODE: ${TENANCY_MODE:-multi}
       SINGLE_TENANT_MERCHANT_ID: ${SINGLE_TENANT_MERCHANT_ID:-}
-      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost,http://localhost:${CADDY_HTTP_PORT:-80},https://localhost,https://localhost:${CADDY_HTTPS_PORT:-443},http://127.0.0.1,http://127.0.0.1:${CADDY_HTTP_PORT:-80},https://127.0.0.1,https://127.0.0.1:${CADDY_HTTPS_PORT:-443},http://pay.localhost,http://pay.localhost:${CADDY_HTTP_PORT:-80},https://pay.localhost,https://pay.localhost:${CADDY_HTTPS_PORT:-443}}
+      CADDY_HTTP_PORT: ${CADDY_HTTP_PORT:-80}
+      CADDY_HTTPS_PORT: ${CADDY_HTTPS_PORT:-443}
       PUBLIC_BASE_URL: ${PUBLIC_BASE_URL:-}
       CHECKOUT_BASE_URL: ${CHECKOUT_BASE_URL:-http://pay.localhost}
       ALLOW_SIMULATE_PAYMENT: ${ALLOW_SIMULATE_PAYMENT:-false}
@@ -94,6 +96,7 @@ services:
       HOSTNAME: 0.0.0.0
       API_BASE_URL: http://api:3001
       COOKIE_SECURE: ${COOKIE_SECURE:-false}
+      NEXT_PUBLIC_CHECKOUT_URL: ${NEXT_PUBLIC_CHECKOUT_URL:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/login').then(r => process.exit(r.status < 500 ? 0 : 1)).catch(() => process.exit(1))"]
       interval: 15s
@@ -119,6 +122,8 @@ services:
       PORT: 3002
       HOSTNAME: 0.0.0.0
       API_BASE_URL: http://api:3001
+      CADDY_HTTP_PORT: ${CADDY_HTTP_PORT:-80}
+      CADDY_HTTPS_PORT: ${CADDY_HTTPS_PORT:-443}
       NEXT_PUBLIC_API_ORIGIN: ${NEXT_PUBLIC_API_ORIGIN:-}
       PREVIEW_ALLOWED_ORIGINS: ${PREVIEW_ALLOWED_ORIGINS:-*}
     healthcheck:
@@ -147,10 +152,12 @@ services:
       RESID_SITE_ADDRESS: ${RESID_SITE_ADDRESS:-:80}
       RESID_CHECKOUT_ADDRESS: ${RESID_CHECKOUT_ADDRESS:-http://pay.localhost}
       RESID_API_ADDRESS: ${RESID_API_ADDRESS:-http://api.localhost}
-      RESID_PUBLIC_API_ORIGIN: ${RESID_PUBLIC_API_ORIGIN:-https://api.localhost}
+      RESID_PUBLIC_API_ORIGIN: ${RESID_PUBLIC_API_ORIGIN:-http://api.localhost:${CADDY_HTTP_PORT:-80} https://api.localhost:${CADDY_HTTPS_PORT:-443} http://api.localhost https://api.localhost}
+      CADDY_HTTP_PORT: ${CADDY_HTTP_PORT:-80}
+      CADDY_HTTPS_PORT: ${CADDY_HTTPS_PORT:-443}
     ports:
-      - "80:80"
-      - "443:443"
+      - "${CADDY_HTTP_PORT:-80}:80"
+      - "${CADDY_HTTPS_PORT:-443}:443"
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ./certs:/etc/caddy/certs:ro

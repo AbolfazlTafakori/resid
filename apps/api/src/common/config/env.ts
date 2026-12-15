@@ -24,12 +24,23 @@ const envSchema = z.object({
   TENANCY_MODE: z.enum(['multi', 'single']).default('multi'),
   SINGLE_TENANT_MERCHANT_ID: z.uuid().optional().or(z.literal('')),
   CORS_ORIGIN: z.string().default('http://localhost:3000'),
+  CADDY_HTTP_PORT: z.coerce.number().int().min(1).max(65535).default(80),
+  CADDY_HTTPS_PORT: z.coerce.number().int().min(1).max(65535).default(443),
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
   RUN_WORKERS: z
     .string()
     .optional()
     .transform((v) => v !== 'false'),
   WEBHOOK_BACKOFF_MS: z.coerce.number().int().min(10).max(600_000).default(10_000),
+  // When true, outbound webhook delivery is allowed to reach private/loopback/link-local hosts.
+  // Defaults to false; in non-production it is treated as true so local dev receivers still work.
+  WEBHOOK_ALLOW_PRIVATE_HOSTS: z
+    .string()
+    .optional()
+    .transform((v) => v === 'true'),
+  // Grace window (minutes) applied before an order's reservation time when matching an inbound
+  // bank credit, to absorb clock skew and SMS delivery delay. See ingest.repository matcher.
+  MATCH_WINDOW_GRACE_MINUTES: z.coerce.number().int().min(0).max(120).default(5),
   APP_RELEASES_DIR: z
     .string()
     .trim()

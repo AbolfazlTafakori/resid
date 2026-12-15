@@ -8,6 +8,7 @@ import {
 } from '@resid/shared';
 import { generateBase62Token } from '@resid/shared/server';
 import { AppConfigService } from '../../common/config/app-config.service';
+import { syncUrlWithProxyPort } from '../../common/config/origin-ports';
 import { AppProblemException } from '../../common/errors/problem.exception';
 import { recordOutboxEventInTx } from '../../common/events/outbox-event.util';
 import { patchRequestContext } from '../../common/logger/request-context';
@@ -79,7 +80,11 @@ export class PaymentLinksService {
   ) {}
 
   private buildCheckoutUrl(publicId: string): string {
-    const base = this.config.env.CHECKOUT_BASE_URL.replace(/\/+$/, '');
+    const base = syncUrlWithProxyPort(
+      this.config.env.CHECKOUT_BASE_URL,
+      this.config.env.CADDY_HTTP_PORT,
+      this.config.env.CADDY_HTTPS_PORT,
+    ).replace(/\/+$/, '');
     return `${base}/p/${publicId}`;
   }
 

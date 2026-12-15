@@ -83,10 +83,15 @@ export default function PaymentLinksPage() {
     },
   });
 
-  const checkoutOrigin =
-    typeof window !== 'undefined' && window.location.port === '3000'
-      ? `${window.location.protocol}//${window.location.hostname}:3002`
-      : '';
+  const checkoutOrigin = (() => {
+    if (typeof window === 'undefined') return '';
+    const { origin, protocol, hostname, port } = window.location;
+    if (port === '3000') return `${protocol}//${hostname}:3002`;
+    if (hostname.startsWith('panel.')) {
+      return `${protocol}//pay.${hostname.slice(6)}${port ? `:${port}` : ''}`;
+    }
+    return origin;
+  })();
 
   const items = query.data?.items ?? [];
 

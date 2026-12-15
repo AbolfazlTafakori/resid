@@ -5,6 +5,7 @@ import cookieParser from 'cookie-parser';
 import helmet from 'helmet';
 import { AppModule } from './app.module';
 import { AppConfigService } from './common/config/app-config.service';
+import { syncCorsOriginsWithProxyPorts } from './common/config/origin-ports';
 import { ProblemDetailsFilter } from './common/filters/problem-details.filter';
 import { LoggingInterceptor } from './common/interceptors/logging.interceptor';
 import { PinoLoggerService } from './common/logger/pino-logger.service';
@@ -34,9 +35,11 @@ async function bootstrap(): Promise<void> {
   const config = app.get(AppConfigService);
   const logger = app.get(PinoLoggerService);
 
-  const corsOrigins = config.env.CORS_ORIGIN.split(',')
-    .map((o) => o.trim())
-    .filter((o) => o.length > 0 && o !== '*');
+  const corsOrigins = syncCorsOriginsWithProxyPorts(
+    config.env.CORS_ORIGIN,
+    config.env.CADDY_HTTP_PORT,
+    config.env.CADDY_HTTPS_PORT,
+  );
   if (config.env.NODE_ENV === 'production' && corsOrigins.length === 0) {
     throw new Error('Refusing to boot in production without explicit non-wildcard CORS_ORIGIN');
   }

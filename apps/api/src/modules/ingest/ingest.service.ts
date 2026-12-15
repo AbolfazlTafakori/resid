@@ -11,6 +11,7 @@ import {
 } from '@resid/shared';
 import { computeInboundDedupeHash } from '@resid/shared/server';
 import { and, eq } from 'drizzle-orm';
+import { AppConfigService } from '../../common/config/app-config.service';
 import { AppProblemException } from '../../common/errors/problem.exception';
 import { recordOutboxEventInTx } from '../../common/events/outbox-event.util';
 import { patchRequestContext } from '../../common/logger/request-context';
@@ -54,6 +55,7 @@ export class IngestService {
     private readonly effects: OrderEffectsService,
     private readonly tenancy: TenancyService,
     private readonly audit: AuditService,
+    private readonly config: AppConfigService,
   ) {}
 
   private async resolvePaymentLinkPaidInTx(params: {
@@ -255,6 +257,7 @@ export class IngestService {
       cardId: params.cardId,
       totalAmountRial: amountRial,
       bankTsIso: params.bankTsIso,
+      graceMinutes: this.config.env.MATCH_WINDOW_GRACE_MINUTES,
       ...(params.parsed.cardLast4 ? { cardLast4: params.parsed.cardLast4 } : {}),
     });
 

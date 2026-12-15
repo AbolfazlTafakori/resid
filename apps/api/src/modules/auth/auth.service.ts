@@ -217,7 +217,9 @@ export class AuthService {
 
   private decodeRefreshToken(refreshToken: string): RefreshPayload {
     try {
-      const decoded = jwt.verify(refreshToken, this.config.env.JWT_REFRESH_SECRET);
+      const decoded = jwt.verify(refreshToken, this.config.env.JWT_REFRESH_SECRET, {
+        algorithms: ['HS256'],
+      });
       if (
         typeof decoded !== 'object' ||
         typeof decoded.sub !== 'string' ||

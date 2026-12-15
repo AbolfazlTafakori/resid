@@ -1,5 +1,6 @@
 param(
   [string]$LanIp = "",
+  [int]$HttpsPort = $(if ($env:CADDY_HTTPS_PORT) { [int]$env:CADDY_HTTPS_PORT } else { 443 }),
   [switch]$SkipStoreTrust
 )
 
@@ -157,5 +158,6 @@ Write-Host ""
 Write-Host "Next steps for Release APK on your phone:" -ForegroundColor Yellow
 Write-Host "  1) Copy certs\resid-local-ca.crt to phone (adb push certs\resid-local-ca.crt /sdcard/Download/)"
 Write-Host "  2) On phone: Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate"
-Write-Host "  3) Start prod Caddy stack: docker compose -f docker-compose.prod.yml --env-file .env.prod up -d --build"
-Write-Host "  4) Enter Server URL in Resid app: https://$LanIp/api"
+$portSuffix = if ($HttpsPort -ne 443) { ":$HttpsPort" } else { "" }
+Write-Host "  3) Start prod Caddy stack: .\scripts\up-prod.ps1"
+Write-Host "  4) Enter Server URL in Resid app: https://$LanIp$portSuffix/api"

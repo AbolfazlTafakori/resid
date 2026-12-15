@@ -2,6 +2,7 @@
 set -euo pipefail
 
 LAN_IP="${1:-}"
+HTTPS_PORT="${2:-${CADDY_HTTPS_PORT:-443}}"
 if [ -z "$LAN_IP" ]; then
   if command -v ip >/dev/null 2>&1; then
     LAN_IP="$(ip route get 1.1.1.1 2>/dev/null | awk '{for(i=1;i<=NF;i++) if ($i=="src") {print $(i+1); exit}}')"
@@ -72,3 +73,8 @@ echo ""
 echo "Trust on Linux:   sudo cp certs/resid-local-ca.crt /usr/local/share/ca-certificates/resid-local-ca.crt && sudo update-ca-certificates"
 echo "Trust on macOS:   sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain certs/resid-local-ca.crt"
 echo "Trust on Android: Settings -> Security -> Encryption & credentials -> Install a certificate -> CA certificate"
+if [ "$HTTPS_PORT" != "443" ]; then
+  echo "App Server URL:   https://${LAN_IP}:${HTTPS_PORT}/api"
+else
+  echo "App Server URL:   https://${LAN_IP}/api"
+fi

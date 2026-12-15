@@ -6,7 +6,10 @@
 #   3) api.<domain>   -> api:3001      (RESID_API_ADDRESS=api.yourdomain.ir)
 #
 # Local HTTP / LAN CA fallback:
-#   Keep RESID_SITE_ADDRESS=:80; LAN HTTPS imports /etc/caddy/certs/*.caddy automatically.
+#   Keep RESID_SITE_ADDRESS=:80 inside container; docker-compose.prod.yml maps
+#   ${CADDY_HTTP_PORT:-80}:80 and ${CADDY_HTTPS_PORT:-443}:443 so host alternate
+#   ports (e.g. 8080/8443) work without changing internal container ports.
+#   LAN HTTPS imports /etc/caddy/certs/*.caddy automatically.
 
 (resid_security_headers) {
 	encode zstd gzip
@@ -50,12 +53,12 @@
 	@checkout_preview path /p/preview
 	handle @checkout_preview {
 		header -X-Frame-Options
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:http://api.localhost:8080 https://api.localhost:8443 https://api.localhost http://api.localhost}; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 
 	handle {
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:http://api.localhost:8080 https://api.localhost:8443 https://api.localhost http://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 }
@@ -78,14 +81,14 @@
 	@checkout_preview path /p/preview
 	handle @checkout_preview {
 		header -X-Frame-Options
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:http://api.localhost:8080 https://api.localhost:8443 https://api.localhost http://api.localhost}; frame-ancestors 'self' {$RESID_PREVIEW_FRAME_ANCESTORS:}; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 
 	# Checkout paths & /download when accessed via single-hostname LAN fallback
 	@checkout_fallback path /p/* /download /api/poll/* /api-reference.html /openapi.json /docs
 	handle @checkout_fallback {
-		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:https://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
+		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:http://api.localhost:8080 https://api.localhost:8443 https://api.localhost http://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
 

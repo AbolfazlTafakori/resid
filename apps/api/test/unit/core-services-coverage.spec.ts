@@ -358,7 +358,8 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
     const tenancy = { resolveMerchantScope: vi.fn(async (m?: string) => m) } as unknown as TenancyService;
     const audit = { log: vi.fn(async () => undefined) } as unknown as AuditService;
 
-    const service = new IngestService(repo, bankPatterns, effects, tenancy, audit);
+    const config = { env: { MATCH_WINDOW_GRACE_MINUTES: 5 } } as unknown as import('../../src/common/config/app-config.service').AppConfigService;
+    const service = new IngestService(repo, bankPatterns, effects, tenancy, audit, config);
     const admin = makeAdminCtx();
     const device: DeviceAuthContext = {
       deviceId: 'dev-1',

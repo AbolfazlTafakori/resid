@@ -7,6 +7,7 @@ import { ERROR_CODES, type PublishAppReleaseInput } from '@resid/shared';
 import { hmacSha256Hex, timingSafeEqualHex } from '@resid/shared/server';
 import { and, desc, eq } from 'drizzle-orm';
 import { AppConfigService } from '../../common/config/app-config.service';
+import { syncUrlWithProxyPort } from '../../common/config/origin-ports';
 import { DrizzleService } from '../../common/db/drizzle.service';
 import { AppProblemException } from '../../common/errors/problem.exception';
 import { RedisService } from '../../common/redis/redis.service';
@@ -233,7 +234,14 @@ export class AppReleasesService {
 
     const token = this.mintDownloadToken(latest.id, deviceId);
     const relativePath = `/v1/app/download/${latest.id}?token=${encodeURIComponent(token)}`;
-    const configuredOrigin = this.config.env.PUBLIC_BASE_URL?.trim() || '';
+    const rawPublicBase = this.config.env.PUBLIC_BASE_URL?.trim() || '';
+    const configuredOrigin = rawPublicBase
+      ? syncUrlWithProxyPort(
+          rawPublicBase,
+          this.config.env.CADDY_HTTP_PORT,
+          this.config.env.CADDY_HTTPS_PORT,
+        )
+      : '';
     const safeHint = SAFE_ORIGIN_REGEX.test(baseOriginHint) ? baseOriginHint : '';
     const origin = configuredOrigin || safeHint;
     const apkUrl = origin ? `${origin.replace(/\/+$/, '')}${relativePath}` : relativePath;
