@@ -271,9 +271,9 @@ export function DashboardClient() {
             />
           ) : (
             <div className="divide-y">
-              {(s?.recent_activity ?? []).map((act) => (
+              {(s?.recent_activity ?? []).map((act, i) => (
                 <Link
-                  key={`${act.kind}-${act.id}`}
+                  key={`${act.kind}-${act.id}-${act.at}-${i}`}
                   href={act.kind === 'paid' ? `/orders/${act.id}` : '/unmatched'}
                   className="flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/40 rounded-md px-2 -mx-2"
                 >
