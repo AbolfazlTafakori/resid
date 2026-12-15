@@ -74,11 +74,18 @@ export const PAYMENT_LINK_EVENTS = [
   'payment_link.cancelled',
   'payment_link.unmatched',
   'payment_link.manual_confirmed',
+  'payment_link.reversed',
   'webhook.test',
 ] as const;
 
 export type PaymentLinkEventType = (typeof PAYMENT_LINK_EVENTS)[number];
-export type PaymentLinkStatus = 'pending' | 'paid' | 'paid_review' | 'expired' | 'cancelled';
+export type PaymentLinkStatus =
+  | 'pending'
+  | 'paid'
+  | 'paid_review'
+  | 'expired'
+  | 'cancelled'
+  | 'reversed';
 
 export const USER_ROLES = ['owner', 'merchant'] as const;
 export type UserRole = (typeof USER_ROLES)[number];
@@ -147,9 +154,16 @@ export type OrderStatus =
   | 'paid_review'
   | 'expired'
   | 'cooling'
-  | 'cancelled';
+  | 'cancelled'
+  | 'reversed';
 export type InboundSource = 'sms' | 'notification';
-export type InboundMatchStatus = 'new' | 'matched' | 'unmatched' | 'ignored' | 'invalid';
+export type InboundMatchStatus =
+  | 'new'
+  | 'matched'
+  | 'unmatched'
+  | 'ignored'
+  | 'invalid'
+  | 'reversed';
 export type DeviceStatus = 'pending' | 'active' | 'disabled';
 export type WebhookDeliveryStatus = 'pending' | 'sent' | 'failed';
 export type MerchantStatus = 'active' | 'suspended';

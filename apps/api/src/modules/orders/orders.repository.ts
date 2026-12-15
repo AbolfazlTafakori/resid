@@ -61,6 +61,26 @@ export class OrdersRepository {
     return rows[0] ?? null;
   }
 
+  /**
+   * Auto-selects the active card currently carrying the fewest open (pending/cooling) orders, so
+   * high-volume traffic is spread across a merchant's cards. This both balances load and preserves
+   * the most free unique-amount slots per card. Ties are broken randomly to avoid herd selection.
+   */
+  async findLeastLoadedActiveCard(merchantId: string) {
+    const openCount = sql<number>`COUNT(${orders.id}) FILTER (WHERE ${orders.status} IN ('pending', 'cooling'))`;
+    const rows = await this.drizzle.db
+      .select({ card: cards, openCount })
+      .from(cards)
+      .leftJoin(orders, eq(orders.cardId, cards.id))
+      .where(
+        and(eq(cards.merchantId, merchantId), eq(cards.status, 'active'), isNull(cards.deletedAt)),
+      )
+      .groupBy(cards.id)
+      .orderBy(asc(openCount), sql`random()`)
+      .limit(1);
+    return rows[0]?.card ?? null;
+  }
+
   async findByMerchantRef(merchantId: string, merchantOrderRef: string) {
     const rows = await this.drizzle.db
       .select()

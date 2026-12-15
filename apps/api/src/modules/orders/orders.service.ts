@@ -126,7 +126,11 @@ export class OrdersService {
   }
 
   private async resolveCardAndAssertUniqueRef(merchantId: string, input: CreateOrderInput) {
-    const card = await this.repo.findActiveCard(merchantId, input.card_id);
+    // When the caller pins a card, honour it; otherwise auto-distribute across the merchant's
+    // active cards by picking the least-loaded one so festival-scale traffic spreads automatically.
+    const card = input.card_id
+      ? await this.repo.findActiveCard(merchantId, input.card_id)
+      : await this.repo.findLeastLoadedActiveCard(merchantId);
     if (!card) {
       throw new AppProblemException({
         status: HttpStatus.NOT_FOUND,

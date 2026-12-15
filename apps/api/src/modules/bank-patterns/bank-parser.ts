@@ -360,6 +360,66 @@ function buildParsedResult(
   };
 }
 
+/**
+ * True when the message carries a reversal/failure/cancellation marker. Used by the ingest layer
+ * to detect a bounce of an ALREADY-paid order (deposit that is clawed back moments later).
+ */
+export function isReversalMessage(body: string): boolean {
+  const haystack = stripForKeyword(normalizeBankText(body));
+  return REVERSAL_KEYWORDS.some((kw) => haystack.includes(kw));
+}
+
+/**
+ * Extracts the amount (and card last-4 when present) from a reversal/failure message by running
+ * the bank patterns WITHOUT the credit/debit gate, so a "واریز ناموفق/برگشت مبلغ X" can be linked
+ * back to the paid order it reverses. Returns ok:false when the body is not a reversal or no
+ * pattern yields a trustworthy amount.
+ */
+export function extractReversalDetails(params: {
+  body: string;
+  sender?: string;
+  preferredBankCode?: string;
+  patterns: BankPatternCandidate[];
+  senders: BankSenderEntry[];
+}): { ok: true; amountRial: number; cardLast4?: string; bankCode: string } | { ok: false } {
+  if (!isReversalMessage(params.body)) return { ok: false };
+  const normalizedBody = normalizeBankText(params.body);
+
+  const senderBankCodes = new Set(
+    params.sender
+      ? params.senders
+          .filter((s) => s.sender.toLowerCase() === params.sender?.trim().toLowerCase())
+          .map((s) => s.bankCode)
+      : [],
+  );
+  const prioritized = [...params.patterns].sort((a, b) => {
+    const aPref =
+      (senderBankCodes.has(a.bankCode) ? 0 : 2) +
+      (params.preferredBankCode && a.bankCode === params.preferredBankCode ? 0 : 1);
+    const bPref =
+      (senderBankCodes.has(b.bankCode) ? 0 : 2) +
+      (params.preferredBankCode && b.bankCode === params.preferredBankCode ? 0 : 1);
+    if (aPref !== bPref) return aPref - bPref;
+    return a.priority - b.priority;
+  });
+
+  for (const pattern of prioritized) {
+    const timeoutMs = hasNestedUnboundedQuantifiers(pattern.regex) ? 50 : 500;
+    const execRes = execRegexBounded(pattern.regex, normalizedBody, timeoutMs);
+    if (!execRes.ok || !execRes.match) continue;
+    const built = buildParsedResult(pattern, execRes.match);
+    if (built.ok) {
+      return {
+        ok: true,
+        amountRial: built.parsed.amountRial,
+        bankCode: built.parsed.bankCode,
+        ...(built.parsed.cardLast4 ? { cardLast4: built.parsed.cardLast4 } : {}),
+      };
+    }
+  }
+  return { ok: false };
+}
+
 export function parseSinglePattern(params: {
   pattern: BankPatternCandidate;
   normalizedBody: string;

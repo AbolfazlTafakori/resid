@@ -2,6 +2,8 @@ import { BANK_CATALOG } from '@resid/db';
 import { describe, expect, it } from 'vitest';
 import {
   type BankPatternCandidate,
+  extractReversalDetails,
+  isReversalMessage,
   parseBankMessage,
   parseSinglePattern,
   validatePatternSafety,
@@ -189,6 +191,44 @@ describe('Iranian Bank SMS Parser', () => {
     });
     expect(validGrouping.ok).toBe(true);
     if (validGrouping.ok) expect(validGrouping.parsed.amountRial).toBe(150320);
+  });
+
+  it('detects reversal messages and extracts their amount + card for clawback linking', () => {
+    const catalogPatterns: BankPatternCandidate[] = BANK_CATALOG.map((bank, i) => ({
+      id: `cat-${i}`,
+      bankCode: bank.bankCode,
+      priority: bank.priority,
+      regex: bank.regex,
+      fields: bank.fields,
+      version: 1,
+    }));
+    const catalogSenders = BANK_CATALOG.flatMap((bank) =>
+      bank.senders.map((sender) => ({ bankCode: bank.bankCode, sender })),
+    );
+
+    expect(isReversalMessage('بانک ملی ایران\nبرگشت واریز\nمبلغ: 500,000 ریال')).toBe(true);
+    expect(isReversalMessage('بانک ملی ایران\nواریز\nمبلغ: 500,000 ریال')).toBe(false);
+
+    const reversal = extractReversalDetails({
+      sender: 'BankMelli',
+      body: 'بانک ملی ایران\nبرگشت واریز\nمبلغ: 500,000 ریال\nکارت *1234',
+      patterns: catalogPatterns,
+      senders: catalogSenders,
+    });
+    expect(reversal.ok).toBe(true);
+    if (reversal.ok) {
+      expect(reversal.amountRial).toBe(500000);
+      expect(reversal.cardLast4).toBe('1234');
+    }
+
+    // a normal credit message is not treated as a reversal
+    const notReversal = extractReversalDetails({
+      sender: 'BankMelli',
+      body: 'بانک ملی ایران\nواریز\nمبلغ: 500,000 ریال',
+      patterns: catalogPatterns,
+      senders: catalogSenders,
+    });
+    expect(notReversal.ok).toBe(false);
   });
 
   it('rejects catastrophic ReDoS patterns statically and bounds execution under 100ms (B1)', () => {

@@ -30,6 +30,7 @@ export const orderStatusEnum = pgEnum('order_status', [
   'expired',
   'cooling',
   'cancelled',
+  'reversed',
 ]);
 export const inboundSourceEnum = pgEnum('inbound_source', ['sms', 'notification']);
 export const inboundMatchStatusEnum = pgEnum('inbound_match_status', [
@@ -38,6 +39,7 @@ export const inboundMatchStatusEnum = pgEnum('inbound_match_status', [
   'unmatched',
   'ignored',
   'invalid',
+  'reversed',
 ]);
 export const webhookDeliveryStatusEnum = pgEnum('webhook_delivery_status', [
   'pending',
@@ -50,6 +52,7 @@ export const paymentLinkStatusEnum = pgEnum('payment_link_status', [
   'paid_review',
   'expired',
   'cancelled',
+  'reversed',
 ]);
 export const brandRadiusEnum = pgEnum('brand_radius', ['sm', 'md', 'lg', 'full']);
 export const brandLogoPositionEnum = pgEnum('brand_logo_position', ['top', 'center', 'inline']);

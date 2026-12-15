@@ -429,7 +429,7 @@ export type PublicBrand = z.infer<typeof publicBrandSchema>;
 
 export const publicPaymentLinkSchema = z.object({
   id: z.string(),
-  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cancelled']),
+  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cancelled', 'reversed']),
   order_ref: z.string(),
   base_amount_rial: z.number().int().positive(),
   code: z.number().int().positive(),
@@ -459,7 +459,7 @@ export type PublicPaymentLink = z.infer<typeof publicPaymentLinkSchema>;
 
 export const paymentLinkStatusResponseSchema = z.object({
   id: z.string(),
-  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cancelled']),
+  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cancelled', 'reversed']),
   paid_at: z.iso.datetime().nullable(),
   expires_at: z.iso.datetime(),
   total_rial: z.number().int().positive(),

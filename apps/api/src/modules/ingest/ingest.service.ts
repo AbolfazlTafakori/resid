@@ -29,7 +29,7 @@ interface IngestTxResult {
   deliveryIdToEnqueue: string | null;
   outboxDeliveryIds: string[];
   paidPaymentLinkPublicId: string | null;
-  paidLinkStatus?: 'paid' | 'paid_review';
+  paidLinkStatus?: 'paid' | 'paid_review' | 'reversed';
   unmatchedNotification: { merchantId: string; entityId: string; summary: string } | null;
 }
 
@@ -384,6 +384,11 @@ export class IngestService {
       preferredBankCode: device.cardBankCode,
     });
     if (!parseResult.ok) {
+      // A reversal/failed-deposit SMS is not a new credit — try to link it back to an already-paid
+      // order and claw it back, instead of silently discarding it.
+      if (parseResult.reason === 'REVERSAL_OR_FAILED_MESSAGE') {
+        return this.handleReversalInTx(tx, inboundId, device, input);
+      }
       return this.markInvalidInboundInTx(tx, inboundId, parseResult.reason);
     }
 
@@ -423,6 +428,175 @@ export class IngestService {
       source: input.source,
       candidatesCount: matchOutcome.candidatesCount,
     });
+  }
+
+  private async maybeCreateReversedWebhookInTx(params: {
+    tx: DbTx;
+    inboundId: string;
+    merchantId: string;
+    now: Date;
+    order: Awaited<ReturnType<IngestRepository['lockReversiblePaidOrder']>> & object;
+  }): Promise<string | null> {
+    const webhookUrl = await this.repo.findMerchantWebhookUrl(params.tx, params.merchantId);
+    if (!webhookUrl) return null;
+    const delivery = await this.repo.createWebhookDelivery(params.tx, {
+      merchantId: params.merchantId,
+      orderId: params.order.id,
+      event: 'order.reversed',
+      payload: {
+        event: 'order.reversed',
+        order_id: params.order.id,
+        merchant_order_ref: params.order.merchantOrderRef,
+        total_amount_rial: bigIntRialToSafeNumber(params.order.totalAmountRial),
+        reversed_at: params.now.toISOString(),
+        reversal_inbound_id: params.inboundId,
+      },
+    });
+    return delivery?.id ?? null;
+  }
+
+  private buildReversalResponse(
+    inboundId: string,
+    matchStatus: 'reversed' | 'invalid',
+    orderId: string | null,
+  ): IngestResponseDto {
+    return {
+      accepted: true,
+      dedupe: false,
+      match: false,
+      inbound_id: inboundId,
+      match_status: matchStatus,
+      order_id: orderId,
+    };
+  }
+
+  private async handleReversalInTx(
+    tx: DbTx,
+    inboundId: string,
+    device: DeviceAuthContext,
+    input: IngestMessageInput,
+  ): Promise<IngestTxResult> {
+    const reversal = await this.bankPatterns.parseReversal({
+      body: input.body,
+      sender: input.sender,
+      preferredBankCode: device.cardBankCode,
+    });
+    if (!reversal.ok) {
+      return this.markInvalidInboundInTx(tx, inboundId, 'REVERSAL_OR_FAILED_MESSAGE');
+    }
+
+    const totalAmountRial: Rial = toRial(reversal.amountRial);
+    const windowStart = new Date(Date.now() - this.config.env.REVERSAL_WINDOW_HOURS * 3_600_000);
+    const paidOrder = await this.repo.lockReversiblePaidOrder(tx, {
+      merchantId: device.merchantId,
+      cardId: device.cardId,
+      totalAmountRial,
+      windowStart,
+    });
+
+    if (!paidOrder) {
+      await this.repo.updateInboundStatus(tx, {
+        inboundId,
+        matchStatus: 'invalid',
+        parsed: null,
+        matchedOrderId: null,
+        failureReason: 'REVERSAL_NO_MATCHING_PAID_ORDER',
+      });
+      await this.repo.insertReversalAlertInTx(tx, {
+        merchantId: device.merchantId,
+        orderId: null,
+        orderRef: null,
+        totalAmountRial,
+        dedupeSuffix: inboundId,
+      });
+      return {
+        response: this.buildReversalResponse(inboundId, 'invalid', null),
+        deliveryIdToEnqueue: null,
+        outboxDeliveryIds: [],
+        paidPaymentLinkPublicId: null,
+        unmatchedNotification: {
+          merchantId: device.merchantId,
+          entityId: inboundId,
+          summary: `Reversal with no matching paid order (${reversal.amountRial} Rial)`,
+        },
+      };
+    }
+
+    const now = new Date();
+    const reversed = await this.repo.markOrderReversed(tx, {
+      orderId: paidOrder.id,
+      merchantId: device.merchantId,
+      now,
+    });
+    if (!reversed) {
+      await this.repo.updateInboundStatus(tx, {
+        inboundId,
+        matchStatus: 'invalid',
+        parsed: null,
+        matchedOrderId: paidOrder.id,
+        failureReason: 'REVERSAL_ORDER_NOT_REVERSIBLE',
+      });
+      return {
+        response: this.buildReversalResponse(inboundId, 'invalid', paidOrder.id),
+        deliveryIdToEnqueue: null,
+        outboxDeliveryIds: [],
+        paidPaymentLinkPublicId: null,
+        unmatchedNotification: null,
+      };
+    }
+
+    patchRequestContext({ orderId: paidOrder.id });
+    await this.repo.updateInboundStatus(tx, {
+      inboundId,
+      matchStatus: 'reversed',
+      parsed: null,
+      matchedOrderId: paidOrder.id,
+      failureReason: null,
+    });
+    await this.repo.insertReversalAlertInTx(tx, {
+      merchantId: device.merchantId,
+      orderId: paidOrder.id,
+      orderRef: paidOrder.merchantOrderRef,
+      totalAmountRial: paidOrder.totalAmountRial,
+      dedupeSuffix: paidOrder.id,
+    });
+
+    const link = await this.repo.reverseLinkedPaymentLinkInTx(tx, { orderId: paidOrder.id, now });
+    let outboxDeliveryIds: string[] = [];
+    if (link) {
+      const outbox = await recordOutboxEventInTx(tx, {
+        merchantId: device.merchantId,
+        paymentLinkId: link.publicId,
+        orderId: paidOrder.id,
+        event: 'payment_link.reversed',
+        createdAt: now,
+        data: {
+          payment_link_id: link.publicId,
+          order_ref: link.orderRef,
+          total_rial: bigIntRialToSafeNumber(paidOrder.totalAmountRial),
+          status: 'reversed',
+          inbound_source: input.source,
+        },
+      });
+      outboxDeliveryIds = outbox.deliveryIds;
+    }
+
+    const legacyDeliveryId = await this.maybeCreateReversedWebhookInTx({
+      tx,
+      inboundId,
+      merchantId: device.merchantId,
+      now,
+      order: paidOrder,
+    });
+
+    return {
+      response: this.buildReversalResponse(inboundId, 'reversed', paidOrder.id),
+      deliveryIdToEnqueue: legacyDeliveryId,
+      outboxDeliveryIds,
+      paidPaymentLinkPublicId: link?.publicId ?? null,
+      paidLinkStatus: 'reversed',
+      unmatchedNotification: null,
+    };
   }
 
   private async buildUnmatchedTxResult(params: {

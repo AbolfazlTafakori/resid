@@ -19,6 +19,7 @@ import { BankPatternsRepository } from './bank-patterns.repository';
 import {
   type BankPatternCandidate,
   type BankSenderEntry,
+  extractReversalDetails,
   parseBankMessage,
   type ParseResult,
   parseSinglePattern,
@@ -74,6 +75,32 @@ export class BankPatternsService implements OnModuleInit {
       await this.reloadCache();
     }
     return parseBankMessage({
+      body: params.body,
+      sender: params.sender,
+      preferredBankCode: params.preferredBankCode,
+      patterns: this.cachedPatterns,
+      senders: this.cachedSenders,
+    });
+  }
+
+  /**
+   * Extracts the amount/card of a reversal or failed-deposit message so the ingest layer can link
+   * it back to an already-paid order and flag the clawback.
+   */
+  async parseReversal(params: {
+    body: string;
+    sender?: string;
+    preferredBankCode?: string;
+    forceReload?: boolean;
+  }): Promise<{ ok: true; amountRial: number; cardLast4?: string; bankCode: string } | { ok: false }> {
+    if (
+      params.forceReload ||
+      Date.now() - this.lastLoadedAt > 30_000 ||
+      this.cachedPatterns.length === 0
+    ) {
+      await this.reloadCache();
+    }
+    return extractReversalDetails({
       body: params.body,
       sender: params.sender,
       preferredBankCode: params.preferredBankCode,

@@ -4,7 +4,7 @@ import { z } from 'zod';
 
 export const inboundQuerySchema = paginationQuerySchema.extend({
   merchant_id: z.uuid().optional(),
-  match_status: z.enum(['new', 'matched', 'unmatched', 'ignored', 'invalid']).optional(),
+  match_status: z.enum(['new', 'matched', 'unmatched', 'ignored', 'invalid', 'reversed']).optional(),
   source: z.enum(['sms', 'notification']).optional(),
   search: z.string().trim().max(128).optional(),
   from: z.iso.datetime({ offset: true }).optional(),
@@ -19,8 +19,8 @@ export class InboundQueryDto implements InboundQueryInput {
   limit!: number;
   @ApiPropertyOptional()
   merchant_id?: string;
-  @ApiPropertyOptional({ enum: ['new', 'matched', 'unmatched', 'ignored', 'invalid'] })
-  match_status?: 'new' | 'matched' | 'unmatched' | 'ignored' | 'invalid';
+  @ApiPropertyOptional({ enum: ['new', 'matched', 'unmatched', 'ignored', 'invalid', 'reversed'] })
+  match_status?: 'new' | 'matched' | 'unmatched' | 'ignored' | 'invalid' | 'reversed';
   @ApiPropertyOptional({ enum: ['sms', 'notification'] })
   source?: 'sms' | 'notification';
   @ApiPropertyOptional()
@@ -59,7 +59,7 @@ export class IngestResponseDto {
   match!: boolean;
   @ApiProperty({ format: 'uuid' })
   inbound_id!: string;
-  @ApiProperty({ enum: ['new', 'matched', 'unmatched', 'ignored', 'invalid'] })
+  @ApiProperty({ enum: ['new', 'matched', 'unmatched', 'ignored', 'invalid', 'reversed'] })
   match_status!: string;
   @ApiPropertyOptional({ nullable: true, format: 'uuid' })
   order_id!: string | null;

@@ -45,7 +45,11 @@ function makeIngestService(overrides: {
   lockInboundById?: IngestRepository['lockInboundById'];
   findCardBankCode?: IngestRepository['findCardBankCode'];
   findPendingOrdersForMerchant?: IngestRepository['findPendingOrdersForMerchant'];
+  lockReversiblePaidOrder?: IngestRepository['lockReversiblePaidOrder'];
+  markOrderReversed?: IngestRepository['markOrderReversed'];
+  reverseLinkedPaymentLinkInTx?: IngestRepository['reverseLinkedPaymentLinkInTx'];
   parseInbound?: BankPatternsService['parseInbound'];
+  parseReversal?: BankPatternsService['parseReversal'];
 }) {
   const repo = {
     runInTransaction: vi
@@ -71,10 +75,17 @@ function makeIngestService(overrides: {
     lockInboundById: overrides.lockInboundById ?? vi.fn().mockResolvedValue(null),
     findCardBankCode: overrides.findCardBankCode ?? vi.fn().mockResolvedValue('melli'),
     findPendingOrdersForMerchant: overrides.findPendingOrdersForMerchant ?? vi.fn().mockResolvedValue([]),
+    lockReversiblePaidOrder: overrides.lockReversiblePaidOrder ?? vi.fn().mockResolvedValue(null),
+    markOrderReversed:
+      overrides.markOrderReversed ?? vi.fn().mockResolvedValue({ id: 'ord-1', status: 'reversed' }),
+    reverseLinkedPaymentLinkInTx:
+      overrides.reverseLinkedPaymentLinkInTx ?? vi.fn().mockResolvedValue(null),
+    insertReversalAlertInTx: vi.fn().mockResolvedValue(undefined),
   } as unknown as IngestRepository;
 
   const bankPatterns = {
     parseInbound: overrides.parseInbound ?? vi.fn().mockResolvedValue(parsedOk),
+    parseReversal: overrides.parseReversal ?? vi.fn().mockResolvedValue({ ok: false }),
     detectBankHintFromBody: vi.fn().mockReturnValue({ bank_code: 'melli', bank_name_fa: 'بانک ملی ایران' }),
     findPatternsForBank: vi.fn().mockResolvedValue([]),
     getBankCatalogSummary: vi.fn().mockReturnValue([{ bank_code: 'melli', bank_name_fa: 'بانک ملی ایران' }]),
@@ -158,6 +169,65 @@ describe('IngestService Match Algorithm', () => {
     expect(markOrderPaid).toHaveBeenCalledTimes(1);
     expect(queue.enqueueWebhookDelivery).toHaveBeenCalledWith('del-1');
     expect(queue.enqueueAdminNotification).not.toHaveBeenCalled();
+  });
+
+  it('flags an already-paid order as reversed when a reversal SMS arrives', async () => {
+    const markOrderReversed = vi.fn().mockResolvedValue({ id: 'ord-1', status: 'reversed' });
+    const updateInboundStatus = vi.fn().mockResolvedValue(undefined);
+    const { service, queue } = makeIngestService({
+      parseInbound: vi
+        .fn()
+        .mockResolvedValue({ ok: false, reason: 'REVERSAL_OR_FAILED_MESSAGE' }),
+      parseReversal: vi
+        .fn()
+        .mockResolvedValue({ ok: true, amountRial: 10045, cardLast4: '1234', bankCode: 'melli' }),
+      lockReversiblePaidOrder: vi.fn().mockResolvedValue({
+        id: 'ord-1',
+        merchantId: 'merch-1',
+        cardId: 'card-1',
+        merchantOrderRef: 'INV-1',
+        totalAmountRial: 10045n,
+        status: 'paid',
+      }),
+      markOrderReversed,
+      updateInboundStatus,
+    });
+
+    const res = await service.ingestMessage(deviceCtx, {
+      ...baseInput,
+      body: 'بانک ملی ایران\nبرگشت واریز\nمبلغ: 10,045 ریال\nکارت *1234',
+    });
+
+    expect(res.match_status).toBe('reversed');
+    expect(res.order_id).toBe('ord-1');
+    expect(markOrderReversed).toHaveBeenCalledTimes(1);
+    expect(updateInboundStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ matchStatus: 'reversed', matchedOrderId: 'ord-1' }),
+    );
+    expect(queue.enqueueWebhookDelivery).toHaveBeenCalledWith('del-1');
+  });
+
+  it('does not reverse anything when no matching paid order is found', async () => {
+    const markOrderReversed = vi.fn();
+    const { service } = makeIngestService({
+      parseInbound: vi
+        .fn()
+        .mockResolvedValue({ ok: false, reason: 'REVERSAL_OR_FAILED_MESSAGE' }),
+      parseReversal: vi
+        .fn()
+        .mockResolvedValue({ ok: true, amountRial: 10045, cardLast4: '1234', bankCode: 'melli' }),
+      lockReversiblePaidOrder: vi.fn().mockResolvedValue(null),
+      markOrderReversed,
+    });
+
+    const res = await service.ingestMessage(deviceCtx, {
+      ...baseInput,
+      body: 'بانک ملی ایران\nبرگشت واریز\nمبلغ: 10,045 ریال',
+    });
+
+    expect(res.match_status).toBe('invalid');
+    expect(markOrderReversed).not.toHaveBeenCalled();
   });
 
   it('returns dedupe=true without re-processing when dedupe_hash exists', async () => {

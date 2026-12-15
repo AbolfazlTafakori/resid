@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 export const portalOrdersQuerySchema = paginationQuerySchema.extend({
   merchant_id: z.uuid().optional(),
-  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cooling', 'cancelled']).optional(),
+  status: z.enum(['pending', 'paid', 'paid_review', 'expired', 'cooling', 'cancelled', 'reversed']).optional(),
   card_id: z.uuid().optional(),
   amount_rial: z.coerce.number().int().positive().optional(),
   min_amount_rial: z.coerce.number().int().nonnegative().optional(),

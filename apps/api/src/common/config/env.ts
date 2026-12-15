@@ -41,6 +41,8 @@ const envSchema = z.object({
   // Grace window (minutes) applied before an order's reservation time when matching an inbound
   // bank credit, to absorb clock skew and SMS delivery delay. See ingest.repository matcher.
   MATCH_WINDOW_GRACE_MINUTES: z.coerce.number().int().min(0).max(120).default(5),
+  // How far back (hours) a reversal/failed-deposit SMS may claw back an already-paid order.
+  REVERSAL_WINDOW_HOURS: z.coerce.number().int().min(1).max(720).default(48),
   APP_RELEASES_DIR: z
     .string()
     .trim()

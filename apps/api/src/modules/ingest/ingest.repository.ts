@@ -1,5 +1,14 @@
 import { Injectable } from '@nestjs/common';
-import { alerts, cards, inboundMessages, merchants, orders, plans, webhookDeliveries } from '@resid/db';
+import {
+  alerts,
+  cards,
+  inboundMessages,
+  merchants,
+  orders,
+  paymentLinks,
+  plans,
+  webhookDeliveries,
+} from '@resid/db';
 import { type MerchantSettings, normalizeDigits, type ParsedInboundData } from '@resid/shared';
 import {
   and,
@@ -188,6 +197,105 @@ export class IngestRepository {
     });
   }
 
+  /**
+   * Locks the most recent still-paid order on the same card whose total matches a reversal amount,
+   * within the clawback window, so a bounced deposit can be flagged instead of staying settled.
+   */
+  async lockReversiblePaidOrder(
+    tx: DbTx,
+    params: {
+      merchantId: string;
+      cardId?: string | null;
+      totalAmountRial: bigint;
+      windowStart: Date;
+    },
+  ) {
+    const conditions: SQL[] = [
+      eq(orders.merchantId, params.merchantId),
+      eq(orders.totalAmountRial, params.totalAmountRial),
+      inArray(orders.status, ['paid', 'paid_review']),
+      gte(orders.paidAt, params.windowStart),
+    ];
+    if (params.cardId) {
+      conditions.push(eq(orders.cardId, params.cardId));
+    }
+    const rows = await tx
+      .select()
+      .from(orders)
+      .where(and(...conditions))
+      .orderBy(desc(orders.paidAt))
+      .limit(1)
+      .for('update');
+    return rows[0] ?? null;
+  }
+
+  async markOrderReversed(
+    tx: DbTx,
+    params: { orderId: string; merchantId: string; now: Date },
+  ) {
+    const updated = await tx
+      .update(orders)
+      .set({ status: 'reversed', updatedAt: params.now })
+      .where(
+        and(
+          eq(orders.id, params.orderId),
+          eq(orders.merchantId, params.merchantId),
+          inArray(orders.status, ['paid', 'paid_review']),
+        ),
+      )
+      .returning();
+    return updated[0] ?? null;
+  }
+
+  async reverseLinkedPaymentLinkInTx(
+    tx: DbTx,
+    params: { orderId: string; now: Date },
+  ) {
+    const dbTx = tx as unknown as { update?: typeof tx.update };
+    if (typeof dbTx.update !== 'function') return null;
+    const updated = await tx
+      .update(paymentLinks)
+      .set({ status: 'reversed', updatedAt: params.now })
+      .where(
+        and(
+          eq(paymentLinks.orderId, params.orderId),
+          inArray(paymentLinks.status, ['paid', 'paid_review']),
+        ),
+      )
+      .returning({ publicId: paymentLinks.publicId, orderRef: paymentLinks.orderRef });
+    return updated[0] ?? null;
+  }
+
+  async insertReversalAlertInTx(
+    tx: DbTx,
+    params: {
+      merchantId: string;
+      orderId: string | null;
+      orderRef: string | null;
+      totalAmountRial: bigint;
+      dedupeSuffix: string;
+    },
+  ) {
+    const dbTx = tx as unknown as { insert?: typeof tx.insert };
+    if (typeof dbTx.insert !== 'function') return;
+    await tx.insert(alerts).values({
+      merchantId: params.merchantId,
+      rule: 'payment_reversed',
+      severity: 'critical',
+      entityId: params.orderId,
+      dedupeKey: `payment_reversed:${params.dedupeSuffix}`,
+      title: params.orderId ? 'برگشت واریز سفارش پرداخت‌شده' : 'برگشت واریز بدون سفارش متناظر',
+      message: params.orderId
+        ? `واریز سفارش ${params.orderRef ?? params.orderId} به مبلغ ${params.totalAmountRial.toString()} ریال برگشت خورد و سفارش به وضعیت «برگشت‌خورده» منتقل شد.`
+        : `پیام برگشت واریز به مبلغ ${params.totalAmountRial.toString()} ریال دریافت شد اما سفارش پرداخت‌شدهٔ متناظری یافت نشد. بررسی دستی لازم است.`,
+      metadata: {
+        order_id: params.orderId,
+        merchant_order_ref: params.orderRef,
+        total_amount_rial: Number(params.totalAmountRial),
+      },
+    });
+  }
+
   async markOrderPaid(
     tx: DbTx,
     params: {
@@ -221,7 +329,7 @@ export class IngestRepository {
     tx: DbTx,
     params: {
       inboundId: string;
-      matchStatus: 'matched' | 'unmatched' | 'invalid';
+      matchStatus: 'matched' | 'unmatched' | 'invalid' | 'reversed';
       parsed: ParsedInboundData | null;
       matchedOrderId: string | null;
       cardId?: string;
@@ -318,7 +426,7 @@ export class IngestRepository {
   async findPaginated(params: {
     allowedMerchantIds: string[];
     merchantId?: string;
-    matchStatus?: 'new' | 'matched' | 'unmatched' | 'ignored' | 'invalid';
+    matchStatus?: 'new' | 'matched' | 'unmatched' | 'ignored' | 'invalid' | 'reversed';
     source?: 'sms' | 'notification';
     search?: string;
     from?: Date;
