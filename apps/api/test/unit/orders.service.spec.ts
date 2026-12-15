@@ -157,7 +157,7 @@ describe('OrdersService Reserve Algorithm', () => {
     expect(res.total_amount_rial).toBe(10047);
   });
 
-  it('throws AMOUNT_RANGE_EXHAUSTED after 5 collisions', async () => {
+  it('throws AMOUNT_RANGE_EXHAUSTED after 10 collisions', async () => {
     const { service, repo } = createOrdersService({
       tryInsertReservation: vi.fn<TryInsertFn>().mockResolvedValue(null),
     });
@@ -172,7 +172,7 @@ describe('OrdersService Reserve Algorithm', () => {
     ).rejects.toMatchObject({
       code: ERROR_CODES.AMOUNT_RANGE_EXHAUSTED,
     });
-    expect(repo.tryInsertReservation).toHaveBeenCalledTimes(5);
+    expect(repo.tryInsertReservation).toHaveBeenCalledTimes(10);
   });
 
   it('throws DUPLICATE_ORDER_REF when merchant_order_ref already exists', async () => {

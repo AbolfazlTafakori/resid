@@ -14,10 +14,14 @@ import {
 import { generateTotpCode, generateTotpSecret, verifyTotpCode } from '../../src/modules/auth/totp.util';
 
 describe('Money, HMAC, and TOTP helpers', () => {
-  it('computes code_max clamped to [49, 1999]', () => {
+  it('computes code_max clamped to [49, 9999] (4-digit, addition-only suffix)', () => {
     expect(computeCodeMax(1000n)).toBe(49);
     expect(computeCodeMax(10000n)).toBe(200);
-    expect(computeCodeMax(500000n)).toBe(1999);
+    expect(computeCodeMax(100000n)).toBe(2000);
+    // large orders get the full 4-digit range for more concurrent unique amounts
+    expect(computeCodeMax(500000n)).toBe(9999);
+    expect(computeCodeMax(1000000n)).toBe(9999);
+    expect(computeCodeMax(2000000000n)).toBe(9999);
     expect(rialToTomanDisplay(10045n)).toEqual({ tomanWhole: '1004', remainderRial: 5 });
   });
 

@@ -162,7 +162,10 @@ export class OrdersService {
     const expiresAt = new Date(now.getTime() + params.ttlMs);
     const cooldownUntil = new Date(now.getTime() + params.cooldownMs);
 
-    for (let attempt = 0; attempt < 5; attempt++) {
+    // More attempts reduce false "range exhausted" errors under dense, high-throughput traffic
+    // where many open orders already occupy nearby suffixes on the same card.
+    const maxAttempts = 10;
+    for (let attempt = 0; attempt < maxAttempts; attempt++) {
       const code = params.randomIntFn(1, codeMax + 1);
       const totalAmountRial: Rial = addRial(params.baseBig, toRial(code));
       const { feeRial, netRial } = computeOrderFeeRial(totalAmountRial, params.feePercent);
@@ -199,7 +202,7 @@ export class OrdersService {
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.AMOUNT_RANGE_EXHAUSTED,
       title: 'Amount Range Exhausted',
-      detail: 'Unable to reserve a unique payment amount after 5 attempts',
+      detail: `Unable to reserve a unique payment amount after ${maxAttempts} attempts`,
     });
   }
 

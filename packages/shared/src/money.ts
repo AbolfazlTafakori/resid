@@ -20,15 +20,21 @@ export function addRial(a: Rial, b: Rial): Rial {
   return (a + b) as Rial;
 }
 
+/**
+ * Upper bound (inclusive) of the unique per-order suffix. The suffix is only ever ADDED to the
+ * base amount — never subtracted — so the customer-facing total is always >= the order amount.
+ * It stays within the last 4 digits (max 9999 Rial) and is capped at ~2% of the base, so for a
+ * 1,000,000 Rial order the total lands at e.g. 1,000,143. A wider range means more simultaneously
+ * reservable unique amounts per card, which matters for high-throughput festival-style traffic.
+ */
+export const MAX_ORDER_CODE = 9999;
+
 export function computeCodeMax(baseAmountRial: bigint): number {
   if (baseAmountRial <= 0n) {
     throw new RangeError('baseAmountRial must be positive');
   }
-  if (baseAmountRial >= 100_000n) {
-    return 1999;
-  }
   const scaled = Math.round(Number(baseAmountRial) * 0.02);
-  return Math.min(1999, Math.max(49, scaled));
+  return Math.min(MAX_ORDER_CODE, Math.max(49, scaled));
 }
 
 export function bigIntRialToSafeNumber(value: bigint): number {
