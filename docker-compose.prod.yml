@@ -1,3 +1,9 @@
+# Pinned project name guarantees deterministic, isolated resource names
+# (containers resid-*, volumes resid_resid_*, network resid_resid_internal)
+# regardless of the install directory, so Resid never collides with another
+# Docker project sharing the same host.
+name: resid
+
 services:
   postgres:
     image: postgres:16.8-alpine
