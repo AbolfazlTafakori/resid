@@ -12,6 +12,8 @@
 #   --ip-cert               Issue 6-day Let's Encrypt IP certificate (default when domain blank; env: RESID_TLS_MODE=ip)
 #   --self-signed           Use Caddy internal self-signed TLS (env: RESID_TLS_MODE=selfsigned)
 #   --no-tls                Plain HTTP on :80 (or --http-port) with security warning (env: RESID_TLS_MODE=none)
+#   --behind-proxy          Serve plain HTTP on 127.0.0.1 for an existing reverse proxy (nginx/Caddy/etc.) that terminates TLS; requires --domain (env: RESID_BEHIND_PROXY=true)
+#   --proxy-http-port PORT  Loopback port the internal Caddy binds in --behind-proxy mode (env: RESID_PROXY_HTTP_PORT, default: 8080)
 #   --http-port PORT        Host HTTP port for Caddy (env: CADDY_HTTP_PORT / RESID_HTTP_PORT; auto-fallback 8080+ if 80 busy)
 #   --https-port PORT       Host HTTPS port for Caddy (env: CADDY_HTTPS_PORT / RESID_HTTPS_PORT; auto-fallback 8443+ if 443 busy)
 #   --admin-email ADDR      Admin login email on fresh seed (env: RESID_ADMIN_EMAIL, default: admin@resid.local)
@@ -58,6 +60,8 @@ RESID_LOCAL_SOURCE="${RESID_LOCAL_SOURCE:-}"
 RESID_GH_TOKEN="${RESID_GH_TOKEN:-}"
 RESID_SKIP_BUILD="${RESID_SKIP_BUILD:-false}"
 RESID_SETUP_MODE="${RESID_SETUP_MODE:-}"
+RESID_BEHIND_PROXY="${RESID_BEHIND_PROXY:-false}"
+RESID_PROXY_HTTP_PORT="${RESID_PROXY_HTTP_PORT:-}"
 CADDY_HTTP_PORT="${CADDY_HTTP_PORT:-${RESID_HTTP_PORT:-}}"
 CADDY_HTTPS_PORT="${CADDY_HTTPS_PORT:-${RESID_HTTPS_PORT:-}}"
 EXPLICIT_HTTP_PORT=false
@@ -106,6 +110,11 @@ parse_args() {
         RESID_TLS_MODE="selfsigned"; shift ;;
       --no-tls)
         RESID_TLS_MODE="none"; shift ;;
+      --behind-proxy)
+        RESID_BEHIND_PROXY="true"; shift ;;
+      --proxy-http-port)
+        [ $# -ge 2 ] || { err "Missing value for --proxy-http-port"; exit 1; }
+        RESID_PROXY_HTTP_PORT="$2"; shift 2 ;;
       --http-port)
         [ $# -ge 2 ] || { err "Missing value for --http-port"; exit 1; }
         CADDY_HTTP_PORT="$2"; EXPLICIT_HTTP_PORT=true; shift 2 ;;
@@ -487,7 +496,50 @@ EOF
   mkdir -p "$INSTALL_DIR/certs" "$INSTALL_DIR/backups"
 }
 
+# Preserve a behind-proxy deployment (and its loopback port / domain) across
+# re-runs, so operators do not have to re-pass --behind-proxy every time. Reads
+# the values the previous install persisted into .env.prod.
+load_persisted_deploy_settings() {
+  local env_file="$INSTALL_DIR/.env.prod"
+  [ -f "$env_file" ] || return 0
+
+  local saved_mode saved_pport saved_site
+  saved_mode="$(get_env_val "$env_file" "RESID_TLS_MODE")"
+  saved_pport="$(get_env_val "$env_file" "RESID_PROXY_HTTP_PORT")"
+
+  # Only auto-restore proxy mode when the caller did not force a TLS choice.
+  if [ "$RESID_BEHIND_PROXY" != "true" ] && [ -z "$RESID_TLS_MODE" ] && [ "$saved_mode" = "proxy" ]; then
+    RESID_BEHIND_PROXY="true"
+  fi
+  if [ -z "$RESID_PROXY_HTTP_PORT" ] && [ -n "$saved_pport" ]; then
+    RESID_PROXY_HTTP_PORT="$saved_pport"
+  fi
+  if [ -z "$RESID_DOMAIN" ]; then
+    saved_site="$(get_env_val "$env_file" "RESID_SITE_ADDRESS")"
+    saved_site="${saved_site#http://}"
+    saved_site="${saved_site#https://}"
+    case "$saved_site" in
+      ''|:*) ;;
+      *) RESID_DOMAIN="$saved_site" ;;
+    esac
+  fi
+}
+
 run_wizard() {
+  # Behind-proxy is non-interactive by nature: the external proxy owns TLS, so
+  # there is nothing to ask beyond the domain and admin identity.
+  if [ "$RESID_BEHIND_PROXY" = "true" ]; then
+    RESID_TLS_MODE="proxy"
+    if [ "$RESID_YES" != "true" ] && [ "$HAS_TTY" = "true" ]; then
+      prompt_tty "Base domain served by your reverse proxy (panel=NAME, api.NAME, pay.NAME)" "$RESID_DOMAIN" RESID_DOMAIN
+      prompt_tty "Admin email" "$RESID_ADMIN_EMAIL" RESID_ADMIN_EMAIL
+      if [ -z "$RESID_ADMIN_PASSWORD" ]; then
+        prompt_secret_tty "Admin initial password" RESID_ADMIN_PASSWORD
+      fi
+    fi
+    return 0
+  fi
+
   if [ "$RESID_YES" = "true" ] || [ "$HAS_TTY" != "true" ]; then
     if [ -n "$RESID_DOMAIN" ]; then
       RESID_TLS_MODE="domain"
@@ -648,6 +700,16 @@ pick_free_port() {
 }
 
 resolve_proxy_ports() {
+  # In behind-proxy mode the internal Caddy never binds host 80/443; it listens
+  # on a loopback port that the external reverse proxy forwards to.
+  if [ "$RESID_TLS_MODE" = "proxy" ]; then
+    [ -n "$RESID_PROXY_HTTP_PORT" ] || RESID_PROXY_HTTP_PORT=8080
+    is_valid_port "$RESID_PROXY_HTTP_PORT" || { err "Invalid --proxy-http-port: $RESID_PROXY_HTTP_PORT"; exit 1; }
+    CADDY_HTTP_PORT="$RESID_PROXY_HTTP_PORT"
+    CADDY_HTTPS_PORT=443
+    return 0
+  fi
+
   local env_file="$INSTALL_DIR/.env.prod"
   local saved_http="" saved_https=""
   if [ -f "$env_file" ]; then
@@ -696,6 +758,27 @@ resolve_proxy_ports() {
 ensure_compose_override() {
   mkdir -p "$INSTALL_DIR/data/releases" "$INSTALL_DIR/data/brands"
   chown -R 1000:1000 "$INSTALL_DIR/data" 2>/dev/null || chmod -R a+rwX "$INSTALL_DIR/data"
+
+  if [ "$RESID_TLS_MODE" = "proxy" ]; then
+    # Publish the internal Caddy only on loopback; the external reverse proxy
+    # reaches it there. !override replaces the base service's host 80/443 ports
+    # so nothing binds the public ports an existing proxy already owns.
+    cat > "$INSTALL_DIR/docker-compose.override.yml" <<EOF
+services:
+  api:
+    volumes:
+      - ./data/releases:/app/apps/api/data/releases
+      - ./data/brands:/app/apps/api/data/brands
+  caddy:
+    ports: !override
+      - "127.0.0.1:${RESID_PROXY_HTTP_PORT}:80"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./certs:/etc/caddy/certs:ro
+EOF
+    return 0
+  fi
+
   cat > "$INSTALL_DIR/docker-compose.override.yml" <<'EOF'
 services:
   api:
@@ -998,6 +1081,24 @@ EOF
 }
 EOF
       ;;
+    proxy)
+      # Three HTTP vhosts (http:// scheme disables Caddy auto-HTTPS/ACME) with no
+      # :80->:443 redirect; the external reverse proxy terminates TLS upstream.
+      cat >> "$caddy_path" <<'EOF'
+{$RESID_CHECKOUT_ADDRESS} {
+	import resid_checkout_routes
+}
+
+{$RESID_API_ADDRESS} {
+	import resid_api_routes
+}
+
+{$RESID_SITE_ADDRESS} {
+	import resid_security_headers_tls
+	import resid_single_host_routes
+}
+EOF
+      ;;
   esac
 }
 
@@ -1092,6 +1193,21 @@ configure_env_and_proxy() {
       cors_origin="$panel_url,http://127.0.0.1${http_suffix},http://localhost${http_suffix}"
       cookie_secure="false"
       ;;
+    proxy)
+      # Internal Caddy terminates nothing: it serves the three hosts over plain
+      # HTTP (http:// scheme => no ACME, no auto-redirect) for the external proxy,
+      # which owns TLS on 443. Public URLs are therefore the clean https domain.
+      site_addr="http://$RESID_DOMAIN"
+      checkout_addr="http://pay.$RESID_DOMAIN"
+      api_addr="http://api.$RESID_DOMAIN"
+      panel_url="https://${RESID_DOMAIN}"
+      api_url="https://api.${RESID_DOMAIN}"
+      pay_url="https://pay.${RESID_DOMAIN}"
+      public_api="$api_url"
+      checkout_base="$pay_url"
+      cors_origin="$panel_url,$pay_url"
+      cookie_secure="true"
+      ;;
   esac
 
   set_env "$env_file" "CADDY_HTTP_PORT" "$CADDY_HTTP_PORT"
@@ -1107,6 +1223,11 @@ configure_env_and_proxy() {
   set_env "$env_file" "CORS_ORIGIN" "$cors_origin"
   set_env "$env_file" "COOKIE_SECURE" "$cookie_secure"
   set_env "$env_file" "RESID_PREVIEW_FRAME_ANCESTORS" "$panel_url"
+
+  if [ "$RESID_TLS_MODE" = "proxy" ]; then
+    set_env "$env_file" "RESID_BEHIND_PROXY" "true"
+    set_env "$env_file" "RESID_PROXY_HTTP_PORT" "$RESID_PROXY_HTTP_PORT"
+  fi
 
   if [ "$RESID_SIMULATE_PAYMENTS" = "true" ]; then
     set_env "$env_file" "ALLOW_SIMULATE_PAYMENT" "true"
@@ -1151,6 +1272,10 @@ build_and_start_stack() {
   if [ "$RESID_TLS_MODE" = "none" ]; then
     scheme="http"
     probe_port="$CADDY_HTTP_PORT"
+  fi
+  if [ "$RESID_TLS_MODE" = "proxy" ]; then
+    scheme="http"
+    probe_port="$RESID_PROXY_HTTP_PORT"
   fi
   local host_header=""
   [ -n "$RESID_DOMAIN" ] && host_header="$RESID_DOMAIN"
@@ -1265,9 +1390,30 @@ EOF
   printf '  %-20s %s\n' "Admin Password:" "$RESID_OUT_ADMIN_PASSWORD"
   printf '  %-20s %s\n' "Database:"       "PostgreSQL 16 in Docker (postgres:5432/resid)"
   printf '  %-20s %s\n' "TLS Mode:"       "$RESID_TLS_MODE"
-  printf '  %-20s %s\n' "Proxy Ports:"    "HTTP=$CADDY_HTTP_PORT  HTTPS=$CADDY_HTTPS_PORT"
+  if [ "$RESID_TLS_MODE" = "proxy" ]; then
+    printf '  %-20s %s\n' "Upstream:"       "127.0.0.1:${RESID_PROXY_HTTP_PORT} (plain HTTP; your proxy owns TLS)"
+  else
+    printf '  %-20s %s\n' "Proxy Ports:"    "HTTP=$CADDY_HTTP_PORT  HTTPS=$CADDY_HTTPS_PORT"
+  fi
   printf '  %-20s %s\n' "Summary File:"   "$result_file (mode 600)"
   printf '%b+------------------------------------------------------------------------+%b\n' "$C_GREEN" "$C_RESET"
+  if [ "$RESID_TLS_MODE" = "proxy" ]; then
+    printf '%b  REVERSE PROXY — point your existing proxy at the internal Caddy:%b\n' "$C_CYAN" "$C_RESET"
+    printf '   Forward these hosts (preserving the Host header) to http://127.0.0.1:%s —\n' "$RESID_PROXY_HTTP_PORT"
+    printf '     %s, api.%s, pay.%s\n' "$RESID_DOMAIN" "$RESID_DOMAIN" "$RESID_DOMAIN"
+    printf '   Example nginx server block (then run: certbot --nginx -d ... for TLS):\n'
+    printf '     server {\n'
+    printf '       server_name %s api.%s pay.%s;\n' "$RESID_DOMAIN" "$RESID_DOMAIN" "$RESID_DOMAIN"
+    printf '       client_max_body_size 20m;\n'
+    printf '       location / {\n'
+    printf '         proxy_pass http://127.0.0.1:%s;\n' "$RESID_PROXY_HTTP_PORT"
+    printf '         proxy_set_header Host $host;\n'
+    printf '         proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;\n'
+    printf '         proxy_set_header X-Forwarded-Proto $scheme;\n'
+    printf '       }\n'
+    printf '     }\n'
+    printf '%b+------------------------------------------------------------------------+%b\n' "$C_GREEN" "$C_RESET"
+  fi
   printf '%b  IMPORTANT WARNINGS:%b\n' "$C_YELLOW" "$C_RESET"
   printf '   1. First login forces password change + TOTP (2FA) QR enrollment.\n'
   printf '   2. Back up APP_ENCRYPTION_KEY (.env.prod) alongside database backups\n'
@@ -1288,8 +1434,13 @@ main() {
   install_prereqs
   SERVER_IP="$(get_server_ip)"
 
-  run_wizard
   sync_repo
+  load_persisted_deploy_settings
+  run_wizard
+  if [ "$RESID_TLS_MODE" = "proxy" ] && [ -z "$RESID_DOMAIN" ]; then
+    err "--behind-proxy requires a domain (pass --domain NAME)."
+    exit 1
+  fi
   resolve_proxy_ports
   configure_env_and_proxy "$SERVER_IP"
   build_and_start_stack
