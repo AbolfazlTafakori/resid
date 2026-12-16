@@ -132,7 +132,7 @@ fun PairingScreen(
                     color = MaterialTheme.colorScheme.onSurface,
                 )
                 ResidStatusPill(
-                    text = "مرحله ${CryptoUtils.toPersianDigits(step.toString())} از ۴",
+                    text = "مرحله $step از 4",
                     tone = ResidStatusTone.Success,
                     showDot = false,
                 )
@@ -147,8 +147,8 @@ fun PairingScreen(
             1 -> {
                 ResidSectionCard {
                     ResidSectionHeader(
-                        title = "۱. جفت‌سازی با پنل مدیریت",
-                        subtitle = "کد ۸ رقمی یک‌بارمصرف پنل (معتبر برای ۱۰ دقیقه)",
+                        title = "1. جفت‌سازی با پنل مدیریت",
+                        subtitle = "کد 8 رقمی یک‌بارمصرف پنل (معتبر برای 10 دقیقه)",
                         icon = Icons.Rounded.Security,
                         iconTone = ResidStatusTone.Success,
                     )
@@ -230,7 +230,7 @@ fun PairingScreen(
                                         OutlinedTextField(
                                             value = devOverrideCode,
                                             onValueChange = { devOverrideCode = it.trim().take(32) },
-                                            label = { Text("کد ۳۲ کاراکتری پنل ادمین") },
+                                            label = { Text("کد 32 کاراکتری پنل ادمین") },
                                             textStyle = ltrTextStyle.copy(fontFamily = FontFamily.Monospace),
                                             shape = RoundedCornerShape(12.dp),
                                             singleLine = true,
@@ -255,7 +255,7 @@ fun PairingScreen(
                                 onPair(baseUrl, digits, label, devOverrideEnabled, devOverrideCode)
                             }
                         },
-                        label = { Text("کد جفت‌سازی (دقیقاً ۸ رقم)") },
+                        label = { Text("کد جفت‌سازی (دقیقاً 8 رقم)") },
                         placeholder = {
                             Text(
                                 text = "00000000",
@@ -284,7 +284,7 @@ fun PairingScreen(
                     OutlinedTextField(
                         value = label,
                         onValueChange = { label = it },
-                        label = { Text("برچسب گوشی (مثلاً گوشی صندوق ۱)") },
+                        label = { Text("برچسب گوشی (مثلاً گوشی صندوق 1)") },
                         shape = RoundedCornerShape(14.dp),
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -332,7 +332,7 @@ fun PairingScreen(
             2 -> {
                 ResidSectionCard {
                     ResidSectionHeader(
-                        title = "۲. دسترسی دریافت پیامک و اعلان",
+                        title = "2. دسترسی دریافت پیامک و اعلان",
                         subtitle = "بدون دسترسی به آرشیو پیامک‌ها",
                         icon = Icons.Rounded.NotificationsActive,
                         iconTone = if (diagnostics.receiveSmsGranted && diagnostics.notificationListenerEnabled) {
@@ -383,7 +383,7 @@ fun PairingScreen(
             3 -> {
                 ResidSectionCard {
                     ResidSectionHeader(
-                        title = "۳. معافیت از بهینه‌سازی باتری",
+                        title = "3. معافیت از بهینه‌سازی باتری",
                         subtitle = "پایداری رله در پس‌زمینه • ${uiState.oemGuidance.vendor.labelFa}",
                         icon = Icons.Rounded.BatteryChargingFull,
                         iconTone = if (diagnostics.ignoringBatteryOptimizations) {
@@ -432,7 +432,7 @@ fun PairingScreen(
                                 modifier = Modifier.size(18.dp),
                             )
                             Spacer(Modifier.width(8.dp))
-                            Text("تنظیمات برنامه (Allow restricted settings اندروید ۱۳+)")
+                            Text("تنظیمات برنامه (Allow restricted settings اندروید 13+)")
                         }
                     }
 

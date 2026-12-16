@@ -45,7 +45,7 @@ export default async function CheckoutPreviewPage({
     card_number: '6037997512341234',
     card_number_masked: '6037-99**-****-1234',
     is_card_masked: false,
-    card_holder_name: 'پذیرنده نمونه',
+    card_holder_name: 'فروشگاه نمونه — علی محمدی',
     bank_code: 'melli',
     bank_name_fa: 'بانک ملی ایران',
     bank_logo_key: 'melli',

@@ -57,11 +57,11 @@ export function JalaliDateRangePicker({
     const cleanFrom = normalizeInputDigits(draftFrom).trim();
     const cleanTo = normalizeInputDigits(draftTo).trim();
     if (cleanFrom && !jalaliStringToUtcRange(cleanFrom, 'start')) {
-      setError('فرمت تاریخ شروع نامعتبر است (مثال: ۱۴۰۴/۰۱/۱۵)');
+      setError('فرمت تاریخ شروع نامعتبر است (مثال: 1404/01/15)');
       return;
     }
     if (cleanTo && !jalaliStringToUtcRange(cleanTo, 'end')) {
-      setError('فرمت تاریخ پایان نامعتبر است (مثال: ۱۴۰۴/۰۱/۲۰)');
+      setError('فرمت تاریخ پایان نامعتبر است (مثال: 1404/01/20)');
       return;
     }
     setError(null);
@@ -134,10 +134,10 @@ export function JalaliDateRangePicker({
               امروز
             </Button>
             <Button type="button" size="sm" variant="secondary" onClick={() => applyPreset(6)}>
-              ۷ روز اخیر
+              7 روز اخیر
             </Button>
             <Button type="button" size="sm" variant="secondary" onClick={() => applyPreset(29)}>
-              ۳۰ روز اخیر
+              30 روز اخیر
             </Button>
             <Button type="button" size="sm" variant="ghost" onClick={() => applyPreset(null)}>
               همه

@@ -154,13 +154,13 @@ export default function MerchantSettingsSelfPage() {
             <div className="rounded-md border p-3 tabular-nums">
               <div className="text-muted-foreground">فروش تاییدشده کل</div>
               <div className="mt-1 font-semibold">
-                {data.settlement ? formatRial(data.settlement.gross_rial) : '۰ ریال'}
+                {data.settlement ? formatRial(data.settlement.gross_rial) : '0 ریال'}
               </div>
             </div>
             <div className="rounded-md border p-3 tabular-nums">
               <div className="text-muted-foreground">خالص پس از کارمزد گزارشی</div>
               <div className="mt-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                {data.settlement ? formatRial(data.settlement.net_rial) : '۰ ریال'}
+                {data.settlement ? formatRial(data.settlement.net_rial) : '0 ریال'}
               </div>
             </div>
           </CardContent>

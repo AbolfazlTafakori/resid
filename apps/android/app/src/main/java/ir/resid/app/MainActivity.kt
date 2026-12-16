@@ -57,7 +57,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dagger.hilt.android.AndroidEntryPoint
-import ir.resid.app.data.net.CryptoUtils
 import ir.resid.app.ui.DiagnosticsScreen
 import ir.resid.app.ui.PairingScreen
 import ir.resid.app.ui.RelayViewModel
@@ -353,7 +352,7 @@ private fun AppUpdateDialog(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "نسخه جدید: ${state.latest.versionName} (کد ${CryptoUtils.toPersianDigits(state.latest.versionCode.toString())})",
+                                text = "نسخه جدید: ${state.latest.versionName} (کد ${state.latest.versionCode})",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             )

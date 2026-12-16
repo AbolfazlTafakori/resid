@@ -48,6 +48,16 @@ object CryptoUtils {
         }
     }
 
+    fun formatRelativeSecondsEnFa(epochMs: Long, nowMs: Long = System.currentTimeMillis()): String {
+        val diffSec = ((nowMs - epochMs) / 1000L).coerceAtLeast(0L)
+        return when {
+            diffSec < 45 -> "چند لحظه پیش"
+            diffSec < 3600 -> "${diffSec / 60} دقیقه پیش"
+            diffSec < 86400 -> "${diffSec / 3600} ساعت پیش"
+            else -> "${diffSec / 86400} روز پیش"
+        }
+    }
+
     fun formatUtcIsoMillis(epochMs: Long): String {
         return ISO_UTC_MILLIS.format(Instant.ofEpochMilli(epochMs))
     }

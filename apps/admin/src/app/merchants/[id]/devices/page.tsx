@@ -92,7 +92,7 @@ export default function MerchantDevicesPage() {
         }),
       }),
     onSuccess: (dev) => {
-      toast.success('کد جفت‌سازی ۸ رقمی صادر شد (معتبر ۱۰ دقیقه)');
+      toast.success('کد جفت‌سازی 8 رقمی صادر شد (معتبر 10 دقیقه)');
       setIssuedCode(dev.pairing_code ?? null);
       setLabel('');
       setSimLabel('');
@@ -118,7 +118,7 @@ export default function MerchantDevicesPage() {
     mutationFn: (d: DeviceItem) =>
       bffFetch<DeviceItem>(`devices/${d.id}/re-pair`, { method: 'POST' }),
     onSuccess: (dev) => {
-      toast.success('کد جفت‌سازی جدید صادر شد (معتبر ۱۰ دقیقه)');
+      toast.success('کد جفت‌سازی جدید صادر شد (معتبر 10 دقیقه)');
       setIssuedCode(dev.pairing_code ?? null);
       void qc.invalidateQueries({ queryKey: ['merchant-devices', id] });
     },
@@ -162,7 +162,7 @@ export default function MerchantDevicesPage() {
               <Input
                 id="md-label"
                 required
-                placeholder="گوشی صندوق ۱"
+                placeholder="گوشی صندوق 1"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
               />
@@ -186,7 +186,7 @@ export default function MerchantDevicesPage() {
           {issuedCode && (
             <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
               <div>
-                کد جفت‌سازی ۸ رقمی یک‌بارمصرف (اعتبار ۱۰ دقیقه · فقط همین یک‌بار نمایش داده می‌شود):{' '}
+                کد جفت‌سازی 8 رقمی یک‌بارمصرف (اعتبار 10 دقیقه · فقط همین یک‌بار نمایش داده می‌شود):{' '}
                 <span dir="ltr" className="font-mono text-lg font-bold tracking-wider">
                   {issuedCode}
                 </span>
@@ -242,7 +242,7 @@ export default function MerchantDevicesPage() {
                     <TableCell className="text-xs">
                       {d.status === 'pending' ? (
                         d.has_active_pairing_code ? (
-                          <Badge variant="warning">کد فعال (۱۰ دقیقه)</Badge>
+                          <Badge variant="warning">کد فعال (10 دقیقه)</Badge>
                         ) : (
                           <span className="text-muted-foreground">کد منقضی</span>
                         )

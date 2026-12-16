@@ -275,7 +275,7 @@ export default function MerchantSettingsPage() {
               <div className="flex flex-wrap gap-4 text-xs">
                 <label className="inline-flex cursor-pointer items-center gap-2">
                   <input type="checkbox" checked={exposeNumber} onChange={(e) => setExposeNumber(e.target.checked)} />
-                  <span>نمایش شماره کارت کامل ۱۶ رقمی در صفحه پرداخت</span>
+                  <span>نمایش شماره کارت کامل 16 رقمی در صفحه پرداخت</span>
                 </label>
                 <label className="inline-flex cursor-pointer items-center gap-2">
                   <input type="checkbox" checked={exposeHolder} onChange={(e) => setExposeHolder(e.target.checked)} />

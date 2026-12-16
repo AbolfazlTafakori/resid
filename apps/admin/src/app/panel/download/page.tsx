@@ -159,20 +159,20 @@ export default function MerchantDownloadPage() {
             <CardHeader>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span>راهنمای ۴ مرحله‌ای نصب و رفع محدودیت‌های اندروید ۱۳ تا ۱۵</span>
+                <span>راهنمای 4 مرحله‌ای نصب و رفع محدودیت‌های اندروید 13 تا 15</span>
               </CardTitle>
             </CardHeader>
             <CardContent className="grid gap-4 text-xs md:grid-cols-2">
               <div className="space-y-2 rounded-lg border p-3.5 leading-relaxed">
-                <div className="font-semibold">گام ۱ و ۲: نصب و فعال‌سازی «تنظیمات محدودشده»</div>
+                <div className="font-semibold">گام 1 و 2: نصب و فعال‌سازی «تنظیمات محدودشده»</div>
                 <p className="text-muted-foreground">
                   پس از نصب فایل APK، به <strong>Settings → Apps → See all apps → Resid Relay</strong> بروید. از منوی سه‌نقطه بالای صفحه گزینه <strong>Allow restricted settings</strong> را تایید کنید تا اندروید اجازه خواندن پیامک‌های ورودی و اعلان‌ها را بدهد.
                 </p>
               </div>
               <div className="space-y-2 rounded-lg border p-3.5 leading-relaxed">
-                <div className="font-semibold">گام ۳ و ۴: بهینه‌سازی باتری گوشی‌های شیائومی / سامسونگ / هواوی</div>
+                <div className="font-semibold">گام 3 و 4: بهینه‌سازی باتری گوشی‌های شیائومی / سامسونگ / هواوی</div>
                 <p className="text-muted-foreground">
-                  در شیائومی (MIUI/HyperOS) گزینه‌های <strong>Autostart</strong> و <strong>Battery: No restrictions</strong> را فعال کنید و دسترسی <strong>Service SMS</strong> را بدهید. در سامسونگ برنامه را به فهرست <strong>Never sleeping apps</strong> اضافه کرده و جفت‌سازی ۸ رقمی را در بخش «دستگاه‌ها» انجام دهید.
+                  در شیائومی (MIUI/HyperOS) گزینه‌های <strong>Autostart</strong> و <strong>Battery: No restrictions</strong> را فعال کنید و دسترسی <strong>Service SMS</strong> را بدهید. در سامسونگ برنامه را به فهرست <strong>Never sleeping apps</strong> اضافه کرده و جفت‌سازی 8 رقمی را در بخش «دستگاه‌ها» انجام دهید.
                 </p>
               </div>
             </CardContent>

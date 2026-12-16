@@ -50,7 +50,6 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
 import ir.resid.app.BuildConfig
-import ir.resid.app.data.net.CryptoUtils
 import ir.resid.app.data.net.UrlPolicy
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -204,7 +203,7 @@ fun SettingsScreen(
                             OutlinedTextField(
                                 value = devOverrideCode,
                                 onValueChange = { devOverrideCode = it.trim().take(32) },
-                                label = { Text("کد ۳۲ کاراکتری پنل ادمین") },
+                                label = { Text("کد 32 کاراکتری پنل ادمین") },
                                 textStyle = ltrTextStyle.copy(fontFamily = FontFamily.Monospace),
                                 shape = RoundedCornerShape(12.dp),
                                 singleLine = true,
@@ -275,7 +274,7 @@ fun SettingsScreen(
             val watchedSlot = uiState.config?.watchedSimSlot ?: -1
             ResidSectionHeader(
                 title = "فیلتر سیم‌کارت (پشتیبانی دو سیم‌کارت)",
-                subtitle = "تعداد شیار شناسایی‌شده: ${CryptoUtils.toPersianDigits(uiState.simCount.toString())} عدد",
+                subtitle = "تعداد شیار شناسایی‌شده: ${uiState.simCount} عدد",
                 icon = Icons.Rounded.SimCard,
                 iconTone = ResidStatusTone.Success,
             )
@@ -302,13 +301,13 @@ fun SettingsScreen(
                     selected = watchedSlot == 0,
                     onClick = { onSetWatchedSimSlot(0) },
                     colors = chipColors,
-                    label = { Text("سیم ۱") },
+                    label = { Text("سیم 1") },
                 )
                 FilterChip(
                     selected = watchedSlot == 1,
                     onClick = { onSetWatchedSimSlot(1) },
                     colors = chipColors,
-                    label = { Text("سیم ۲") },
+                    label = { Text("سیم 2") },
                 )
             }
         }
@@ -324,7 +323,7 @@ fun SettingsScreen(
             Column {
                 ResidKeyValueRow(
                     label = "نسخه نصب‌شده",
-                    value = "${BuildConfig.VERSION_NAME} (کد ${CryptoUtils.toPersianDigits(BuildConfig.VERSION_CODE.toString())})",
+                    value = "${BuildConfig.VERSION_NAME} (کد ${BuildConfig.VERSION_CODE})",
                     showDividerBelow = true,
                 )
                 ResidKeyValueRow(

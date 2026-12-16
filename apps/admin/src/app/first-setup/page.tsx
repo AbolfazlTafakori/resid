@@ -62,7 +62,7 @@ export default function FirstSetupPage() {
   const changePasswordMutation = useMutation({
     mutationFn: async () => {
       if (newPassword.length < 10) {
-        throw new Error('رمز عبور جدید باید حداقل ۱۰ کاراکتر باشد');
+        throw new Error('رمز عبور جدید باید حداقل 10 کاراکتر باشد');
       }
       if (newPassword !== confirmPassword) {
         throw new Error('تکرار رمز عبور جدید با مقدار واردشده مطابقت ندارد');
@@ -103,7 +103,7 @@ export default function FirstSetupPage() {
     mutationFn: () => {
       const cleaned = normalizeInputDigits(totpCode).replace(/\D/g, '');
       if (!/^\d{6}$/.test(cleaned)) {
-        throw new Error('کد ۶ رقمی تایید دو مرحله‌ای را به درستی وارد کنید');
+        throw new Error('کد 6 رقمی تایید دو مرحله‌ای را به درستی وارد کنید');
       }
       return bffFetch<{ ok: boolean }>('auth/totp/verify', {
         method: 'POST',
@@ -158,9 +158,9 @@ export default function FirstSetupPage() {
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <KeyRound className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span>مرحله ۱: تغییر رمز عبور پیش‌فرض</span>
+                <span>مرحله 1: تغییر رمز عبور پیش‌فرض</span>
               </CardTitle>
-              <CardDescription>حداقل ۱۰ کاراکتر ترکیبی از حروف و اعداد انتخاب کنید.</CardDescription>
+              <CardDescription>حداقل 10 کاراکتر ترکیبی از حروف و اعداد انتخاب کنید.</CardDescription>
             </div>
             {user && (
               <Badge variant={mustChangePassword ? 'warning' : 'success'}>
@@ -191,7 +191,7 @@ export default function FirstSetupPage() {
                 </div>
                 <div className="grid gap-3 sm:grid-cols-2">
                   <div className="space-y-1.5">
-                    <Label htmlFor="fs-new-pass">رمز عبور جدید (حداقل ۱۰ کاراکتر)</Label>
+                    <Label htmlFor="fs-new-pass">رمز عبور جدید (حداقل 10 کاراکتر)</Label>
                     <Input
                       id="fs-new-pass"
                       type="password"
@@ -234,7 +234,7 @@ export default function FirstSetupPage() {
             <div>
               <CardTitle className="flex items-center gap-2 text-base">
                 <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
-                <span>مرحله ۲: راه‌اندازی تایید دو مرحله‌ای (TOTP)</span>
+                <span>مرحله 2: راه‌اندازی تایید دو مرحله‌ای (TOTP)</span>
               </CardTitle>
               <CardDescription>
                 با اپلیکیشن Google Authenticator، Aegis یا Bitwarden کد QR زیر را اسکن کنید.
@@ -291,7 +291,7 @@ export default function FirstSetupPage() {
                     }}
                   >
                     <div className="min-w-48 flex-1 space-y-1.5">
-                      <Label htmlFor="fs-totp-code">کد ۶ رقمی برنامه Authenticator</Label>
+                      <Label htmlFor="fs-totp-code">کد 6 رقمی برنامه Authenticator</Label>
                       <Input
                         id="fs-totp-code"
                         dir="ltr"

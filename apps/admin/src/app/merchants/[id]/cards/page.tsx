@@ -118,7 +118,7 @@ export default function MerchantCardsPage() {
             <span>افزودن کارت جدید</span>
           </CardTitle>
           <CardDescription>
-            شماره کامل ۱۶ رقمی با رمزنگاری ذخیره‌سازی می‌شود و برای دکمه کپی در صفحه پرداخت کاربرد دارد.
+            شماره کامل 16 رقمی با رمزنگاری ذخیره‌سازی می‌شود و برای دکمه کپی در صفحه پرداخت کاربرد دارد.
           </CardDescription>
         </CardHeader>
         <CardContent>
@@ -145,7 +145,7 @@ export default function MerchantCardsPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="c-full">شماره کارت ۱۶ رقمی (برای کپی در چک‌اوت)</Label>
+                <Label htmlFor="c-full">شماره کارت 16 رقمی (برای کپی در چک‌اوت)</Label>
                 <Input
                   id="c-full"
                   dir="ltr"

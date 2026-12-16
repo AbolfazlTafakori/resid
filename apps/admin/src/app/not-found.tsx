@@ -8,7 +8,7 @@ export default function NotFoundPage() {
       <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-full bg-muted text-muted-foreground">
         <FileQuestion className="h-7 w-7" aria-hidden="true" />
       </div>
-      <h1 className="text-2xl font-bold">صفحه مورد نظر یافت نشد (۴۰۴)</h1>
+      <h1 className="text-2xl font-bold">صفحه مورد نظر یافت نشد (404)</h1>
       <p className="mt-2 max-w-sm text-sm text-muted-foreground">
         نشانی واردشده وجود ندارد یا به صفحه دیگری منتقل شده است.
       </p>

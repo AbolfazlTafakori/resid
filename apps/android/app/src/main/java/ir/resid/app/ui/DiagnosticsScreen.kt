@@ -140,7 +140,7 @@ fun DiagnosticsScreen(
                 )
                 Spacer(Modifier.width(8.dp))
                 ResidStatusPill(
-                    text = "${CryptoUtils.toPersianDigits(readyCount.toString())} از ${CryptoUtils.toPersianDigits(totalChecks.toString())} آماده",
+                    text = "$readyCount از $totalChecks آماده",
                     tone = if (readyCount == totalChecks) ResidStatusTone.Success else ResidStatusTone.Warning,
                 )
             }
@@ -252,7 +252,7 @@ fun DiagnosticsScreen(
                                 contentAlignment = Alignment.Center,
                             ) {
                                 Text(
-                                    text = CryptoUtils.toPersianDigits((idx + 1).toString()),
+                                    text = "${idx + 1}",
                                     style = MaterialTheme.typography.labelSmall,
                                     fontWeight = FontWeight.Bold,
                                     color = ResidTheme.colors.onWarningContainer,
@@ -288,8 +288,8 @@ fun DiagnosticsScreen(
 
         item {
             ResidHeroBanner(
-                title = "راهنمای مهم اندروید ۱۳ به بالا (نصب مستقیم APK)",
-                subtitle = "اگر برنامه را خارج از فروشگاه نصب کرده‌اید، اندروید ۱۳+ دسترسی به اعلان‌ها و پیامک را به‌صورت پیش‌فرض محدود می‌کند. وارد «اطلاعات برنامه» شوید و از منوی سه‌نقطه بالا گزینه «Allow restricted settings» را فعال کنید.",
+                title = "راهنمای مهم اندروید 13 به بالا (نصب مستقیم APK)",
+                subtitle = "اگر برنامه را خارج از فروشگاه نصب کرده‌اید، اندروید 13+ دسترسی به اعلان‌ها و پیامک را به‌صورت پیش‌فرض محدود می‌کند. وارد «اطلاعات برنامه» شوید و از منوی سه‌نقطه بالا گزینه «Allow restricted settings» را فعال کنید.",
                 tone = ResidStatusTone.Info,
                 icon = Icons.Rounded.Info,
                 footer = {
@@ -359,7 +359,7 @@ fun DiagnosticsScreen(
             DiagnosticItemCard(
                 title = "مجوز زمان‌بندی دقیق (Exact Alarm)",
                 ok = diagnostics.exactAlarmAllowed,
-                description = "اطمینان از ارسال منظم ضربان قلب ۹۰ ثانیه‌ای.",
+                description = "اطمینان از ارسال منظم ضربان قلب 90 ثانیه‌ای.",
                 actionLabel = "تنظیم مجوز Exact Alarm",
                 onAction = {
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
@@ -376,7 +376,7 @@ fun DiagnosticsScreen(
         item {
             ResidSectionCard {
                 ResidSectionHeader(
-                    title = "لاگ رویدادهای داخلی (${CryptoUtils.toPersianDigits(eventLogs.size.toString())} / ۵۰۰)",
+                    title = "لاگ رویدادهای داخلی (${eventLogs.size} / 500)",
                     subtitle = "ثبت رخدادهای پایش، همگام‌سازی و سیم‌کارت",
                     icon = Icons.Rounded.Terminal,
                     iconTone = ResidStatusTone.Neutral,
@@ -557,7 +557,7 @@ private fun EventLogCard(entry: EventLogEntity) {
                 )
             }
             Text(
-                text = CryptoUtils.formatRelativeSecondsFa(entry.tsMs),
+                text = CryptoUtils.formatRelativeSecondsEnFa(entry.tsMs),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

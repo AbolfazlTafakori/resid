@@ -143,28 +143,28 @@ export default function OrderDetailPage() {
     return [
       {
         key: 'reserved',
-        title: '۱. رزرو مبلغ یکتا',
+        title: '1. رزرو مبلغ یکتا',
         done: true,
         at: order.reserved_at,
         detail: `${formatToman(order.total_amount_rial)} (کد +${toPersianDigits(order.code)})`,
       },
       {
         key: 'inbound',
-        title: '۲. دریافت پیامک / اعلان بانکی',
+        title: '2. دریافت پیامک / اعلان بانکی',
         done: Boolean(data.inbound_messages.length > 0 || matchedEvt),
         at: data.inbound_messages[0]?.received_at ?? matchedEvt?.at ?? null,
         detail: data.inbound_messages[0]?.sender ?? 'در انتظار دریافت پیام از دستگاه رله',
       },
       {
         key: 'paid',
-        title: '۳. تایید و ثبت پرداخت',
+        title: '3. تایید و ثبت پرداخت',
         done: order.status === 'paid' && Boolean(order.paid_at),
         at: order.paid_at,
         detail: order.paid_at ? 'پرداخت با موفقیت تایید شد' : 'تایید نشده',
       },
       {
         key: 'webhook',
-        title: '۴. تحویل وب‌هوک به فروشگاه',
+        title: '4. تحویل وب‌هوک به فروشگاه',
         done: webhookEvt?.status === 'sent',
         at: webhookEvt?.sent_at ?? null,
         detail: webhookEvt
@@ -173,7 +173,7 @@ export default function OrderDetailPage() {
       },
       {
         key: 'lifecycle',
-        title: '۵. مهلت اعتبار و کول‌داون',
+        title: '5. مهلت اعتبار و کول‌داون',
         done: Boolean(terminalType || order.status === 'paid'),
         at: terminalType ? order.expires_at : order.cooldown_until,
         detail: terminalType
@@ -240,7 +240,7 @@ export default function OrderDetailPage() {
             {/* 5-Step Progress Stepper */}
             <Card>
               <CardHeader className="pb-3">
-                <CardTitle>چرخه‌عمر سفارش (۵ مرحله)</CardTitle>
+                <CardTitle>چرخه‌عمر سفارش (5 مرحله)</CardTitle>
               </CardHeader>
               <CardContent>
                 <ol className="grid gap-3 md:grid-cols-5">

@@ -147,7 +147,7 @@ export function DashboardCharts({
       <Card className="lg:col-span-2">
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
           <div>
-            <CardTitle>روند فروش تاییدشده (۳۰ روز اخیر)</CardTitle>
+            <CardTitle>روند فروش تاییدشده (30 روز اخیر)</CardTitle>
             <CardDescription className="mt-0.5">
               مبالغ روزانه به تومان بر مبنای زمان تهران
             </CardDescription>
@@ -210,7 +210,7 @@ export function DashboardCharts({
       <Card>
         <CardHeader className="flex flex-row flex-wrap items-start justify-between gap-2 pb-3">
           <div>
-            <CardTitle>پیامک‌های مغایر (۱۴ روز اخیر)</CardTitle>
+            <CardTitle>پیامک‌های مغایر (14 روز اخیر)</CardTitle>
             <CardDescription className="mt-0.5">موارد نامعتبر یا تطبیق‌نشده روزانه</CardDescription>
           </div>
           <div className="rounded-lg border border-border/70 bg-muted/40 px-2.5 py-1 text-xs tabular-nums">

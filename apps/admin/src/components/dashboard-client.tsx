@@ -217,7 +217,7 @@ export function DashboardClient() {
           <div className="grid gap-3 sm:grid-cols-3">
             {[
               {
-                step: '۱',
+                step: '1',
                 label: 'لینک‌های ایجادشده',
                 count: created,
                 pct: 100,
@@ -225,7 +225,7 @@ export function DashboardClient() {
                 barClass: 'bg-slate-500 dark:bg-slate-400',
               },
               {
-                step: '۲',
+                step: '2',
                 label: 'مشاهده‌شده در چک‌اوت',
                 count: viewed,
                 pct: viewPct,
@@ -233,7 +233,7 @@ export function DashboardClient() {
                 barClass: 'bg-sky-500',
               },
               {
-                step: '۳',
+                step: '3',
                 label: 'پرداخت‌شده (تایید خودکار)',
                 count: paid,
                 pct: paidPct,

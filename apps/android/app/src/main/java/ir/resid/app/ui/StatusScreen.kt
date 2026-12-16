@@ -109,7 +109,7 @@ fun StatusScreen(
                 val cdBanner = stringResource(R.string.cd_status_banner)
                 ResidHeroBanner(
                     title = bannerText,
-                    subtitle = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه ${BuildConfig.VERSION_NAME} (${CryptoUtils.toPersianDigits(BuildConfig.VERSION_CODE.toString())})",
+                    subtitle = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     tone = bannerTone,
                     icon = if (permissionsOk && heartbeatHealthy) {
                         Icons.Rounded.CheckCircle
@@ -139,7 +139,7 @@ fun StatusScreen(
             if (uiState.deadLetterCount > 0) {
                 item {
                     ResidHeroBanner(
-                        title = "${CryptoUtils.toPersianDigits(uiState.deadLetterCount.toString())} پیام ارسال‌نشده (پس از ${CryptoUtils.toPersianDigits(MAX_SYNC_ATTEMPTS.toString())} بار تلاش ناموفق)",
+                        title = "${uiState.deadLetterCount} پیام ارسال‌نشده (پس از $MAX_SYNC_ATTEMPTS بار تلاش ناموفق)",
                         subtitle = "این پیام‌ها به‌دلیل خطای مکرر یا عدم تطابق از صف خودکار خارج شده‌اند. پس از اطمینان از اتصال، برای ارسال مجدد ضربه بزنید.",
                         tone = ResidStatusTone.Danger,
                         icon = Icons.Rounded.WarningAmber,
@@ -162,7 +162,7 @@ fun StatusScreen(
                                     modifier = Modifier.size(18.dp),
                                 )
                                 Spacer(Modifier.width(8.dp))
-                                Text("تلاش مجدد برای همه (${CryptoUtils.toPersianDigits(uiState.deadLetterCount.toString())})")
+                                Text("تلاش مجدد برای همه (${uiState.deadLetterCount})")
                             }
                         },
                     )
@@ -176,7 +176,7 @@ fun StatusScreen(
                 ) {
                     ResidMetricCard(
                         label = "پیام‌های امروز",
-                        value = "${CryptoUtils.toPersianDigits(uiState.todayRelayedCount.toString())} مورد",
+                        value = "${uiState.todayRelayedCount} مورد",
                         icon = Icons.Rounded.MarkEmailRead,
                         tone = ResidStatusTone.Success,
                         helper = "همگام‌سازی موفق",
@@ -184,7 +184,7 @@ fun StatusScreen(
                     )
                     ResidMetricCard(
                         label = "صف آفلاین",
-                        value = "${CryptoUtils.toPersianDigits(uiState.pendingCount.toString())} مورد",
+                        value = "${uiState.pendingCount} مورد",
                         icon = Icons.Rounded.Schedule,
                         tone = if (uiState.pendingCount > 0) ResidStatusTone.Warning else ResidStatusTone.Neutral,
                         helper = if (uiState.pendingCount > 0) "در انتظار ارسال" else "صف خالی است",
@@ -207,20 +207,20 @@ fun StatusScreen(
                         ResidKeyValueRow(
                             label = "آخرین ضربان قلب",
                             value = cfg?.lastHeartbeatAtMs?.let {
-                                CryptoUtils.formatRelativeSecondsFa(it)
+                                CryptoUtils.formatRelativeSecondsEnFa(it)
                             } ?: "ارسال نشده",
                             showDividerBelow = true,
                         )
                         ResidKeyValueRow(
                             label = "آخرین دریافت پیام",
                             value = uiState.lastCaptureMs?.let {
-                                CryptoUtils.formatRelativeSecondsFa(it)
+                                CryptoUtils.formatRelativeSecondsEnFa(it)
                             } ?: "هنوز دریافتی ثبت نشده",
                             showDividerBelow = true,
                         )
                         ResidKeyValueRow(
                             label = "پکیج‌های بانکی مجاز",
-                            value = "${CryptoUtils.toPersianDigits(uiState.allowedPackages.size.toString())} مورد",
+                            value = "${uiState.allowedPackages.size} مورد",
                             showDividerBelow = true,
                         )
                         ResidKeyValueRow(
@@ -228,7 +228,7 @@ fun StatusScreen(
                             value = if (watchedSlot < 0) {
                                 "همه سیم‌کارت‌ها"
                             } else {
-                                "فقط سیم‌کارت ${CryptoUtils.toPersianDigits((watchedSlot + 1).toString())}"
+                                "فقط سیم‌کارت ${watchedSlot + 1}"
                             },
                             showDividerBelow = false,
                         )
@@ -280,7 +280,7 @@ fun StatusScreen(
                         color = MaterialTheme.colorScheme.onSurface,
                     )
                     ResidStatusPill(
-                        text = "${CryptoUtils.toPersianDigits(uiState.recentMessages.size.toString())} مورد",
+                        text = "${uiState.recentMessages.size} مورد",
                         tone = ResidStatusTone.Neutral,
                         showDot = false,
                     )
@@ -334,10 +334,10 @@ private fun RecentMessageCard(msg: PendingMessageEntity) {
     val (statusText, statusTone) = when {
         msg.synced -> "ارسال موفق" to ResidStatusTone.Success
         msg.attempts >= MAX_SYNC_ATTEMPTS -> {
-            "متوقف (${CryptoUtils.toPersianDigits(msg.attempts.toString())} تلاش)" to ResidStatusTone.Danger
+            "متوقف (${msg.attempts} تلاش)" to ResidStatusTone.Danger
         }
         else -> {
-            "در صف (${CryptoUtils.toPersianDigits(msg.attempts.toString())})" to ResidStatusTone.Warning
+            "در صف (${msg.attempts})" to ResidStatusTone.Warning
         }
     }
     val channelLabel = if (msg.source == "sms") "پیامک" else "اعلان"
@@ -360,7 +360,7 @@ private fun RecentMessageCard(msg: PendingMessageEntity) {
                 )
                 if (msg.simSlot >= 0) {
                     ResidStatusPill(
-                        text = "سیم ${CryptoUtils.toPersianDigits((msg.simSlot + 1).toString())}",
+                        text = "سیم ${msg.simSlot + 1}",
                         tone = ResidStatusTone.Neutral,
                         showDot = false,
                     )
@@ -402,7 +402,7 @@ private fun RecentMessageCard(msg: PendingMessageEntity) {
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = CryptoUtils.formatRelativeSecondsFa(msg.createdAtMs),
+                text = CryptoUtils.formatRelativeSecondsEnFa(msg.createdAtMs),
                 style = MaterialTheme.typography.labelSmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )

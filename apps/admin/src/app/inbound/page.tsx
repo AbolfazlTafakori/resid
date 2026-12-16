@@ -508,7 +508,7 @@ export default function InboundPage() {
 
               {/* Section 1: Add unknown sender -> bank & replay */}
               <div className="space-y-2 rounded-lg border p-3">
-                <p className="font-semibold">۱. اتصال فرستنده به بانک (برای پیام‌های نادیده یا نامعتبر)</p>
+                <p className="font-semibold">1. اتصال فرستنده به بانک (برای پیام‌های نادیده یا نامعتبر)</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
                     aria-label="انتخاب بانک هدف"
@@ -552,7 +552,7 @@ export default function InboundPage() {
               {/* Section 2: Parsed vs Active Pending Orders (diff highlighted) */}
               <div className="space-y-2 rounded-lg border p-3">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <p className="font-semibold">۲. مقایسه مبلغ پیام با سفارش‌های در انتظار فعلی</p>
+                  <p className="font-semibold">2. مقایسه مبلغ پیام با سفارش‌های در انتظار فعلی</p>
                   {fixContextQuery.data.parsed?.amountRial && (
                     <Badge variant="success" className="tabular-nums">
                       مبلغ استخراج‌شده: {formatToman(fixContextQuery.data.parsed.amountRial)} (
@@ -615,7 +615,7 @@ export default function InboundPage() {
 
               {/* Section 3: Add sample to bank coverage + Replay button */}
               <div className="space-y-2 rounded-lg border p-3">
-                <p className="font-semibold">۳. ذخیره در پوشش نمونه‌های بانکی و بازپخش</p>
+                <p className="font-semibold">3. ذخیره در پوشش نمونه‌های بانکی و بازپخش</p>
                 <div className="flex flex-wrap items-center gap-2">
                   <Select
                     aria-label="انتخاب الگو برای ذخیره نمونه"

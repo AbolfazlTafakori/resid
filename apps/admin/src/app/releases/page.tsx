@@ -218,7 +218,7 @@ export default function AppReleasesPage() {
           <CardHeader>
             <CardTitle>تاریخچه نسخه‌های منتشرشده</CardTitle>
             <CardDescription>
-              گوشی‌های رله هنگام باز شدن و هر ۲۴ ساعت یک‌بار جدیدترین نسخه فعال را از سرور استعلام می‌کنند.
+              گوشی‌های رله هنگام باز شدن و هر 24 ساعت یک‌بار جدیدترین نسخه فعال را از سرور استعلام می‌کنند.
             </CardDescription>
           </CardHeader>
           <CardContent>

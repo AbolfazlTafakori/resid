@@ -101,7 +101,7 @@ export default function MerchantCardsPage() {
   return (
     <MerchantShell
       title="کارت‌های بانکی"
-      subtitle="تعریف کارت‌های مقصد فروشگاه (شماره ۱۶ رقمی به‌صورت امن رمزنگاری می‌شود)"
+      subtitle="تعریف کارت‌های مقصد فروشگاه (شماره 16 رقمی به‌صورت امن رمزنگاری می‌شود)"
     >
       <Card className="mb-6">
         <CardHeader className="pb-3">
@@ -145,7 +145,7 @@ export default function MerchantCardsPage() {
                 </Select>
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="mc-num">شماره کارت ۱۶ رقمی</Label>
+                <Label htmlFor="mc-num">شماره کارت 16 رقمی</Label>
                 <Input
                   id="mc-num"
                   dir="ltr"

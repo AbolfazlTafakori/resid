@@ -89,7 +89,7 @@ export default function MerchantDevicesPage() {
         }),
       }),
     onSuccess: (res) => {
-      toast.success('کد ۸ رقمی جفت‌سازی (معتبر برای ۱۰ دقیقه) صادر شد');
+      toast.success('کد 8 رقمی جفت‌سازی (معتبر برای 10 دقیقه) صادر شد');
       setIssuedCode(res.pairing_code ?? null);
       setLabel('');
       setSimLabel('');
@@ -145,14 +145,14 @@ export default function MerchantDevicesPage() {
   return (
     <MerchantShell
       title="دستگاه‌های رله اندروید"
-      subtitle="جفت‌سازی ۸ رقمی (۱۰ دقیقه اعتبار)، پایش سلامت دستگاه، عیب‌یابی و حالت تست"
+      subtitle="جفت‌سازی 8 رقمی (10 دقیقه اعتبار)، پایش سلامت دستگاه، عیب‌یابی و حالت تست"
     >
       {issuedCode && (
         <Card className="mb-6 border-emerald-300 bg-emerald-50/70 dark:border-emerald-800 dark:bg-emerald-950/40">
           <CardContent className="flex flex-wrap items-center justify-between gap-3 py-4 text-xs">
             <div>
               <div className="font-semibold text-emerald-950 dark:text-emerald-100">
-                کد جفت‌سازی ۸ رقمی (یک‌بارمصرف، معتبر تا ۱۰ دقیقه):
+                کد جفت‌سازی 8 رقمی (یک‌بارمصرف، معتبر تا 10 دقیقه):
               </div>
               <div dir="ltr" className="mt-1 font-mono text-2xl font-bold tracking-widest">
                 {issuedCode}
@@ -161,7 +161,7 @@ export default function MerchantDevicesPage() {
             <CopyButton
               value={issuedCode}
               label="کپی کد جفت‌سازی"
-              toastMessage="کد ۸ رقمی کپی شد"
+              toastMessage="کد 8 رقمی کپی شد"
               showText
             />
           </CardContent>
@@ -202,7 +202,7 @@ export default function MerchantDevicesPage() {
               <Input
                 id="md-label"
                 required
-                placeholder="گوشی صندوق ۱"
+                placeholder="گوشی صندوق 1"
                 value={label}
                 onChange={(e) => setLabel(e.target.value)}
               />
@@ -219,7 +219,7 @@ export default function MerchantDevicesPage() {
             <div className="flex items-end">
               <Button type="submit" disabled={createMutation.isPending || cards.length === 0}>
                 <QrCode className="h-4 w-4" aria-hidden="true" />
-                <span>صدور کد ۸ رقمی</span>
+                <span>صدور کد 8 رقمی</span>
               </Button>
             </div>
           </form>
@@ -259,7 +259,7 @@ export default function MerchantDevicesPage() {
             <EmptyState
               icon={Smartphone}
               title="دستگاهی ثبت نشده است"
-              description="ابتدا یک کارت بسازید و سپس با فرم بالا یک کد جفت‌سازی ۸ رقمی تولید کنید."
+              description="ابتدا یک کارت بسازید و سپس با فرم بالا یک کد جفت‌سازی 8 رقمی تولید کنید."
             />
           ) : (
             <Table>

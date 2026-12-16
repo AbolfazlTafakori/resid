@@ -174,7 +174,7 @@ export default function DevicesHealthGridPage() {
         method: 'POST',
       }),
     onSuccess: (updated) => {
-      toast.success('کد جفت‌سازی ۸ رقمی جدید صادر شد (معتبر ۱۰ دقیقه)');
+      toast.success('کد جفت‌سازی 8 رقمی جدید صادر شد (معتبر 10 دقیقه)');
       setPendingRePair(null);
       setIssuedRePair(updated);
       void qc.invalidateQueries({ queryKey: ['devices-grid'] });
@@ -262,7 +262,7 @@ export default function DevicesHealthGridPage() {
             <EmptyState
               icon={Smartphone}
               title="دستگاهی ثبت نشده است"
-              description="از بخش فروشندگان ← دستگاه‌ها یک کد جفت‌سازی ۸ رقمی جدید بسازید و روی گوشی صندوق وارد کنید."
+              description="از بخش فروشندگان ← دستگاه‌ها یک کد جفت‌سازی 8 رقمی جدید بسازید و روی گوشی صندوق وارد کنید."
             />
           </CardContent>
         </Card>
@@ -457,7 +457,7 @@ export default function DevicesHealthGridPage() {
                     <div className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
                       <span>وضعیت کد جفت‌سازی:</span>
                       <span className="font-semibold">
-                        {d.has_active_pairing_code ? 'فعال (۱۰ دقیقه)' : 'منقضی'}
+                        {d.has_active_pairing_code ? 'فعال (10 دقیقه)' : 'منقضی'}
                       </span>
                     </div>
                   )}
@@ -546,8 +546,8 @@ export default function DevicesHealthGridPage() {
           if (!open) setPendingRePair(null);
         }}
         destructive
-        title="صدور کد جفت‌سازی ۸ رقمی جدید"
-        description={`با جفت‌سازی مجدد «${pendingRePair?.label ?? ''}»، کلید امنیتی فعلی گوشی ابطال شده و یک کد ۸ رقمی یک‌بارمصرف با اعتبار ۱۰ دقیقه صادر می‌شود.`}
+        title="صدور کد جفت‌سازی 8 رقمی جدید"
+        description={`با جفت‌سازی مجدد «${pendingRePair?.label ?? ''}»، کلید امنیتی فعلی گوشی ابطال شده و یک کد 8 رقمی یک‌بارمصرف با اعتبار 10 دقیقه صادر می‌شود.`}
         confirmLabel="ابطال کلید و صدور کد جدید"
         loading={rePairMutation.isPending}
         onConfirm={() => {
@@ -563,9 +563,9 @@ export default function DevicesHealthGridPage() {
       >
         <DialogContent>
           <DialogHeader>
-            <DialogTitle>کد جفت‌سازی ۸ رقمی (نمایش یک‌باره)</DialogTitle>
+            <DialogTitle>کد جفت‌سازی 8 رقمی (نمایش یک‌باره)</DialogTitle>
             <DialogDescription>
-              این کد یک‌بارمصرف را ظرف ۱۰ دقیقه در اپلیکیشن رسید روی گوشی «{issuedRePair?.label ?? ''}» وارد کنید. پس از بستن این پنجره امکان مشاهده مجدد وجود ندارد.
+              این کد یک‌بارمصرف را ظرف 10 دقیقه در اپلیکیشن رسید روی گوشی «{issuedRePair?.label ?? ''}» وارد کنید. پس از بستن این پنجره امکان مشاهده مجدد وجود ندارد.
             </DialogDescription>
           </DialogHeader>
           {issuedRePair?.pairing_code && (
@@ -634,7 +634,7 @@ export default function DevicesHealthGridPage() {
                 <div className="flex items-center justify-between gap-2">
                   <span className="flex items-center gap-1.5 font-semibold">
                     <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>کد بازگشایی HTTP توسعه‌دهنده (۳۲ کاراکتر)</span>
+                    <span>کد بازگشایی HTTP توسعه‌دهنده (32 کاراکتر)</span>
                   </span>
                   {detailDevice.dev_override && (
                     <Badge variant="warning" className="text-[10px]">فعال در دستگاه</Badge>

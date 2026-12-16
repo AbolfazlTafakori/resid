@@ -1,6 +1,6 @@
 'use client';
 
-import { findBankEntry, type PublicBrand, type PublicPaymentLink } from '@resid/shared';
+import { type PublicBrand, type PublicPaymentLink } from '@resid/shared';
 import {
   Check,
   ChevronDown,
@@ -13,11 +13,12 @@ import {
   QrCode,
   Send,
   ShieldCheck,
+  Store,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import * as React from 'react';
-import { BankLogo } from '@/components/bank-logo';
+import { BankLogo, getBankCardTheme } from '@/components/bank-logo';
 import {
   ExpiredTerminalCard,
   PaidReviewCard,
@@ -30,7 +31,7 @@ import {
   formatCountdownMmSs,
   toLatinClipboardDigits,
 } from '@/lib/format';
-import { type CheckoutLocale, getCheckoutStrings } from '@/lib/i18n';
+import { type CheckoutLocale, getCheckoutStrings, type CheckoutStrings } from '@/lib/i18n';
 
 const BankLauncherSheet = dynamic(
   () => import('@/components/bank-launcher-sheet').then((m) => m.BankLauncherSheet),
@@ -50,7 +51,65 @@ interface PollPayload {
   signed_callback_url?: string | null;
 }
 
-function BrandMerchantHeader({
+function MerchantLogoMark({
+  logoUrl,
+  merchantName,
+  size = 'md',
+}: {
+  logoUrl: string | null;
+  merchantName: string;
+  size?: 'sm' | 'md' | 'lg';
+}) {
+  const [imgFailed, setImgFailed] = React.useState(false);
+
+  React.useEffect(() => {
+    setImgFailed(false);
+  }, [logoUrl]);
+
+  const dimClass =
+    size === 'lg' ? 'h-14 w-14' : size === 'sm' ? 'h-9 w-9' : 'h-11 w-11';
+  const iconClass =
+    size === 'lg' ? 'h-6 w-6' : size === 'sm' ? 'h-4 w-4' : 'h-5 w-5';
+
+  if (logoUrl && !imgFailed) {
+    return (
+      <div
+        className={`relative flex shrink-0 items-center justify-center overflow-hidden border border-border/80 bg-white p-1.5 shadow-sm ${dimClass}`}
+        style={{ borderRadius: 'var(--brand-radius, 0.9rem)' }}
+      >
+        <img
+          src={logoUrl}
+          alt={merchantName}
+          onError={() => setImgFailed(true)}
+          className="h-full w-full object-contain"
+        />
+      </div>
+    );
+  }
+
+  return (
+    <div
+      className={`relative flex shrink-0 items-center justify-center border shadow-sm ${dimClass}`}
+      style={{
+        background:
+          'linear-gradient(135deg, color-mix(in srgb, var(--brand-accent, #059669) 18%, #ffffff) 0%, color-mix(in srgb, var(--brand-accent, #059669) 8%, #f8fafc) 100%)',
+        borderColor: 'color-mix(in srgb, var(--brand-accent, #059669) 30%, transparent)',
+        color: 'var(--brand-accent, #059669)',
+        borderRadius: 'var(--brand-radius, 0.9rem)',
+      }}
+    >
+      <Store className={iconClass} aria-hidden="true" />
+      <span
+        aria-hidden="true"
+        className="absolute -bottom-1 -end-1 flex h-4 w-4 items-center justify-center rounded-full border border-background bg-emerald-500 text-white shadow-sm"
+      >
+        <Check className="h-2.5 w-2.5 stroke-[3]" />
+      </span>
+    </div>
+  );
+}
+
+function MerchantIdentityHeader({
   link,
   brand,
   altLocaleHref,
@@ -65,79 +124,229 @@ function BrandMerchantHeader({
   trustBadge: string;
   previewMode: boolean;
 }) {
-  const logoBadge = brand.logo_url ? (
-    <div
-      className="flex h-11 w-11 shrink-0 items-center justify-center overflow-hidden border border-border/80 bg-white p-1 shadow-sm"
-      style={{ borderRadius: 'var(--brand-radius, 0.75rem)' }}
-    >
-      <img src={brand.logo_url} alt={link.merchant_name} className="h-full w-full object-contain" />
-    </div>
-  ) : (
-    <div
-      className="flex h-11 w-11 shrink-0 items-center justify-center font-bold ring-1 ring-inset"
-      style={{
-        backgroundColor: 'color-mix(in srgb, var(--brand-accent, #047857) 12%, transparent)',
-        color: 'var(--brand-accent, #047857)',
-        borderColor: 'color-mix(in srgb, var(--brand-accent, #047857) 25%, transparent)',
-        borderRadius: 'var(--brand-radius, 0.75rem)',
-      }}
-    >
-      {link.merchant_name.slice(0, 2)}
-    </div>
-  );
-
   if (brand.logo_position === 'center') {
     return (
-      <header className="relative flex flex-col items-center gap-1.5 pb-4 text-center">
+      <header className="relative mb-4 flex flex-col items-center gap-2 text-center">
         <Link
           href={previewMode ? '#' : altLocaleHref}
           aria-disabled={previewMode}
-          className="absolute start-0 top-0 flex min-h-[36px] min-w-[40px] items-center justify-center rounded-xl border border-border/80 bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-sm transition hover:bg-muted"
+          className="absolute end-0 top-0 inline-flex min-h-[36px] min-w-[40px] items-center justify-center rounded-xl border border-border/80 bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-sm transition hover:bg-muted"
         >
           {langSwitchLabel}
         </Link>
-        {logoBadge}
-        <h1 className="mt-0.5 text-sm font-bold tracking-tight text-foreground">
-          {link.merchant_name}
-        </h1>
-        <p
-          className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-medium"
-          style={{
-            backgroundColor: 'color-mix(in srgb, var(--brand-accent, #047857) 10%, transparent)',
-            color: 'var(--brand-accent, hsl(var(--primary)))',
-          }}
-        >
-          <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>{trustBadge}</span>
-        </p>
+        <MerchantLogoMark logoUrl={brand.logo_url} merchantName={link.merchant_name} size="lg" />
+        <div>
+          <h1 className="text-base font-extrabold tracking-tight text-foreground">
+            {link.merchant_name}
+          </h1>
+          <p className="mt-0.5 inline-flex items-center gap-1 text-xs font-medium text-muted-foreground">
+            <ShieldCheck
+              className="h-3.5 w-3.5 shrink-0"
+              style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+              aria-hidden="true"
+            />
+            <span>{trustBadge}</span>
+          </p>
+        </div>
       </header>
     );
   }
 
   return (
-    <header className="flex items-center justify-between gap-2 pb-4">
-      <div className="flex min-w-0 items-center gap-2.5">
-        {logoBadge}
+    <header className="mb-4 flex items-center justify-between gap-3">
+      <div className="flex min-w-0 items-center gap-3">
+        <MerchantLogoMark logoUrl={brand.logo_url} merchantName={link.merchant_name} size="md" />
         <div className="min-w-0">
-          <h1 className="truncate text-sm font-bold tracking-tight text-foreground">
+          <h1 className="truncate text-base font-extrabold tracking-tight text-foreground">
             {link.merchant_name}
           </h1>
-          <p
-            className="mt-0.5 flex items-center gap-1 text-[11px] font-medium"
-            style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
-          >
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+          <p className="mt-0.5 flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
+            <ShieldCheck
+              className="h-3.5 w-3.5 shrink-0"
+              style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+              aria-hidden="true"
+            />
             <span className="truncate">{trustBadge}</span>
           </p>
         </div>
       </div>
       <Link
         href={previewMode ? '#' : altLocaleHref}
-        className="flex min-h-[40px] min-w-[44px] shrink-0 items-center justify-center rounded-xl border border-border/80 bg-card px-2.5 text-xs font-semibold text-muted-foreground shadow-sm transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="flex min-h-[38px] min-w-[42px] shrink-0 items-center justify-center rounded-xl border border-border/80 bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {langSwitchLabel}
       </Link>
     </header>
+  );
+}
+
+function RealPhysicalBankCard({
+  link,
+  locale,
+  strings,
+  copiedCard,
+  onCopyCard,
+}: {
+  link: PublicPaymentLink;
+  locale: CheckoutLocale;
+  strings: CheckoutStrings;
+  copiedCard: boolean;
+  onCopyCard: () => void;
+}) {
+  const cardTheme = getBankCardTheme(link.bank_code, link.brand.accent);
+  const recipientName = link.card_holder_name?.trim() || link.merchant_name;
+  const holderCaption = link.card_holder_name?.trim()
+    ? strings.holderLabel.replace(':', '')
+    : locale === 'fa'
+      ? 'پذیرنده / حساب مقصد'
+      : 'Merchant Recipient';
+
+  return (
+    <div
+      role="button"
+      tabIndex={0}
+      aria-label={strings.copyCard}
+      onClick={onCopyCard}
+      onKeyDown={(e) => {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          onCopyCard();
+        }
+      }}
+      className="card-guilloche-pattern group relative flex min-h-[214px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 text-white ring-1 ring-inset ring-white/20 transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      style={{
+        background: `linear-gradient(135deg, ${cardTheme.from} 0%, ${cardTheme.via} 55%, ${cardTheme.to} 100%)`,
+        boxShadow: '0 20px 44px -16px rgba(2, 6, 23, 0.55)',
+      }}
+    >
+      {/* Ambient card sheen */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -start-14 -top-16 h-44 w-44 rounded-full bg-white/15 blur-2xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -bottom-16 -end-12 h-40 w-40 rounded-full bg-white/10 blur-2xl"
+      />
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent"
+      />
+
+      {/* Row 1: Bank emblem + name | Contactless & Shetab mark */}
+      <div className="relative flex items-center justify-between gap-2">
+        <div className="flex min-w-0 items-center gap-2.5">
+          <BankLogo bankCode={link.bank_code} size={36} />
+          <div className="min-w-0">
+            <p className="truncate text-sm font-bold tracking-tight text-white">
+              {link.bank_name_fa}
+            </p>
+            <p className="text-[10px] font-medium text-white/75">
+              {locale === 'fa' ? 'کارت بانکی عضو شتاب' : 'SHETAB Banking Network'}
+            </p>
+          </div>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <svg
+            width="18"
+            height="18"
+            viewBox="0 0 24 24"
+            fill="none"
+            aria-hidden="true"
+            className="text-white/75"
+          >
+            <path
+              d="M8.5 16.5C10.2 14.3 10.2 9.7 8.5 7.5M12 18.5C14.7 15.1 14.7 8.9 12 5.5M15.5 20.5C19.2 15.9 19.2 8.1 15.5 3.5"
+              stroke="currentColor"
+              strokeWidth="1.8"
+              strokeLinecap="round"
+            />
+          </svg>
+          <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-white/95 backdrop-blur-sm">
+            SHETAB
+          </span>
+        </div>
+      </div>
+
+      {/* Row 2: Metallic EMV Chip + Tap to copy indicator */}
+      <div className="relative my-3 flex items-center justify-between gap-2">
+        <svg
+          width="42"
+          height="30"
+          viewBox="0 0 44 32"
+          fill="none"
+          aria-hidden="true"
+          className="shrink-0 drop-shadow-sm"
+        >
+          <defs>
+            <linearGradient id="emvGold" x1="0" y1="0" x2="44" y2="32" gradientUnits="userSpaceOnUse">
+              <stop offset="0%" stopColor="#FEF08A" />
+              <stop offset="50%" stopColor="#F59E0B" />
+              <stop offset="100%" stopColor="#B45309" />
+            </linearGradient>
+          </defs>
+          <rect
+            x="0.75"
+            y="0.75"
+            width="42.5"
+            height="30.5"
+            rx="5.5"
+            fill="url(#emvGold)"
+            fillOpacity="0.88"
+            stroke="#FEF3C7"
+            strokeOpacity="0.8"
+            strokeWidth="1.2"
+          />
+          <path
+            d="M15 1V31M29 1V31M1 11H15M1 21H15M29 11H43M29 21H43M15 16H29"
+            stroke="#78350F"
+            strokeOpacity="0.55"
+            strokeWidth="1.15"
+          />
+        </svg>
+
+        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-md transition group-hover:bg-black/40">
+          {copiedCard ? (
+            <>
+              <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+              <span>{strings.copiedCard}</span>
+            </>
+          ) : (
+            <>
+              <Copy className="h-3.5 w-3.5 text-white/80" aria-hidden="true" />
+              <span>{strings.copyCard}</span>
+            </>
+          )}
+        </span>
+      </div>
+
+      {/* Row 3: Embossed 16-digit Latin Card Number */}
+      <div className="relative">
+        <p
+          dir="ltr"
+          className="select-all text-center font-mono text-[20px] font-bold tracking-[0.15em] text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] min-[390px]:text-[22px]"
+        >
+          {formatCardGroups(link.card_number, locale)}
+        </p>
+        {link.is_card_masked && (
+          <p className="mt-1 text-center text-[10px] text-white/80">{strings.maskedCardHint}</p>
+        )}
+      </div>
+
+      {/* Row 4: Prominent Cardholder / Recipient Name Footer */}
+      <div className="relative mt-3 flex items-end justify-between gap-3 border-t border-white/15 pt-2.5">
+        <div className="min-w-0">
+          <p className="text-[10px] font-medium text-white/70">{holderCaption}</p>
+          <p className="truncate text-[13px] font-bold tracking-tight text-white">
+            {recipientName}
+          </p>
+        </div>
+        <span className="shrink-0 rounded-md bg-white/12 px-2 py-0.5 text-[10px] font-semibold text-white/90">
+          {locale === 'fa' ? 'کارت مقصد' : 'Destination'}
+        </span>
+      </div>
+    </div>
   );
 }
 
@@ -171,8 +380,6 @@ export function CheckoutView({
   const brand = normalizeBrand(link.brand);
   const brandVars = React.useMemo(() => buildBrandCssVariables(brand), [brand]);
   const isRtl = locale === 'fa';
-  const bankEntry = findBankEntry(link.bank_code);
-  const bankHex = bankEntry?.accentHex ?? '#047857';
 
   React.useEffect(() => {
     document.documentElement.dir = isRtl ? 'rtl' : 'ltr';
@@ -318,21 +525,27 @@ export function CheckoutView({
     );
   }
 
-  const countdownUrgencyClass =
+  const countdownBadgeClass =
     secondsLeft <= 30
-      ? 'border-red-300/60 bg-red-500/20 text-white'
+      ? 'border-destructive/40 bg-destructive/10 text-destructive'
       : secondsLeft <= 120
-        ? 'border-amber-300/60 bg-amber-500/20 text-white'
-        : 'border-white/25 bg-black/25 text-white';
+        ? 'border-warning/40 bg-warning/10 text-warning'
+        : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 
+  const progressPct = Math.max(2, Math.min(100, Math.round((secondsLeft / 900) * 100)));
   const altLocaleHref = locale === 'fa' ? `/p/${link.id}?lang=en` : `/p/${link.id}`;
   const safeSupportUrl = sanitizeSupportUrl(brand.support_url);
   const showFooter = brand.show_powered_by && !link.hide_powered_by;
+  const recipientName = link.card_holder_name?.trim() || link.merchant_name;
 
   return (
     <div style={rootWrapperStyle} className="bg-checkout-ambient min-h-screen w-full">
-      <main dir={isRtl ? 'rtl' : 'ltr'} className="mx-auto w-full max-w-[436px] px-4 py-5 sm:py-7">
-        <BrandMerchantHeader
+      <main
+        dir={isRtl ? 'rtl' : 'ltr'}
+        className="mx-auto flex min-h-screen w-full max-w-[444px] flex-col justify-center px-4 py-6 md:max-w-[880px] md:py-10"
+      >
+        {/* Top Merchant Header */}
+        <MerchantIdentityHeader
           link={link}
           brand={brand}
           altLocaleHref={altLocaleHref}
@@ -341,244 +554,242 @@ export function CheckoutView({
           previewMode={previewMode}
         />
 
-        {/* Main Checkout Card */}
+        {/* Unified Stripe-style Checkout Sheet */}
         <section
-          className="overflow-hidden border border-border/80 bg-card p-4 shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)] sm:p-5"
-          style={{ borderRadius: 'var(--brand-radius, 1.25rem)' }}
+          className="overflow-hidden border border-border/85 bg-card shadow-[0_20px_50px_-15px_rgba(15,23,42,0.12)] dark:shadow-[0_24px_60px_-15px_rgba(0,0,0,0.65)]"
+          style={{ borderRadius: 'var(--brand-radius, 1.35rem)' }}
         >
-          {/* Sleek Virtual Bank Card Face */}
-          <div
-            role="button"
-            tabIndex={0}
-            aria-label={strings.copyCard}
-            onClick={() => void copyCardToClipboard()}
-            onKeyDown={(e) => {
-              if (e.key === 'Enter' || e.key === ' ') {
-                e.preventDefault();
-                void copyCardToClipboard();
-              }
-            }}
-            className="group relative cursor-pointer overflow-hidden p-4 text-white shadow-md transition-transform active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            style={{
-              borderRadius: 'calc(var(--brand-radius, 1rem) * 0.9)',
-              background: `linear-gradient(135deg, ${bankHex} 0%, color-mix(in srgb, ${bankHex} 60%, #090d16) 100%)`,
-            }}
-          >
+          {/* Subtle top timer progress bar */}
+          <div className="h-1 w-full bg-muted/60">
             <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -left-10 -top-12 h-36 w-36 rounded-full bg-white/15 blur-2xl"
+              className="h-full transition-all duration-1000"
+              style={{
+                width: `${progressPct}%`,
+                backgroundColor:
+                  secondsLeft <= 30
+                    ? 'hsl(var(--destructive))'
+                    : 'var(--brand-accent, hsl(var(--primary)))',
+              }}
             />
-            <div
-              aria-hidden="true"
-              className="pointer-events-none absolute -bottom-10 right-6 h-28 w-28 rounded-full bg-black/20 blur-2xl"
-            />
+          </div>
 
-            <div className="relative flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2.5 min-w-0">
-                <div className="rounded-xl bg-white/95 p-0.5 shadow-sm">
-                  <BankLogo bankCode={link.bank_code} size={30} />
-                </div>
-                <div className="min-w-0">
-                  <p className="truncate text-xs font-bold text-white">{link.bank_name_fa}</p>
-                  {link.card_holder_name ? (
-                    <p className="truncate text-[11px] text-white/80">
-                      {strings.holderLabel} {link.card_holder_name}
-                    </p>
-                  ) : (
-                    <p className="text-[10px] text-white/75">{strings.destCardLabel}</p>
-                  )}
-                </div>
+          <div className="grid md:grid-cols-12 md:divide-x md:divide-x-reverse md:divide-border/75">
+            {/* Primary Column: Real Physical Bank Card & Quick Guide */}
+            <div className="p-5 sm:p-6 md:col-span-7">
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <span className="text-xs font-semibold text-muted-foreground">
+                  {locale === 'fa'
+                    ? 'اطلاعات کارت مقصد برای انتقال وجه'
+                    : 'Destination Card Details'}
+                </span>
+                <span
+                  className={`inline-flex items-center gap-1.5 rounded-full border px-2.5 py-0.5 text-xs font-bold tabular-nums md:hidden ${countdownBadgeClass}`}
+                  aria-live="polite"
+                >
+                  <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span dir="ltr">{formatCountdownMmSs(secondsLeft, locale)}</span>
+                </span>
               </div>
 
-              <span
-                className={`inline-flex shrink-0 items-center gap-1 rounded-full border px-2.5 py-1 text-[11px] font-semibold backdrop-blur-sm tabular-nums ${countdownUrgencyClass}`}
-                aria-live="polite"
-              >
-                <Clock className="h-3 w-3" aria-hidden="true" />
-                <span dir="ltr">{formatCountdownMmSs(secondsLeft, locale)}</span>
-              </span>
-            </div>
+              <RealPhysicalBankCard
+                link={link}
+                locale={locale}
+                strings={strings}
+                copiedCard={copiedCard}
+                onCopyCard={() => void copyCardToClipboard()}
+              />
 
-            <div className="relative mt-5 flex items-center justify-between gap-2">
-              <svg
-                width="30"
-                height="22"
-                viewBox="0 0 36 26"
-                fill="none"
-                aria-hidden="true"
-                className="shrink-0 opacity-90"
-              >
-                <rect
-                  x="0.75"
-                  y="0.75"
-                  width="34.5"
-                  height="24.5"
-                  rx="4.25"
-                  fill="#FBBF24"
-                  fillOpacity="0.28"
-                  stroke="#FDE68A"
-                  strokeOpacity="0.75"
-                  strokeWidth="1.2"
-                />
-                <path
-                  d="M12 1V25M24 1V25M1 9H12M1 17H12M24 9H35M24 17H35"
-                  stroke="#FDE68A"
-                  strokeOpacity="0.65"
-                  strokeWidth="1"
-                />
-              </svg>
-              <span className="inline-flex items-center gap-1 rounded-full bg-white/15 px-2.5 py-0.5 text-[10px] font-medium text-white/95 backdrop-blur-sm">
-                {copiedCard ? (
-                  <>
-                    <Check className="h-3 w-3" aria-hidden="true" />
-                    <span>{strings.copiedCard}</span>
-                  </>
-                ) : (
-                  <>
-                    <Copy className="h-3 w-3" aria-hidden="true" />
-                    <span>{strings.destCardLabel}</span>
-                  </>
-                )}
-              </span>
-            </div>
-
-            <p
-              dir="ltr"
-              className="relative mt-2.5 select-all text-center font-mono text-lg font-extrabold tracking-widest text-white tabular-nums min-[360px]:text-xl sm:text-[22px]"
-            >
-              {formatCardGroups(link.card_number, locale)}
-            </p>
-            {link.is_card_masked && (
-              <p className="relative mt-1.5 text-center text-[10px] text-white/80">
-                {strings.maskedCardHint}
-              </p>
-            )}
-          </div>
-
-          {/* Amount Focus Well */}
-          <div
-            className="mt-4 border border-border/75 bg-muted/35 px-4 py-4 text-center"
-            style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 0.85)' }}
-          >
-            <div className="flex items-baseline justify-center gap-1.5 tabular-nums">
-              <span className="text-[40px] font-extrabold leading-none tracking-tight text-foreground sm:text-[44px]">
-                {formatAmountNumber(link.total_toman, locale)}
-              </span>
-              <span className="text-sm font-bold text-muted-foreground">{strings.tomanUnit}</span>
-            </div>
-
-            <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-xs tabular-nums">
-              <button
-                type="button"
-                onClick={() => void copyAmountToClipboard()}
-                className="inline-flex min-h-[36px] items-center gap-1.5 rounded-full border border-border/80 bg-card px-3 py-1 font-medium text-foreground shadow-sm transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                aria-label={strings.copyAmount}
-              >
-                <span>
-                  {formatAmountNumber(link.total_amount_rial, locale)} {strings.rialUnit}
-                </span>
-                {copiedAmount ? (
-                  <Check
-                    className="h-3.5 w-3.5"
-                    style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
-                    aria-hidden="true"
-                  />
-                ) : (
-                  <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                )}
-              </button>
-
-              <span className="rounded-full bg-muted px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
-                {strings.uniqueCodeLabel}{' '}
-                {locale === 'fa' ? `+${formatAmountNumber(link.code, 'fa')}` : `+${link.code}`}{' '}
-                {strings.rialUnit}
-              </span>
-            </div>
-          </div>
-
-          {/* Ergonomic Action Stack */}
-          <div className="mt-4 space-y-2.5">
-            <button
-              type="button"
-              onClick={() => void copyCardToClipboard()}
-              className="flex min-h-[48px] w-full items-center justify-center gap-2 px-4 text-sm font-bold shadow-sm transition hover:opacity-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-              style={{
-                backgroundColor: 'var(--brand-accent, hsl(var(--primary)))',
-                color: 'var(--brand-accent-fg, hsl(var(--primary-foreground)))',
-                borderRadius: 'var(--brand-radius, 0.85rem)',
-              }}
-            >
-              {copiedCard ? (
-                <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
-              ) : (
-                <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+              {brand.instructions_text && (
+                <div
+                  className="mt-4 border border-border/75 bg-muted/35 px-3.5 py-2.5 text-xs leading-relaxed text-foreground"
+                  style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 0.75)' }}
+                >
+                  {brand.instructions_text}
+                </div>
               )}
-              <span>{copiedCard ? strings.copiedCard : strings.copyCard}</span>
-            </button>
 
-            <div className="grid grid-cols-2 gap-2">
-              <button
-                type="button"
-                onClick={() => setQrOpen(true)}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 border border-border/80 bg-background px-3 text-xs font-semibold text-foreground transition hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
-              >
-                <QrCode className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate">{strings.qrButton}</span>
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setBankSheetOpen(true)}
-                className="flex min-h-[44px] items-center justify-center gap-1.5 border border-border/80 bg-background px-3 text-xs font-semibold text-foreground transition hover:bg-muted/70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
-              >
-                <Landmark className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                <span className="truncate">{strings.openBank}</span>
-              </button>
+              {/* Desktop Visible 3-Step Guide */}
+              <div className="mt-5 hidden border-t border-border/70 pt-4 md:block">
+                <p className="text-xs font-bold text-foreground">{strings.instructionsSummary}</p>
+                <ol className="mt-2.5 space-y-2 text-xs leading-relaxed text-muted-foreground">
+                  {strings.steps.map((step, idx) => (
+                    <li key={step} className="flex items-start gap-2.5">
+                      <span
+                        className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
+                        style={{
+                          backgroundColor:
+                            'color-mix(in srgb, var(--brand-accent, #059669) 14%, transparent)',
+                          color: 'var(--brand-accent, hsl(var(--primary)))',
+                        }}
+                      >
+                        {idx + 1}
+                      </span>
+                      <span>{step}</span>
+                    </li>
+                  ))}
+                </ol>
+              </div>
             </div>
 
-            {/* Confirm / Poll CTA */}
-            <button
-              type="button"
-              onClick={() => void handlePaidTap()}
-              disabled={checkingState === 'checking'}
-              className="flex min-h-[46px] w-full items-center justify-center gap-2 border px-4 py-2.5 text-xs font-bold transition disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:text-sm"
-              style={{
-                borderColor: 'color-mix(in srgb, var(--brand-accent, #047857) 35%, transparent)',
-                backgroundColor: 'color-mix(in srgb, var(--brand-accent, #047857) 10%, transparent)',
-                color: 'var(--brand-accent, hsl(var(--primary)))',
-                borderRadius: 'var(--brand-radius, 0.85rem)',
-              }}
-            >
-              {checkingState === 'checking' ? (
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-              ) : (
-                <span
-                  aria-hidden="true"
-                  className="h-2 w-2 rounded-full animate-pulse"
-                  style={{ backgroundColor: 'var(--brand-accent, hsl(var(--primary)))' }}
-                />
-              )}
-              <span>{checkingState === 'checking' ? strings.checkingPayment : strings.paidButton}</span>
-            </button>
+            {/* Secondary Column: Clean Amount Summary & Actions */}
+            <div className="flex flex-col justify-between border-t border-border/75 p-5 sm:p-6 md:col-span-5 md:border-t-0 md:bg-muted/20">
+              <div>
+                {/* Desktop Timer & Order Ref Bar */}
+                <div className="hidden items-center justify-between gap-2 pb-4 md:flex">
+                  <span className="truncate font-mono text-xs text-muted-foreground" dir="ltr">
+                    #{link.order_ref}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tabular-nums ${countdownBadgeClass}`}
+                    aria-live="polite"
+                  >
+                    <Clock className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span dir="ltr">{formatCountdownMmSs(secondsLeft, locale)}</span>
+                  </span>
+                </div>
 
-            {checkingState === 'waiting' && (
-              <p role="status" className="pt-0.5 text-center text-xs leading-relaxed text-muted-foreground">
-                {strings.stillWaiting}
-              </p>
-            )}
+                {/* Clean Open Amount Header (no boxy wrapper) */}
+                <div className="pb-4">
+                  <p className="text-xs font-medium text-muted-foreground">
+                    {locale === 'fa' ? 'مبلغ دقیق قابل پرداخت' : 'Exact Payable Total'}
+                  </p>
+                  <div className="mt-1 flex items-baseline gap-2 tabular-nums">
+                    <span className="text-3xl font-extrabold tracking-tight text-foreground">
+                      {formatAmountNumber(link.total_toman, locale)}
+                    </span>
+                    <span className="text-sm font-bold text-muted-foreground">
+                      {strings.tomanUnit}
+                    </span>
+                  </div>
+                </div>
+
+                {/* Hairline Specification Table */}
+                <div className="divide-y divide-border/70 border-y border-border/70 text-xs tabular-nums">
+                  <div className="flex items-center justify-between gap-2 py-2.5">
+                    <span className="text-muted-foreground">
+                      {locale === 'fa' ? 'مبلغ دقیق به ریال' : 'Exact Rial Total'}
+                    </span>
+                    <button
+                      type="button"
+                      onClick={() => void copyAmountToClipboard()}
+                      aria-label={strings.copyAmount}
+                      className="inline-flex items-center gap-1.5 rounded-lg px-2 py-1 font-bold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      <span>
+                        {formatAmountNumber(link.total_amount_rial, locale)} {strings.rialUnit}
+                      </span>
+                      {copiedAmount ? (
+                        <Check
+                          className="h-3.5 w-3.5"
+                          style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
+                      )}
+                    </button>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 py-2.5">
+                    <span className="text-muted-foreground">{strings.uniqueCodeLabel}</span>
+                    <span
+                      className="inline-flex items-center rounded-full px-2.5 py-0.5 text-[11px] font-bold"
+                      style={{
+                        backgroundColor:
+                          'color-mix(in srgb, var(--brand-accent, #059669) 12%, transparent)',
+                        color: 'var(--brand-accent, hsl(var(--primary)))',
+                      }}
+                    >
+                      +{formatAmountNumber(link.code, locale)} {strings.rialUnit}
+                    </span>
+                  </div>
+
+                  <div className="flex items-center justify-between gap-2 py-2.5">
+                    <span className="text-muted-foreground">
+                      {strings.holderLabel.replace(':', '')}
+                    </span>
+                    <span className="truncate font-semibold text-foreground">{recipientName}</span>
+                  </div>
+                </div>
+
+                <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
+                  {locale === 'fa'
+                    ? 'لطفاً مبلغ بالا را دقیقاً و بدون رند کردن واریز کنید تا سفارش بلافاصله تایید شود.'
+                    : 'Transfer the exact total above without rounding for instant automated confirmation.'}
+                </p>
+              </div>
+
+              {/* Clean Focused Action Stack */}
+              <div className="mt-5 space-y-2.5">
+                <button
+                  type="button"
+                  onClick={() => void copyCardToClipboard()}
+                  className="flex min-h-[46px] w-full items-center justify-center gap-2 px-4 text-sm font-bold shadow-sm transition hover:opacity-95 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  style={{
+                    backgroundColor: 'var(--brand-accent, hsl(var(--primary)))',
+                    color: 'var(--brand-accent-fg, hsl(var(--primary-foreground)))',
+                    borderRadius: 'calc(var(--brand-radius, 1rem) * 0.85)',
+                  }}
+                >
+                  {copiedCard ? (
+                    <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  ) : (
+                    <Copy className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  )}
+                  <span>{copiedCard ? strings.copiedCard : strings.copyCard}</span>
+                </button>
+
+                <div className="grid grid-cols-2 gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setQrOpen(true)}
+                    className="flex min-h-[42px] items-center justify-center gap-1.5 border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 0.85)' }}
+                  >
+                    <QrCode className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">{strings.qrButton}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setBankSheetOpen(true)}
+                    className="flex min-h-[42px] items-center justify-center gap-1.5 border border-border bg-card px-3 text-xs font-semibold text-foreground shadow-sm transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 0.85)' }}
+                  >
+                    <Landmark className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span className="truncate">{strings.openBank}</span>
+                  </button>
+                </div>
+
+                <button
+                  type="button"
+                  onClick={() => void handlePaidTap()}
+                  disabled={checkingState === 'checking'}
+                  className="flex min-h-[44px] w-full items-center justify-center gap-2 border border-border bg-transparent px-4 py-2 text-xs font-bold text-foreground transition hover:bg-muted/70 disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 0.85)' }}
+                >
+                  {checkingState === 'checking' ? (
+                    <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  ) : (
+                    <span
+                      aria-hidden="true"
+                      className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse"
+                    />
+                  )}
+                  <span>
+                    {checkingState === 'checking' ? strings.checkingPayment : strings.paidButton}
+                  </span>
+                </button>
+
+                {checkingState === 'waiting' && (
+                  <p role="status" className="text-center text-[11px] leading-relaxed text-muted-foreground">
+                    {strings.stillWaiting}
+                  </p>
+                )}
+              </div>
+            </div>
           </div>
         </section>
-
-        {brand.instructions_text && (
-          <div
-            className="mt-3 border border-border/80 bg-card/90 px-4 py-3 text-xs leading-relaxed text-foreground shadow-sm"
-            style={{ borderRadius: 'var(--brand-radius, 1rem)' }}
-          >
-            {brand.instructions_text}
-          </div>
-        )}
 
         <noscript>
           <div className="mt-3 rounded-xl border border-warning/40 bg-warning/10 p-3 text-xs text-foreground">
@@ -586,9 +797,9 @@ export function CheckoutView({
           </div>
         </noscript>
 
-        {/* Instructions Accordion */}
+        {/* Mobile Instructions Accordion */}
         <details
-          className="group mt-3 border border-border/80 bg-card px-4 py-2.5 text-xs shadow-sm"
+          className="group mt-3.5 border border-border/80 bg-card px-4 py-2.5 text-xs shadow-sm md:hidden"
           style={{ borderRadius: 'var(--brand-radius, 1rem)' }}
         >
           <summary className="flex min-h-[36px] cursor-pointer list-none items-center justify-between font-semibold text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
@@ -602,29 +813,35 @@ export function CheckoutView({
           </ol>
         </details>
 
-        {/* Support Row */}
+        {/* Support & Footer Row */}
         {(link.support_telegram || link.support_phone || safeSupportUrl) && (
-          <div className="mt-3.5 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
+          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
             <span>{strings.supportPrefix}</span>
             {link.support_telegram && (
               <a
                 href={`https://t.me/${link.support_telegram.replace(/^@/, '')}`}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[36px] items-center gap-1 font-medium hover:underline"
-                style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-medium text-foreground shadow-sm transition hover:bg-muted"
               >
-                <Send className="h-3.5 w-3.5" aria-hidden="true" />
+                <Send
+                  className="h-3.5 w-3.5"
+                  style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+                  aria-hidden="true"
+                />
                 <span>{strings.supportTelegram}</span>
               </a>
             )}
             {link.support_phone && (
               <a
                 href={`tel:${link.support_phone}`}
-                className="inline-flex min-h-[36px] items-center gap-1 font-medium hover:underline"
-                style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-medium text-foreground shadow-sm transition hover:bg-muted"
               >
-                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
+                <Phone
+                  className="h-3.5 w-3.5"
+                  style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+                  aria-hidden="true"
+                />
                 <span dir="ltr">{link.support_phone}</span>
               </a>
             )}
@@ -633,10 +850,13 @@ export function CheckoutView({
                 href={safeSupportUrl}
                 target="_blank"
                 rel="noopener noreferrer"
-                className="inline-flex min-h-[36px] items-center gap-1 font-medium hover:underline"
-                style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-medium text-foreground shadow-sm transition hover:bg-muted"
               >
-                <Globe className="h-3.5 w-3.5" aria-hidden="true" />
+                <Globe
+                  className="h-3.5 w-3.5"
+                  style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
+                  aria-hidden="true"
+                />
                 <span>{strings.supportWebsite}</span>
               </a>
             )}

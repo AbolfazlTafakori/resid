@@ -151,7 +151,7 @@ export default function MerchantBrandPage() {
             ) : (
               <>
                 <div className="space-y-2 rounded-lg border bg-muted/30 p-3.5 text-xs">
-                  <Label htmlFor="mb-logo">لوگوی فروشگاه (PNG / SVG / WebP حداکثر ۵۰۰ کیلوبایت)</Label>
+                  <Label htmlFor="mb-logo">لوگوی فروشگاه (PNG / SVG / WebP حداکثر 500 کیلوبایت)</Label>
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     {logoUrl && (
                       <img
@@ -257,10 +257,10 @@ export default function MerchantBrandPage() {
                         value={fontScale}
                         onChange={(e) => setFontScale(e.target.value)}
                       >
-                        <option value="0.9">۰.۹ (فشرده)</option>
-                        <option value="1">۱.۰ (استاندارد)</option>
-                        <option value="1.1">۱.۱ (درشت)</option>
-                        <option value="1.2">۱.۲ (خیلی درشت)</option>
+                        <option value="0.9">0.9 (فشرده)</option>
+                        <option value="1">1.0 (استاندارد)</option>
+                        <option value="1.1">1.1 (درشت)</option>
+                        <option value="1.2">1.2 (خیلی درشت)</option>
                       </Select>
                     </div>
                   </div>

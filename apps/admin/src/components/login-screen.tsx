@@ -32,7 +32,7 @@ const HIGHLIGHTS = [
   {
     icon: Smartphone,
     title: 'رله امن اندروید با صف آفلاین',
-    desc: 'دریافت پیامک و اعلان بانکی ۲۱ بانک با امضای HMAC-SHA256 و همگام‌سازی خودکار.',
+    desc: 'دریافت پیامک و اعلان بانکی 21 بانک با امضای HMAC-SHA256 و همگام‌سازی خودکار.',
   },
   {
     icon: Webhook,
@@ -80,7 +80,7 @@ function LoginFormInner({
         if (detail.includes('TOTP_REQUIRED') || problem.code === 'TOTP_REQUIRED') {
           setNeedsTotp(true);
           window.setTimeout(() => otpRefs.current[0]?.focus(), 50);
-          throw new Error('حساب شما دارای تایید دو مرحله‌ای است؛ کد ۶ رقمی را وارد کنید.');
+          throw new Error('حساب شما دارای تایید دو مرحله‌ای است؛ کد 6 رقمی را وارد کنید.');
         }
         throw new Error(detail);
       }
@@ -196,7 +196,7 @@ function LoginFormInner({
             <p className="relative mt-3 text-xs leading-relaxed text-slate-300">
               {portalMode
                 ? 'فروش، کارت‌های تسویه، گوشی‌های رله اندروید و ظاهر صفحه پرداخت خود را از یک پنل یکپارچه مدیریت کنید.'
-                : 'مدیریت کامل سفارش‌ها، صف مغایرت‌ها، الگوهای ۲۱ بانک کشور، دستگاه‌های رله و گزارش ممیزی.'}
+                : 'مدیریت کامل سفارش‌ها، صف مغایرت‌ها، الگوهای 21 بانک کشور، دستگاه‌های رله و گزارش ممیزی.'}
             </p>
 
             <div className="relative mt-8 space-y-4">
@@ -301,7 +301,7 @@ function LoginFormInner({
                 ) : (
                   <div className="space-y-2 rounded-xl border border-border/80 bg-muted/35 p-3.5">
                     <Label id="totp-label" className="block text-xs">
-                      کد ۶ رقمی تایید دو مرحله‌ای (TOTP)
+                      کد 6 رقمی تایید دو مرحله‌ای (TOTP)
                     </Label>
                     <div
                       dir="ltr"
@@ -336,7 +336,7 @@ function LoginFormInner({
                     onChange={(e) => setRememberMe(e.target.checked)}
                     className="h-4 w-4 rounded border-input accent-primary"
                   />
-                  <span>مرا به خاطر بسپار (۳۰ روز)</span>
+                  <span>مرا به خاطر بسپار (30 روز)</span>
                 </label>
 
                 {loginMutation.error && (

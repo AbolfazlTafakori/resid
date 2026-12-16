@@ -35,7 +35,7 @@ describe('D3: Jalali Leap Year & Asia/Tehran +03:30 UTC Boundaries', () => {
     // 2025-03-19T20:30:00Z is 1403/12/30 00:00:00 Tehran time, whereas 20:29:59Z is 1403/12/29
     const beforeTehranMidnight = new Date('2025-03-19T20:29:59Z');
     const atTehranMidnight = new Date('2025-03-19T20:30:00Z');
-    expect(formatJalaliShortDate(beforeTehranMidnight)).toContain('۲۹');
-    expect(formatJalaliShortDate(atTehranMidnight)).toContain('۳۰');
+    expect(formatJalaliShortDate(beforeTehranMidnight)).toContain('29');
+    expect(formatJalaliShortDate(atTehranMidnight)).toContain('30');
   });
 });

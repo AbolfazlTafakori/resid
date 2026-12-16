@@ -414,7 +414,7 @@ export default function UnmatchedPage() {
                           <span dir="ltr" className="font-mono font-medium">{selected.parsed?.bankCode ?? '—'}</span>
                         </div>
                         <div className="flex justify-between">
-                          <span className="text-muted-foreground">۴ رقم کارت:</span>
+                          <span className="text-muted-foreground">4 رقم کارت:</span>
                           <span dir="ltr" className="font-mono font-medium">{selected.parsed?.cardLast4 ?? '—'}</span>
                         </div>
                         <div className="flex justify-between">

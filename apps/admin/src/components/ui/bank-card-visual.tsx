@@ -5,10 +5,34 @@ import { CreditCard } from 'lucide-react';
 import * as React from 'react';
 import { Badge } from '@/components/ui/badge';
 import { CopyButton } from '@/components/ui/copy-button';
-import { BANK_LABELS_FA, cn, formatJalaliDateTime, toPersianDigits } from '@/lib/format';
+import { BANK_LABELS_FA, cn, formatJalaliDateTime, toLatinDigits } from '@/lib/format';
+
+const CARD_PALETTES: Record<string, [string, string, string]> = {
+  melli: ['#0D5E46', '#083E2F', '#041E17'],
+  mellat: ['#9F1239', '#6B0D28', '#2D0612'],
+  tejarat: ['#1D4ED8', '#17368F', '#0B1A4A'],
+  saman: ['#0284C7', '#065787', '#082A44'],
+  pasargad: ['#334155', '#1E293B', '#0B111E'],
+  shahr: ['#DC2626', '#8A171B', '#35090D'],
+  sepah: ['#1E3A8A', '#17285E', '#0B1330'],
+  ayandeh: ['#5B21B6', '#3C167A', '#1A093B'],
+  sina: ['#0369A1', '#074970', '#06243A'],
+  resalat: ['#047857', '#06523C', '#04291E'],
+  enbank: ['#6D28D9', '#481A94', '#210A47'],
+  karafarin: ['#0F766E', '#0B4F4A', '#052725'],
+  kosar: ['#059669', '#066145', '#043023'],
+  iranzamin: ['#1E40AF', '#162D7A', '#0A163D'],
+  gardeshgari: ['#C2410C', '#802B0B', '#3B1305'],
+  melal: ['#2563EB', '#1B439E', '#0C1F4F'],
+  khavarmianeh: ['#0D9488', '#0A5E57', '#042E2B'],
+  blubank: ['#2563EB', '#1D3FA3', '#0F1B4C'],
+  digipay: ['#1D4ED8', '#1E3A8A', '#0F172A'],
+  saderat: ['#1E40AF', '#152B73', '#081338'],
+  parsian: ['#B45309', '#78350F', '#361605'],
+};
 
 function formatDisplayCardDigits(raw: string): string {
-  const clean = raw.replace(/\s+/g, '');
+  const clean = toLatinDigits(raw).replace(/\s+/g, '');
   if (/^[0-9*]{16}$/.test(clean)) {
     return `${clean.slice(0, 4)}  ${clean.slice(4, 8)}  ${clean.slice(8, 12)}  ${clean.slice(12, 16)}`;
   }
@@ -17,9 +41,9 @@ function formatDisplayCardDigits(raw: string): string {
   }
   const digitsOnly = clean.replace(/[^0-9*]/g, '');
   if (digitsOnly.length > 4) {
-    return digitsOnly.match(/.{1,4}/g)?.join('  ') ?? raw;
+    return digitsOnly.match(/.{1,4}/g)?.join('  ') ?? clean;
   }
-  return raw || '••••  ••••  ••••  ••••';
+  return clean || '••••  ••••  ••••  ••••';
 }
 
 export function BankCardVisual({
@@ -44,6 +68,11 @@ export function BankCardVisual({
   const bankEntry = findBankEntry(bankCode);
   const bankNameFa = bankEntry?.nameFa ?? BANK_LABELS_FA[bankCode] ?? bankCode;
   const accentHex = bankEntry?.accentHex ?? '#047857';
+  const palette = CARD_PALETTES[bankCode] ?? [
+    accentHex,
+    `color-mix(in srgb, ${accentHex} 58%, #0f172a)`,
+    '#090e1a',
+  ];
   const inactive = status === 'inactive';
 
   return (
@@ -53,23 +82,27 @@ export function BankCardVisual({
         inactive && 'opacity-75',
       )}
     >
-      {/* Top Virtual Debit/Credit Card Face */}
+      {/* Photorealistic Debit/Credit Card Face */}
       <div
-        className="relative overflow-hidden px-5 py-4 text-white"
+        className="relative overflow-hidden px-5 py-4 text-white ring-1 ring-inset ring-white/15"
         style={{
           background: inactive
-            ? 'linear-gradient(135deg, #334155 0%, #1e293b 100%)'
-            : `linear-gradient(135deg, ${accentHex} 0%, color-mix(in srgb, ${accentHex} 68%, #090d16) 100%)`,
+            ? 'linear-gradient(135deg, #334155 0%, #1e293b 55%, #0f172a 100%)'
+            : `linear-gradient(135deg, ${palette[0]} 0%, ${palette[1]} 55%, ${palette[2]} 100%)`,
         }}
       >
-        {/* Subtle decorative circles & sheen */}
+        {/* Ambient radial sheen & security weave */}
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -left-10 -top-12 h-36 w-36 rounded-full bg-white/10 blur-xl"
+          className="pointer-events-none absolute -left-10 -top-12 h-36 w-36 rounded-full bg-white/15 blur-xl"
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute -bottom-12 right-8 h-32 w-32 rounded-full bg-black/15 blur-xl"
+          className="pointer-events-none absolute -bottom-12 right-8 h-32 w-32 rounded-full bg-black/20 blur-xl"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/35 to-transparent"
         />
 
         <div className="relative flex items-center justify-between gap-2">
@@ -80,73 +113,97 @@ export function BankCardVisual({
             <div>
               <p className="text-xs font-bold tracking-tight text-white">{bankNameFa}</p>
               <p className="text-[10px] text-white/75">
-                {isPreview ? 'پیش‌نمایش زنده کارت' : 'شتاب · کارت مقصد تسویه'}
+                {isPreview ? 'پیش‌نمایش زنده کارت' : 'شبکه شتاب · کارت مقصد'}
               </p>
             </div>
           </div>
 
-          {status && (
-            <Badge
-              dot
-              variant={status === 'active' ? 'success' : 'secondary'}
-              className={cn(
-                'border-white/25 bg-black/25 text-white backdrop-blur-sm',
-              )}
+          <div className="flex items-center gap-2">
+            <svg
+              width="16"
+              height="16"
+              viewBox="0 0 24 24"
+              fill="none"
+              aria-hidden="true"
+              className="text-white/70"
             >
-              {status === 'active' ? 'فعال' : 'غیرفعال'}
-            </Badge>
-          )}
+              <path
+                d="M8.5 16.5C10.2 14.3 10.2 9.7 8.5 7.5M12 18.5C14.7 15.1 14.7 8.9 12 5.5M15.5 20.5C19.2 15.9 19.2 8.1 15.5 3.5"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
+            {status && (
+              <Badge
+                dot
+                variant={status === 'active' ? 'success' : 'secondary'}
+                className="border-white/25 bg-black/25 text-white backdrop-blur-sm"
+              >
+                {status === 'active' ? 'فعال' : 'غیرفعال'}
+              </Badge>
+            )}
+          </div>
         </div>
 
-        {/* EMV Chip + Card Number */}
-        <div className="relative mt-5 flex items-center justify-between gap-3">
-          {/* Metallic EMV Chip SVG */}
+        {/* Metallic EMV Chip */}
+        <div className="relative mt-4 flex items-center justify-between gap-3">
           <svg
-            width="32"
-            height="24"
-            viewBox="0 0 36 26"
+            width="38"
+            height="27"
+            viewBox="0 0 44 32"
             fill="none"
             aria-hidden="true"
-            className="shrink-0 opacity-90"
+            className="shrink-0 drop-shadow-sm"
           >
+            <defs>
+              <linearGradient id={`chip-${bankCode}`} x1="0" y1="0" x2="44" y2="32" gradientUnits="userSpaceOnUse">
+                <stop offset="0%" stopColor="#FEF08A" />
+                <stop offset="50%" stopColor="#F59E0B" />
+                <stop offset="100%" stopColor="#B45309" />
+              </linearGradient>
+            </defs>
             <rect
               x="0.75"
               y="0.75"
-              width="34.5"
-              height="24.5"
-              rx="4.25"
-              fill="#FBBF24"
-              fillOpacity="0.28"
-              stroke="#FDE68A"
+              width="42.5"
+              height="30.5"
+              rx="5.5"
+              fill={`url(#chip-${bankCode})`}
+              fillOpacity="0.88"
+              stroke="#FEF3C7"
               strokeOpacity="0.75"
               strokeWidth="1.2"
             />
             <path
-              d="M12 1V25M24 1V25M1 9H12M1 17H12M24 9H35M24 17H35"
-              stroke="#FDE68A"
-              strokeOpacity="0.65"
-              strokeWidth="1"
+              d="M15 1V31M29 1V31M1 11H15M1 21H15M29 11H43M29 21H43M15 16H29"
+              stroke="#78350F"
+              strokeOpacity="0.55"
+              strokeWidth="1.15"
             />
           </svg>
-          <span className="rounded-md bg-white/15 px-2 py-0.5 font-mono text-[10px] font-semibold tracking-wider text-white/90">
+          <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-white/90">
             SHETAB
           </span>
         </div>
 
         <p
           dir="ltr"
-          className="relative mt-3 font-mono text-base font-bold tracking-[0.14em] text-white tabular-nums sm:text-lg"
+          className="relative mt-3 font-mono text-base font-bold tracking-[0.15em] text-white tabular-nums sm:text-lg"
         >
           {formatDisplayCardDigits(cardNumberDisplay)}
         </p>
 
-        <div className="relative mt-3 flex items-center justify-between gap-2 text-xs">
-          <span className="truncate font-medium text-white/95">
-            {ownerName?.trim() || 'نام دارنده حساب'}
-          </span>
+        <div className="relative mt-3 flex items-end justify-between gap-2 border-t border-white/15 pt-2.5 text-xs">
+          <div className="min-w-0">
+            <p className="text-[10px] text-white/70">صاحب حساب</p>
+            <p className="truncate font-bold text-white">
+              {ownerName?.trim() || 'نام دارنده حساب'}
+            </p>
+          </div>
           {createdAt && (
-            <span className="shrink-0 text-[10px] text-white/70 tabular-nums">
-              ثبت: {toPersianDigits(formatJalaliDateTime(createdAt).split('،')[0] ?? '')}
+            <span className="shrink-0 text-[10px] text-white/75 tabular-nums">
+              ثبت: {toLatinDigits(formatJalaliDateTime(createdAt).split('،')[0] ?? '')}
             </span>
           )}
         </div>

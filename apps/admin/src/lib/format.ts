@@ -6,31 +6,32 @@ export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
 }
 
-const PERSIAN_DIGITS = ['۰', '۱', '۲', '۳', '۴', '۵', '۶', '۷', '۸', '۹'];
+export function toLatinDigits(input: string | number): string {
+  return String(input)
+    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
+    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660));
+}
 
 export function toPersianDigits(input: string | number): string {
-  return String(input).replace(/\d/g, (d) => PERSIAN_DIGITS[Number(d)] ?? d);
+  return toLatinDigits(input);
 }
 
 export function normalizeInputDigits(input: string): string {
-  return input
-    .replace(/[۰-۹]/g, (d) => String(d.charCodeAt(0) - 0x06f0))
-    .replace(/[٠-٩]/g, (d) => String(d.charCodeAt(0) - 0x0660))
-    .replace(/[٬,]/g, '');
+  return toLatinDigits(input).replace(/[٬,]/g, '');
 }
 
 export function formatNumberFa(num: number | string): string {
   const n = typeof num === 'number' ? num : Number(normalizeInputDigits(num));
-  if (!Number.isFinite(n)) return toPersianDigits(num);
-  return n.toLocaleString('fa-IR');
+  if (!Number.isFinite(n)) return toLatinDigits(num);
+  return toLatinDigits(n.toLocaleString('en-US'));
 }
 
 export function formatToman(rial: number): string {
   const { tomanWhole, remainderRial } = rialToTomanDisplay(rial);
-  const formatted = Number(tomanWhole).toLocaleString('fa-IR');
+  const formatted = Number(tomanWhole).toLocaleString('en-US');
   return remainderRial === 0
     ? `${formatted} تومان`
-    : `${formatted} تومان (+${remainderRial.toLocaleString('fa-IR')} ریال)`;
+    : `${formatted} تومان (+${remainderRial.toLocaleString('en-US')} ریال)`;
 }
 
 export function formatTomanParts(rial: number): {
@@ -39,23 +40,23 @@ export function formatTomanParts(rial: number): {
 } {
   const { tomanWhole, remainderRial } = rialToTomanDisplay(rial);
   return {
-    tomanNumber: Number(tomanWhole).toLocaleString('fa-IR'),
+    tomanNumber: Number(tomanWhole).toLocaleString('en-US'),
     remainderText:
-      remainderRial === 0 ? null : `+${remainderRial.toLocaleString('fa-IR')} ریال`,
+      remainderRial === 0 ? null : `+${remainderRial.toLocaleString('en-US')} ریال`,
   };
 }
 
 export function formatRial(rial: number): string {
-  return `${rial.toLocaleString('fa-IR')} ریال`;
+  return `${rial.toLocaleString('en-US')} ریال`;
 }
 
-const PERSIAN_DT_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+const PERSIAN_DT_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', {
   dateStyle: 'medium',
   timeStyle: 'short',
   timeZone: 'Asia/Tehran',
 });
 
-const PERSIAN_SHORT_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian', {
+const PERSIAN_SHORT_FORMATTER = new Intl.DateTimeFormat('fa-IR-u-ca-persian-nu-latn', {
   year: 'numeric',
   month: '2-digit',
   day: '2-digit',
@@ -68,14 +69,14 @@ export function formatJalaliDateTime(isoUtc: string | null | undefined): string 
   if (!isoUtc) return '—';
   const d = new Date(isoUtc);
   if (Number.isNaN(d.getTime())) return '—';
-  return PERSIAN_DT_FORMATTER.format(d);
+  return toLatinDigits(PERSIAN_DT_FORMATTER.format(d));
 }
 
 export function formatJalaliShortDate(isoOrDate: string | Date | null | undefined): string {
   if (!isoOrDate) return '—';
   const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate;
   if (Number.isNaN(d.getTime())) return '—';
-  return PERSIAN_SHORT_FORMATTER.format(d);
+  return toLatinDigits(PERSIAN_SHORT_FORMATTER.format(d));
 }
 
 export function formatRelativeTimeFa(isoUtc: string | null | undefined): string {
@@ -86,9 +87,9 @@ export function formatRelativeTimeFa(isoUtc: string | null | undefined): string 
   const absSec = Math.abs(diffSec);
 
   if (absSec < 45) return 'چند لحظه پیش';
-  if (absSec < 3600) return PERSIAN_RTF.format(Math.round(diffSec / 60), 'minute');
-  if (absSec < 86400) return PERSIAN_RTF.format(Math.round(diffSec / 3600), 'hour');
-  return PERSIAN_RTF.format(Math.round(diffSec / 86400), 'day');
+  if (absSec < 3600) return toLatinDigits(PERSIAN_RTF.format(Math.round(diffSec / 60), 'minute'));
+  if (absSec < 86400) return toLatinDigits(PERSIAN_RTF.format(Math.round(diffSec / 3600), 'hour'));
+  return toLatinDigits(PERSIAN_RTF.format(Math.round(diffSec / 86400), 'day'));
 }
 
 // Pure Jalali (Jalaali) <-> Gregorian helpers (no external dependency)
