@@ -323,7 +323,7 @@ fun SettingsScreen(
             Column {
                 ResidKeyValueRow(
                     label = "نسخه نصب‌شده",
-                    value = "${BuildConfig.VERSION_NAME} (کد ${BuildConfig.VERSION_CODE})",
+                    value = "\u2066${BuildConfig.VERSION_NAME}\u2069 (کد ${BuildConfig.VERSION_CODE})",
                     showDividerBelow = true,
                 )
                 ResidKeyValueRow(

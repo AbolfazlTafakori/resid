@@ -288,7 +288,7 @@ fun DiagnosticsScreen(
 
         item {
             ResidHeroBanner(
-                title = "راهنمای مهم اندروید 13 به بالا (نصب مستقیم APK)",
+                title = "راهنمای اندروید 13+ (نصب مستقیم APK)",
                 subtitle = "اگر برنامه را خارج از فروشگاه نصب کرده‌اید، اندروید 13+ دسترسی به اعلان‌ها و پیامک را به‌صورت پیش‌فرض محدود می‌کند. وارد «اطلاعات برنامه» شوید و از منوی سه‌نقطه بالا گزینه «Allow restricted settings» را فعال کنید.",
                 tone = ResidStatusTone.Info,
                 icon = Icons.Rounded.Info,

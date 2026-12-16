@@ -3,9 +3,11 @@ package ir.resid.app
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -16,7 +18,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.AccountBalanceWallet
 import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.Settings
@@ -60,6 +61,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import ir.resid.app.ui.DiagnosticsScreen
 import ir.resid.app.ui.PairingScreen
 import ir.resid.app.ui.RelayViewModel
+import ir.resid.app.ui.ResidBrandLogo
 import ir.resid.app.ui.ResidRelayTheme
 import ir.resid.app.ui.ResidStatusPill
 import ir.resid.app.ui.ResidStatusTone
@@ -75,7 +77,29 @@ class MainActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
-            ResidRelayTheme {
+            val isDarkTheme = isSystemInDarkTheme()
+            DisposableEffect(isDarkTheme) {
+                enableEdgeToEdge(
+                    statusBarStyle = if (isDarkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                        )
+                    },
+                    navigationBarStyle = if (isDarkTheme) {
+                        SystemBarStyle.dark(android.graphics.Color.TRANSPARENT)
+                    } else {
+                        SystemBarStyle.light(
+                            android.graphics.Color.TRANSPARENT,
+                            android.graphics.Color.TRANSPARENT,
+                        )
+                    },
+                )
+                onDispose {}
+            }
+            ResidRelayTheme(darkTheme = isDarkTheme) {
                 CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
                     val vm: RelayViewModel = hiltViewModel()
                     val uiState by vm.uiState.collectAsState()
@@ -99,8 +123,8 @@ class MainActivity : ComponentActivity() {
                     val showWizard = uiState.config?.isPaired != true || uiState.onboardingActive
 
                     val navColors = NavigationBarItemDefaults.colors(
-                        selectedIconColor = MaterialTheme.colorScheme.primary,
-                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        selectedIconColor = if (isDarkTheme) ResidTheme.colors.success else MaterialTheme.colorScheme.primary,
+                        selectedTextColor = if (isDarkTheme) ResidTheme.colors.success else MaterialTheme.colorScheme.primary,
                         indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                         unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -133,24 +157,10 @@ class MainActivity : ComponentActivity() {
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                                         ) {
-                                            Surface(
-                                                shape = RoundedCornerShape(12.dp),
-                                                color = MaterialTheme.colorScheme.primaryContainer,
-                                                border = BorderStroke(
-                                                    1.dp,
-                                                    ResidTheme.colors.successBorder,
-                                                ),
+                                            ResidBrandLogo(
                                                 modifier = Modifier.size(38.dp),
-                                            ) {
-                                                Box(contentAlignment = Alignment.Center) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.AccountBalanceWallet,
-                                                        contentDescription = null,
-                                                        tint = MaterialTheme.colorScheme.primary,
-                                                        modifier = Modifier.size(20.dp),
-                                                    )
-                                                }
-                                            }
+                                                cornerRadius = 11.dp,
+                                            )
                                             Column {
                                                 Text(
                                                     text = "رسید | Resid",
@@ -352,7 +362,7 @@ private fun AppUpdateDialog(
                             modifier = Modifier.fillMaxWidth(),
                         ) {
                             Text(
-                                text = "نسخه جدید: ${state.latest.versionName} (کد ${state.latest.versionCode})",
+                                text = "نسخه جدید: \u2066${state.latest.versionName}\u2069 (کد ${state.latest.versionCode})",
                                 style = MaterialTheme.typography.titleSmall,
                                 modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             )

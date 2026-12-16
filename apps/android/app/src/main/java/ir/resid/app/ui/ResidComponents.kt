@@ -1,7 +1,9 @@
 package ir.resid.app.ui
 
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -28,8 +30,13 @@ import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
@@ -37,9 +44,55 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+
+@Composable
+fun ResidBrandLogo(
+    modifier: Modifier = Modifier,
+    cornerRadius: Dp = 12.dp,
+) {
+    val shape = RoundedCornerShape(cornerRadius)
+    val gradient = Brush.linearGradient(
+        colors = listOf(
+            Color(0xFF10B981),
+            Color(0xFF0F7657),
+            Color(0xFF064E3B),
+        ),
+    )
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(gradient)
+            .border(1.dp, Color.White.copy(alpha = 0.22f), shape),
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(modifier = Modifier.matchParentSize()) {
+            val scaleX = size.width / 32f
+            val scaleY = size.height / 32f
+            val path = Path().apply {
+                moveTo(7f * scaleX, 17f * scaleY)
+                lineTo(11f * scaleX, 17f * scaleY)
+                lineTo(14f * scaleX, 10f * scaleY)
+                lineTo(18f * scaleX, 22f * scaleY)
+                lineTo(21f * scaleX, 17f * scaleY)
+                lineTo(25f * scaleX, 17f * scaleY)
+            }
+            drawPath(
+                path = path,
+                color = Color.White,
+                style = Stroke(
+                    width = 2.6f * scaleX,
+                    cap = StrokeCap.Round,
+                    join = StrokeJoin.Round,
+                ),
+            )
+        }
+    }
+}
 
 enum class ResidStatusTone {
     Neutral,
@@ -443,85 +496,95 @@ fun ResidStepProgressBar(
         color = MaterialTheme.colorScheme.surface,
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 14.dp, vertical = 12.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 8.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.Top,
         ) {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                labels.forEachIndexed { idx, _ ->
-                    val stepNum = idx + 1
-                    val isCompleted = stepNum < currentStep
-                    val isCurrent = stepNum == currentStep
+            labels.forEachIndexed { idx, label ->
+                val stepNum = idx + 1
+                val isCompleted = stepNum < currentStep
+                val isCurrent = stepNum == currentStep
+                val isActive = stepNum <= currentStep
 
-                    val circleBg = when {
-                        isCompleted || isCurrent -> MaterialTheme.colorScheme.primary
-                        else -> MaterialTheme.colorScheme.surfaceContainerHigh
-                    }
-                    val circleFg = when {
-                        isCompleted || isCurrent -> MaterialTheme.colorScheme.onPrimary
-                        else -> MaterialTheme.colorScheme.onSurfaceVariant
-                    }
+                val circleBg = when {
+                    isActive -> MaterialTheme.colorScheme.primary
+                    else -> MaterialTheme.colorScheme.surfaceContainerHigh
+                }
+                val circleFg = when {
+                    isActive -> MaterialTheme.colorScheme.onPrimary
+                    else -> MaterialTheme.colorScheme.onSurfaceVariant
+                }
 
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(circleBg),
-                        contentAlignment = Alignment.Center,
+                Column(
+                    modifier = Modifier.weight(1f),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        if (isCompleted) {
-                            Icon(
-                                imageVector = Icons.Rounded.Check,
-                                contentDescription = null,
-                                tint = circleFg,
-                                modifier = Modifier.size(16.dp),
-                            )
-                        } else {
-                            Text(
-                                text = stepNum.toString(),
-                                style = MaterialTheme.typography.labelMedium,
-                                color = circleFg,
-                                fontWeight = FontWeight.Bold,
-                            )
-                        }
-                    }
-
-                    if (idx < labels.lastIndex) {
-                        val connectorColor = if (isCompleted) {
-                            MaterialTheme.colorScheme.primary
-                        } else {
-                            MaterialTheme.colorScheme.outlineVariant
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(2.5.dp)
+                                .background(
+                                    when {
+                                        idx == 0 -> Color.Transparent
+                                        stepNum <= currentStep -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                ),
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .clip(CircleShape)
+                                .background(circleBg),
+                            contentAlignment = Alignment.Center,
+                        ) {
+                            if (isCompleted) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Check,
+                                    contentDescription = null,
+                                    tint = circleFg,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            } else {
+                                Text(
+                                    text = stepNum.toString(),
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = circleFg,
+                                    fontWeight = FontWeight.Bold,
+                                )
+                            }
                         }
                         Box(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(2.5.dp)
-                                .padding(horizontal = 4.dp)
-                                .clip(CircleShape)
-                                .background(connectorColor),
+                                .background(
+                                    when {
+                                        idx == labels.lastIndex -> Color.Transparent
+                                        isCompleted -> MaterialTheme.colorScheme.primary
+                                        else -> MaterialTheme.colorScheme.outlineVariant
+                                    },
+                                ),
                         )
                     }
-                }
-            }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-            ) {
-                labels.forEachIndexed { idx, label ->
-                    val isActive = (idx + 1) <= currentStep
                     Text(
                         text = label,
                         style = MaterialTheme.typography.labelSmall,
-                        fontWeight = if ((idx + 1) == currentStep) FontWeight.Bold else FontWeight.Medium,
+                        fontWeight = if (isCurrent) FontWeight.Bold else FontWeight.Medium,
                         color = if (isActive) {
                             MaterialTheme.colorScheme.primary
                         } else {
                             MaterialTheme.colorScheme.onSurfaceVariant
                         },
+                        textAlign = TextAlign.Center,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )

@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">رسید | رله پرداخت</string>
+    <string name="app_name">رسید</string>
     <string name="notification_listener_label">شنونده پیام‌های بانکی رسید</string>
     <string name="foreground_channel_name">سرویس رله پرداخت رسید</string>
     <string name="foreground_notification_title">رله پرداخت رسید فعال است</string>

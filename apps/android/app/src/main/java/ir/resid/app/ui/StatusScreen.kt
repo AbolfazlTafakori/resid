@@ -109,7 +109,7 @@ fun StatusScreen(
                 val cdBanner = stringResource(R.string.cd_status_banner)
                 ResidHeroBanner(
                     title = bannerText,
-                    subtitle = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه ${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
+                    subtitle = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه \u2066${BuildConfig.VERSION_NAME}\u2069 (${BuildConfig.VERSION_CODE})",
                     tone = bannerTone,
                     icon = if (permissionsOk && heartbeatHealthy) {
                         Icons.Rounded.CheckCircle
