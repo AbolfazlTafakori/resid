@@ -189,7 +189,7 @@ export function BankCardVisual({
 
         <p
           dir="ltr"
-          className="relative mt-3 font-mono text-base font-bold tracking-[0.15em] text-white tabular-nums sm:text-lg"
+          className="relative mt-3 whitespace-nowrap font-mono text-[15px] font-bold tracking-[0.11em] text-white tabular-nums sm:text-[17px] sm:tracking-[0.13em]"
         >
           {formatDisplayCardDigits(cardNumberDisplay)}
         </p>

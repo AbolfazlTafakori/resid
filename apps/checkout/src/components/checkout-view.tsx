@@ -325,7 +325,7 @@ function RealPhysicalBankCard({
       <div className="relative">
         <p
           dir="ltr"
-          className="select-all text-center font-mono text-[20px] font-bold tracking-[0.15em] text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] min-[390px]:text-[22px]"
+          className="select-all whitespace-nowrap text-center font-mono text-[16px] font-bold tracking-[0.1em] text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] min-[375px]:text-[18px] min-[375px]:tracking-[0.12em] sm:text-[21px] sm:tracking-[0.14em]"
         >
           {formatCardGroups(link.card_number, locale)}
         </p>
