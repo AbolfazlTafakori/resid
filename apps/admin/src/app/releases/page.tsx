@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileUp, ShieldAlert, Upload } from 'lucide-react';
+import { Download, FileUp, Loader2, ShieldAlert, Upload } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/admin-shell';
@@ -20,7 +20,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { bffFetch, bffUploadForm } from '@/lib/api-client';
+import { bffFetch, bffUploadForm, type UploadProgressInfo } from '@/lib/api-client';
 import { formatJalaliDateTime, toPersianDigits } from '@/lib/format';
 
 interface AppReleaseItem {
@@ -44,7 +44,9 @@ export default function AppReleasesPage() {
   const [force, setForce] = React.useState(false);
   const [notes, setNotes] = React.useState('');
   const [apkFile, setApkFile] = React.useState<File | null>(null);
+  const [uploadProgress, setUploadProgress] = React.useState<UploadProgressInfo | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
+  const uploadAbortRef = React.useRef<AbortController | null>(null);
 
   const releasesQuery = useQuery({
     queryKey: ['admin-app-releases'],
@@ -56,6 +58,14 @@ export default function AppReleasesPage() {
       if (!apkFile) {
         throw new Error('لطفاً فایل APK امضاشده را انتخاب کنید');
       }
+      const controller = new AbortController();
+      uploadAbortRef.current = controller;
+      setUploadProgress({
+        loaded: 0,
+        total: apkFile.size,
+        percent: 0,
+        stage: 'uploading',
+      });
       const fd = new FormData();
       fd.set('apk', apkFile);
       fd.set('version_code', versionCode.trim());
@@ -63,7 +73,10 @@ export default function AppReleasesPage() {
       fd.set('min_supported_version_code', minSupported.trim() || '1');
       fd.set('force', force ? 'true' : 'false');
       fd.set('notes', notes.trim());
-      return bffUploadForm<AppReleaseItem>('app-releases', fd);
+      return bffUploadForm<AppReleaseItem>('app-releases', fd, {
+        signal: controller.signal,
+        onProgress: (info) => setUploadProgress(info),
+      });
     },
     onSuccess: (created) => {
       toast.success(`نسخه ${created.version_name} با موفقیت منتشر شد`);
@@ -73,6 +86,10 @@ export default function AppReleasesPage() {
       void qc.invalidateQueries({ queryKey: ['admin-app-releases'] });
     },
     onError: (err) => toast.error(err.message),
+    onSettled: () => {
+      uploadAbortRef.current = null;
+      setUploadProgress(null);
+    },
   });
 
   const toggleMutation = useMutation({
@@ -206,10 +223,60 @@ export default function AppReleasesPage() {
                 <span>بروزرسانی اجباری برای تمام دستگاه‌ها (Force Update)</span>
               </label>
 
-              <Button type="submit" className="w-full" disabled={publishMutation.isPending}>
-                <Upload className="h-4 w-4" aria-hidden="true" />
-                <span>{publishMutation.isPending ? 'در حال بارگذاری و محاسبه SHA-256...' : 'انتشار نسخه جدید'}</span>
-              </Button>
+              <div className="space-y-2">
+                <Button
+                  type="submit"
+                  className="relative h-11 w-full overflow-hidden disabled:opacity-95"
+                  disabled={publishMutation.isPending}
+                >
+                  {publishMutation.isPending && uploadProgress && (
+                    <span
+                      aria-hidden="true"
+                      className="pointer-events-none absolute inset-y-0 start-0 bg-white/20 transition-[width] duration-150 ease-out"
+                      style={{ width: `${uploadProgress.percent}%` }}
+                    />
+                  )}
+                  {publishMutation.isPending ? (
+                    <span className="relative z-10 flex w-full items-center justify-between gap-2 text-xs sm:text-sm">
+                      <span className="flex items-center gap-2">
+                        <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                        <span>
+                          {uploadProgress?.stage === 'processing'
+                            ? 'در حال ثبت و محاسبه SHA-256...'
+                            : 'در حال آپلود فایل APK...'}
+                        </span>
+                      </span>
+                      <span
+                        dir="ltr"
+                        className="rounded-md bg-black/20 px-2 py-0.5 font-mono text-xs font-bold tabular-nums"
+                      >
+                        {uploadProgress
+                          ? uploadProgress.stage === 'processing'
+                            ? '100%'
+                            : `${uploadProgress.percent}% (${(uploadProgress.loaded / (1024 * 1024)).toFixed(1)}/${(uploadProgress.total / (1024 * 1024)).toFixed(1)} MB)`
+                          : '0%'}
+                      </span>
+                    </span>
+                  ) : (
+                    <>
+                      <Upload className="h-4 w-4" aria-hidden="true" />
+                      <span>انتشار نسخه جدید</span>
+                    </>
+                  )}
+                </Button>
+
+                {publishMutation.isPending && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    className="w-full"
+                    onClick={() => uploadAbortRef.current?.abort()}
+                  >
+                    لغو بارگذاری
+                  </Button>
+                )}
+              </div>
             </form>
           </CardContent>
         </Card>
