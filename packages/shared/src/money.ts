@@ -37,6 +37,25 @@ export function computeCodeMax(baseAmountRial: bigint): number {
   return Math.min(MAX_ORDER_CODE, Math.max(49, scaled));
 }
 
+/**
+ * Picks a unique positive Rial suffix aligned to whole Tomans (multiples of 10 Rials) whenever
+ * the code range permits, so `total_amount_rial % 10 === 0` and displayed Toman * 10 === Rial.
+ */
+export function pickUniqueAmountCodeRial(
+  baseAmountRial: bigint,
+  randomIntFn: (min: number, maxExclusive: number) => number,
+): number {
+  const codeMax = computeCodeMax(baseAmountRial);
+  const alignOffset = Number((10n - (baseAmountRial % 10n)) % 10n);
+  const remaining = codeMax - alignOffset;
+  if (remaining >= 10) {
+    const maxTomanSteps = Math.floor(remaining / 10);
+    const tomanStep = randomIntFn(1, maxTomanSteps + 1);
+    return alignOffset + tomanStep * 10;
+  }
+  return randomIntFn(1, codeMax + 1);
+}
+
 export function bigIntRialToSafeNumber(value: bigint): number {
   if (value > BigInt(Number.MAX_SAFE_INTEGER) || value < BigInt(Number.MIN_SAFE_INTEGER)) {
     throw new RangeError(`Rial value exceeds safe integer range: ${value.toString()}`);

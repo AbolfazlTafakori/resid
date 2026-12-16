@@ -99,9 +99,11 @@ export const BANK_CATALOG: readonly BankCatalogEntry[] = [
     priority: 20,
     verifiedBySample: true,
     senderVerified: false,
-    senders: ['BankMellat', '98300033'],
-    notes: 'Covers Mellat account/card deposit alerts in Rial & Toman',
-    regex: buildStandardBankRegex('بانک\\s*ملت'),
+    senders: ['BankMellat', 'Bank Mellat', '98300033'],
+    notes: 'Covers Mellat account/card deposit alerts (including compact حساب/واریز SMS) in Rial & Toman',
+    regex: buildStandardBankRegex(
+      '(?:بانک\\s*ملت|حساب\\s*[:\\-]?\\s*[0-9۰-۹\\-]+\\s*[\\r\\n]+\\s*(?:واریز|بستانکار))',
+    ),
     fields: STANDARD_FIELDS,
     samples: [
       {
@@ -121,6 +123,12 @@ export const BANK_CATALOG: readonly BankCatalogEntry[] = [
         expectedRef: '882104',
       },
       {
+        label: 'پیامک واریز حساب ملت بدون نام بانک در متن',
+        sender: 'Bank Mellat',
+        body: 'حساب9854948015\nواریز2,006,430\nمانده79,114,492\n05/09/25-04:19',
+        expectedAmountRial: 2006430,
+      },
+      {
         label: 'واریز بدون شماره مرجع',
         sender: 'BankMellat',
         body: 'بانک ملت\nبستانکار مبلغ 82000 ریال\nمانده 5400000 ریال',
@@ -128,9 +136,9 @@ export const BANK_CATALOG: readonly BankCatalogEntry[] = [
       },
     ],
     debitSample: {
-      label: 'برداشت ملت (باید رد شود)',
-      sender: 'BankMellat',
-      body: 'بانک ملت\nبرداشت وجه\nمبلغ: ۲,۰۰۰,۰۰۰ ریال\nخودپرداز شعبه مرکزی',
+      label: 'برداشت حساب ملت (باید رد شود)',
+      sender: 'Bank Mellat',
+      body: 'حساب2976553322\nبرداشت2,007,380\nمانده1,364,102\n05/09/25-04:04',
     },
   },
   {

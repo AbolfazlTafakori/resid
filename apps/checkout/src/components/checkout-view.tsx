@@ -652,19 +652,27 @@ export function CheckoutView({
                 </div>
 
                 {/* Single-Row Aligned Amount Header */}
-                <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-4">
-                  <span className="text-xs font-semibold text-muted-foreground">
-                    {locale === 'fa' ? 'مبلغ قابل پرداخت' : 'Payable Total'}
-                  </span>
-                  <div className="flex items-baseline gap-1.5 tabular-nums">
-                    <span className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[26px]">
-                      {formatAmountNumber(link.total_toman, locale)}
-                    </span>
-                    <span className="text-xs font-bold text-muted-foreground sm:text-sm">
-                      {strings.tomanUnit}
-                    </span>
-                  </div>
-                </div>
+                {(() => {
+                  const hasExactToman = link.total_amount_rial % 10 === 0;
+                  return (
+                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-4">
+                      <span className="text-xs font-semibold text-muted-foreground">
+                        {locale === 'fa' ? 'مبلغ قابل پرداخت' : 'Payable Total'}
+                      </span>
+                      <div className="flex items-baseline gap-1.5 tabular-nums">
+                        <span className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[26px]">
+                          {formatAmountNumber(
+                            hasExactToman ? link.total_toman : link.total_amount_rial,
+                            locale,
+                          )}
+                        </span>
+                        <span className="text-xs font-bold text-muted-foreground sm:text-sm">
+                          {hasExactToman ? strings.tomanUnit : strings.rialUnit}
+                        </span>
+                      </div>
+                    </div>
+                  );
+                })()}
 
                 {/* Hairline Specification Table */}
                 <div className="divide-y divide-border/70 border-y border-border/70 text-xs tabular-nums">
@@ -705,8 +713,19 @@ export function CheckoutView({
                         color: 'var(--brand-accent, hsl(var(--primary)))',
                       }}
                     >
-                      <span dir="ltr">+{formatAmountNumber(link.code, locale)}</span>
-                      <span>{strings.rialUnit}</span>
+                      {link.total_amount_rial % 10 === 0 && link.code % 10 === 0 ? (
+                        <>
+                          <span dir="ltr">
+                            +{formatAmountNumber(Math.trunc(link.code / 10), locale)}
+                          </span>
+                          <span>{strings.tomanUnit}</span>
+                        </>
+                      ) : (
+                        <>
+                          <span dir="ltr">+{formatAmountNumber(link.code, locale)}</span>
+                          <span>{strings.rialUnit}</span>
+                        </>
+                      )}
                     </span>
                   </div>
 

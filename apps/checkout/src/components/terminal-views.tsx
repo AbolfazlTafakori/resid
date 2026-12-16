@@ -90,7 +90,9 @@ export function PaidSuccessCard({
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">{strings.amountLabel}</span>
             <span className="font-extrabold tabular-nums text-foreground">
-              {formatAmountNumber(link.total_toman, locale)} {strings.tomanUnit}
+              {link.total_amount_rial % 10 === 0
+                ? `${formatAmountNumber(link.total_toman, locale)} ${strings.tomanUnit}`
+                : `${formatAmountNumber(link.total_amount_rial, locale)} ${strings.rialUnit}`}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-xs">
@@ -166,7 +168,9 @@ export function PaidReviewCard({
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">{strings.amountLabel}</span>
             <span className="font-bold tabular-nums text-foreground">
-              {formatAmountNumber(link.total_toman, locale)} {strings.tomanUnit}
+              {link.total_amount_rial % 10 === 0
+                ? `${formatAmountNumber(link.total_toman, locale)} ${strings.tomanUnit}`
+                : `${formatAmountNumber(link.total_amount_rial, locale)} ${strings.rialUnit}`}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">

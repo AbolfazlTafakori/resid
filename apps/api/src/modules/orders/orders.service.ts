@@ -3,7 +3,6 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   addRial,
   bigIntRialToSafeNumber,
-  computeCodeMax,
   computeOrderFeeRial,
   type CreateOrderInput,
   type CreateOrderResponse,
@@ -11,6 +10,7 @@ import {
   ORDER_COOLDOWN_MINUTES,
   ORDER_TTL_MINUTES,
   type OrderStatus,
+  pickUniqueAmountCodeRial,
   type Rial,
   toRial,
 } from '@resid/shared';
@@ -161,7 +161,6 @@ export class OrdersService {
     cooldownMs: number;
     randomIntFn: (min: number, maxExclusive: number) => number;
   }) {
-    const codeMax = computeCodeMax(params.baseBig);
     const now = new Date();
     const expiresAt = new Date(now.getTime() + params.ttlMs);
     const cooldownUntil = new Date(now.getTime() + params.cooldownMs);
@@ -170,7 +169,7 @@ export class OrdersService {
     // where many open orders already occupy nearby suffixes on the same card.
     const maxAttempts = 10;
     for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const code = params.randomIntFn(1, codeMax + 1);
+      const code = pickUniqueAmountCodeRial(params.baseBig, params.randomIntFn);
       const totalAmountRial: Rial = addRial(params.baseBig, toRial(code));
       const { feeRial, netRial } = computeOrderFeeRial(totalAmountRial, params.feePercent);
       try {

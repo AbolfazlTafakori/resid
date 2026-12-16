@@ -102,11 +102,12 @@ describe('OrdersService Reserve Algorithm', () => {
       merchantCtx,
       { merchant_order_ref: 'REF-1', base_amount_rial: 10000 },
       undefined,
-      () => 45,
+      () => 4,
     );
 
-    expect(result.total_amount_rial).toBe(10045);
-    expect(result.code).toBe(45);
+    expect(result.total_amount_rial).toBe(10040);
+    expect(result.total_amount_rial % 10).toBe(0);
+    expect(result.code).toBe(40);
     expect(result.card_number_masked).toBe('6037-99**-****-1234');
     expect(repo.tryInsertReservation).toHaveBeenCalledTimes(1);
     const callArg = tryInsertReservation.mock.calls[0]?.[0];
@@ -147,17 +148,18 @@ describe('OrdersService Reserve Algorithm', () => {
 
     const { service, repo } = createOrdersService({ tryInsertReservation });
 
-    const codes = [10, 10, 10, 47];
+    const codes = [1, 1, 1, 5];
     let idx = 0;
     const res = await service.reserveOrder(
       merchantCtx,
       { merchant_order_ref: 'REF-2', base_amount_rial: 10000 },
       undefined,
-      () => codes[idx++] ?? 47,
+      () => codes[idx++] ?? 5,
     );
 
     expect(repo.tryInsertReservation).toHaveBeenCalledTimes(4);
-    expect(res.total_amount_rial).toBe(10047);
+    expect(res.total_amount_rial).toBe(10050);
+    expect(res.total_amount_rial % 10).toBe(0);
   });
 
   it('throws AMOUNT_RANGE_EXHAUSTED after 10 collisions', async () => {
@@ -241,5 +243,20 @@ describe('OrdersService Reserve Algorithm', () => {
 
     const uniqueTotals = new Set(results.map((r) => r.total_amount_rial));
     expect(uniqueTotals.size).toBe(12);
+    for (const r of results) {
+      expect(r.total_amount_rial % 10).toBe(0);
+      expect(r.code % 10).toBe(0);
+    }
+
+    // Even when a caller supplies a non-multiple-of-10 Rial base amount, total_amount_rial aligns to 10 Rials (exact Toman * 10).
+    const alignedOdd = await service.reserveOrder(
+      merchantCtx,
+      { merchant_order_ref: 'ODD-BASE-1', base_amount_rial: 2000003 },
+      undefined,
+      () => 1,
+    );
+    expect(alignedOdd.code).toBe(17);
+    expect(alignedOdd.total_amount_rial).toBe(2000020);
+    expect(alignedOdd.total_amount_rial % 10).toBe(0);
   });
 });
