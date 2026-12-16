@@ -11,7 +11,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { bffFetch } from '@/lib/api-client';
 import { normalizeInputDigits } from '@/lib/format';
 
@@ -150,9 +150,9 @@ export default function MerchantSettingsPage() {
           <div className="flex flex-wrap items-end gap-3">
             <div className="min-w-[220px] flex-1 space-y-1.5">
               <Label htmlFor="ms-plan">پلن فعال</Label>
-              <select
+              <Select
                 id="ms-plan"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                className="text-xs"
                 value={selectedPlanId}
                 onChange={(e) => setSelectedPlanId(e.target.value)}
               >
@@ -162,7 +162,7 @@ export default function MerchantSettingsPage() {
                     {p.display_name_fa} ({p.name}) — کارمزد {p.fee_percent}%
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <Button
               type="button"

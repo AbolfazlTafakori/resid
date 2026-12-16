@@ -12,7 +12,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { CopyButton } from '@/components/ui/copy-button';
-import { Input, Label } from '@/components/ui/input';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input, Label, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -23,7 +24,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { bffFetch } from '@/lib/api-client';
-import { formatJalaliDateTime, toPersianDigits, WEBHOOK_STATUS_FA } from '@/lib/format';
+import { cn, formatJalaliDateTime, toPersianDigits, WEBHOOK_STATUS_FA } from '@/lib/format';
 
 interface WebhookEndpointItem {
   id: string;
@@ -197,10 +198,16 @@ export default function WebhooksPage() {
                     return (
                       <label
                         key={ev}
-                        className="inline-flex cursor-pointer items-center gap-1.5 rounded-md border bg-muted/40 px-2.5 py-1 text-xs font-mono"
+                        className={cn(
+                          'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono text-xs transition-all',
+                          checked
+                            ? 'border-primary/60 bg-primary/10 text-primary font-semibold'
+                            : 'border-border/80 bg-muted/30 text-muted-foreground hover:bg-muted/60',
+                        )}
                       >
                         <input
                           type="checkbox"
+                          className="h-3.5 w-3.5 rounded accent-primary"
                           checked={checked}
                           onChange={(e) => {
                             if (e.target.checked) setSelectedEvents((p) => [...p, ev]);
@@ -240,7 +247,11 @@ export default function WebhooksPage() {
             {endpointsQuery.isLoading ? (
               <TableSkeleton rows={3} cols={5} />
             ) : endpoints.length === 0 ? (
-              <p className="text-xs text-muted-foreground">هنوز نقطه پایانی وب‌هوکی ثبت نشده است.</p>
+              <EmptyState
+                icon={Webhook}
+                title="نقطه پایانی وب‌هوکی ثبت نشده است"
+                description="از فرم بالا یک نشانی HTTPS اضافه کنید تا رویدادهای پرداخت با امضای HMAC ارسال شوند."
+              />
             ) : (
               <Table>
                 <TableHeader>
@@ -289,22 +300,23 @@ export default function WebhooksPage() {
         </Card>
 
         <Card>
-          <CardHeader className="flex flex-row items-center justify-between">
+          <CardHeader className="flex flex-row items-center justify-between gap-3">
             <CardTitle>گزارش ارسال‌های وب‌هوک</CardTitle>
-            <select
-              aria-label="فیلتر وضعیت ارسال"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">همه وضعیت‌ها</option>
-              <option value="pending">در صف</option>
-              <option value="sent">ارسال موفق</option>
-              <option value="failed">ناموفق</option>
-            </select>
+            <div className="w-40">
+              <Select
+                aria-label="فیلتر وضعیت ارسال"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">همه وضعیت‌ها</option>
+                <option value="pending">در صف</option>
+                <option value="sent">ارسال موفق</option>
+                <option value="failed">ناموفق</option>
+              </Select>
+            </div>
           </CardHeader>
           <CardContent>
             {deliveriesQuery.isLoading ? (

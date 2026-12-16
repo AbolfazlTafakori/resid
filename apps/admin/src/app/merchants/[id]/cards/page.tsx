@@ -1,31 +1,22 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CreditCard, Trash2 } from 'lucide-react';
+import { CreditCard, Plus, Power, Trash2 } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/admin-shell';
 import { MerchantTabs } from '@/components/merchant-tabs';
 import { PaginationControls } from '@/components/pagination-controls';
-import { Badge } from '@/components/ui/badge';
+import { BankCardVisual } from '@/components/ui/bank-card-visual';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
-import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input, Label } from '@/components/ui/input';
-import { TableSkeleton } from '@/components/ui/skeleton';
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from '@/components/ui/table';
+import { Input, Label, Select } from '@/components/ui/input';
+import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
-import { BANK_LABELS_FA, formatJalaliDateTime } from '@/lib/format';
+import { BANK_LABELS_FA, normalizeInputDigits, toPersianDigits } from '@/lib/format';
 
 interface CardItem {
   id: string;
@@ -63,7 +54,7 @@ export default function MerchantCardsPage() {
 
   const createMutation = useMutation({
     mutationFn: () => {
-      const normalizedFull = cardFull.replace(/\D/g, '');
+      const normalizedFull = normalizeInputDigits(cardFull).replace(/\D/g, '');
       return bffFetch(`merchants/${id}/cards`, {
         method: 'POST',
         body: JSON.stringify({
@@ -111,169 +102,176 @@ export default function MerchantCardsPage() {
   });
 
   const items = cardsQuery.data?.items ?? [];
+  const previewCardNumber =
+    cardMasked.trim() || normalizeInputDigits(cardFull).replace(/\D/g, '').slice(0, 16);
 
   return (
-    <AdminShell title="کارت‌های بانکی فروشنده">
+    <AdminShell title="کارت‌های بانکی فروشنده" subtitle="مدیریت کارت‌های مقصد تسویه و پیش‌نمایش شتابی">
       <MerchantTabs merchantId={id} />
 
       <Card className="mb-6">
-        <CardHeader>
-          <CardTitle>افزودن کارت جدید</CardTitle>
+        <CardHeader className="pb-3">
+          <CardTitle className="flex items-center gap-2">
+            <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <Plus className="h-4 w-4" aria-hidden="true" />
+            </span>
+            <span>افزودن کارت جدید</span>
+          </CardTitle>
+          <CardDescription>
+            شماره کامل ۱۶ رقمی با رمزنگاری ذخیره‌سازی می‌شود و برای دکمه کپی در صفحه پرداخت کاربرد دارد.
+          </CardDescription>
         </CardHeader>
         <CardContent>
-          <form
-            className="grid gap-3 md:grid-cols-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              createMutation.mutate();
-            }}
-          >
-            <div className="space-y-1">
-              <Label htmlFor="c-bank">بانک</Label>
-              <select
-                id="c-bank"
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-                value={bankCode}
-                onChange={(e) => setBankCode(e.target.value)}
-              >
-                {Object.entries(BANK_LABELS_FA).map(([code, label]) => (
-                  <option key={code} value={code}>
-                    {label} ({code})
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="c-full">شماره کارت ۱۶ رقمی (برای کپی در چک‌اوت)</Label>
-              <Input
-                id="c-full"
-                dir="ltr"
-                placeholder="6037997512341234"
-                value={cardFull}
-                onChange={(e) => setCardFull(e.target.value)}
-                className="font-mono text-xs"
+          <div className="grid gap-6 lg:grid-cols-12 lg:items-center">
+            <form
+              className="grid gap-4 sm:grid-cols-2 lg:col-span-7"
+              onSubmit={(e) => {
+                e.preventDefault();
+                createMutation.mutate();
+              }}
+            >
+              <div className="space-y-1.5">
+                <Label htmlFor="c-bank">بانک</Label>
+                <Select
+                  id="c-bank"
+                  value={bankCode}
+                  onChange={(e) => setBankCode(e.target.value)}
+                >
+                  {Object.entries(BANK_LABELS_FA).map(([code, label]) => (
+                    <option key={code} value={code}>
+                      {label} ({code})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="c-full">شماره کارت ۱۶ رقمی (برای کپی در چک‌اوت)</Label>
+                <Input
+                  id="c-full"
+                  dir="ltr"
+                  placeholder="6037997512341234"
+                  value={cardFull}
+                  onChange={(e) => setCardFull(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="c-mask">ماسک نمایشی (اختیاری)</Label>
+                <Input
+                  id="c-mask"
+                  dir="ltr"
+                  placeholder="6037-99**-****-1234"
+                  value={cardMasked}
+                  onChange={(e) => setCardMasked(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5">
+                <Label htmlFor="c-sheba">شماره شبا</Label>
+                <Input
+                  id="c-sheba"
+                  dir="ltr"
+                  required
+                  placeholder="IR060170000000100324200001"
+                  value={sheba}
+                  onChange={(e) => setSheba(e.target.value)}
+                  className="font-mono text-xs"
+                />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="c-owner">نام دارنده</Label>
+                <Input
+                  id="c-owner"
+                  required
+                  value={ownerName}
+                  onChange={(e) => setOwnerName(e.target.value)}
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <Button type="submit" disabled={createMutation.isPending}>
+                  <CreditCard className="h-4 w-4" aria-hidden="true" />
+                  <span>{createMutation.isPending ? 'در حال ثبت...' : 'ثبت کارت'}</span>
+                </Button>
+              </div>
+            </form>
+
+            <div className="lg:col-span-5">
+              <BankCardVisual
+                isPreview
+                bankCode={bankCode}
+                cardNumberDisplay={previewCardNumber}
+                ownerName={ownerName}
+                sheba={sheba.trim().toUpperCase()}
+                status="active"
               />
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="c-mask">ماسک نمایشی (اختیاری)</Label>
-              <Input
-                id="c-mask"
-                dir="ltr"
-                placeholder="6037-99**-****-1234"
-                value={cardMasked}
-                onChange={(e) => setCardMasked(e.target.value)}
-                className="font-mono text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="c-sheba">شماره شبا</Label>
-              <Input
-                id="c-sheba"
-                dir="ltr"
-                required
-                placeholder="IR060170000000100324200001"
-                value={sheba}
-                onChange={(e) => setSheba(e.target.value)}
-                className="font-mono text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="c-owner">نام دارنده</Label>
-              <Input id="c-owner" required value={ownerName} onChange={(e) => setOwnerName(e.target.value)} />
-            </div>
-            <div className="flex items-end">
-              <Button type="submit" className="w-full" disabled={createMutation.isPending}>
-                {createMutation.isPending ? 'در حال ثبت...' : 'ثبت کارت'}
-              </Button>
-            </div>
-          </form>
+          </div>
         </CardContent>
       </Card>
 
       <Card>
         <CardContent className="pt-5">
-          <div className="mb-4 flex gap-3">
-            <select
-              aria-label="فیلتر وضعیت کارت"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={statusFilter}
-              onChange={(e) => {
-                setStatusFilter(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">همه کارت‌ها</option>
-              <option value="active">فعال</option>
-              <option value="inactive">غیرفعال</option>
-            </select>
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
+            <span className="text-xs font-semibold text-foreground">
+              فهرست کارت‌ها ({toPersianDigits(cardsQuery.data?.total ?? items.length)})
+            </span>
+            <div className="w-44">
+              <Select
+                aria-label="فیلتر وضعیت کارت"
+                value={statusFilter}
+                onChange={(e) => {
+                  setStatusFilter(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">همه کارت‌ها</option>
+                <option value="active">فعال</option>
+                <option value="inactive">غیرفعال</option>
+              </Select>
+            </div>
           </div>
 
           {cardsQuery.isLoading ? (
-            <TableSkeleton rows={4} cols={7} />
+            <CardGridSkeleton count={3} />
           ) : items.length === 0 ? (
             <EmptyState icon={CreditCard} title="کارتی ثبت نشده است" />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>بانک</TableHead>
-                  <TableHead>شماره کارت</TableHead>
-                  <TableHead>شبا</TableHead>
-                  <TableHead>دارنده</TableHead>
-                  <TableHead>وضعیت</TableHead>
-                  <TableHead>تاریخ ثبت</TableHead>
-                  <TableHead>عملیات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((c) => (
-                  <TableRow key={c.id}>
-                    <TableCell className="text-xs font-medium">
-                      {BANK_LABELS_FA[c.bank_code] ?? c.bank_code}
-                    </TableCell>
-                    <TableCell dir="ltr" className="text-end font-mono text-xs">
-                      {c.card_number_masked}
-                    </TableCell>
-                    <TableCell className="text-xs">
-                      <div className="flex items-center gap-1 justify-end">
-                        <span dir="ltr" className="font-mono">{c.sheba}</span>
-                        <CopyButton value={c.sheba} label="کپی شبا" toastMessage="شماره شبا کپی شد" size="icon" className="h-6 w-6" />
-                      </div>
-                    </TableCell>
-                    <TableCell>{c.owner_name}</TableCell>
-                    <TableCell>
-                      <Badge variant={c.status === 'active' ? 'success' : 'secondary'}>
-                        {c.status === 'active' ? 'فعال' : 'غیرفعال'}
-                      </Badge>
-                    </TableCell>
-                    <TableCell className="text-xs tabular-nums">
-                      {formatJalaliDateTime(c.created_at)}
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex gap-2">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => toggleMutation.mutate(c)}
-                        >
-                          {c.status === 'active' ? 'غیرفعال' : 'فعال'}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="destructive"
-                          size="sm"
-                          onClick={() => setDeleteTarget(c)}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>حذف</span>
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
+              {items.map((c) => (
+                <BankCardVisual
+                  key={c.id}
+                  bankCode={c.bank_code}
+                  cardNumberDisplay={c.card_number_masked}
+                  ownerName={c.owner_name}
+                  sheba={c.sheba}
+                  status={c.status}
+                  createdAt={c.created_at}
+                  actions={
+                    <>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        className="flex-1"
+                        onClick={() => toggleMutation.mutate(c)}
+                      >
+                        <Power className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>{c.status === 'active' ? 'غیرفعال' : 'فعال'}</span>
+                      </Button>
+                      <Button
+                        type="button"
+                        variant="destructive"
+                        size="sm"
+                        onClick={() => setDeleteTarget(c)}
+                      >
+                        <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                        <span>حذف</span>
+                      </Button>
+                    </>
+                  }
+                />
+              ))}
+            </div>
           )}
 
           <PaginationControls

@@ -5,23 +5,32 @@ import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Home
-import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.rounded.AccountBalanceWallet
+import androidx.compose.material.icons.rounded.HealthAndSafety
+import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -33,10 +42,13 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
@@ -50,6 +62,9 @@ import ir.resid.app.ui.DiagnosticsScreen
 import ir.resid.app.ui.PairingScreen
 import ir.resid.app.ui.RelayViewModel
 import ir.resid.app.ui.ResidRelayTheme
+import ir.resid.app.ui.ResidStatusPill
+import ir.resid.app.ui.ResidStatusTone
+import ir.resid.app.ui.ResidTheme
 import ir.resid.app.ui.SettingsScreen
 import ir.resid.app.ui.StatusScreen
 import ir.resid.app.ui.UpdateUiState
@@ -84,38 +99,142 @@ class MainActivity : ComponentActivity() {
 
                     val showWizard = uiState.config?.isPaired != true || uiState.onboardingActive
 
+                    val navColors = NavigationBarItemDefaults.colors(
+                        selectedIconColor = MaterialTheme.colorScheme.primary,
+                        selectedTextColor = MaterialTheme.colorScheme.primary,
+                        indicatorColor = MaterialTheme.colorScheme.primaryContainer,
+                        unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                        unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    val sectionSubtitle = when (selectedTab) {
+                        0 -> if (showWizard) "راه‌اندازی دستگاه" else uiState.deviceLabel.ifBlank { "رله بانکی فعال" }
+                        1 -> "سلامت و مجوزهای سیستم"
+                        else -> "پیکربندی و سیم‌کارت"
+                    }
+
                     Scaffold(
-                        bottomBar = {
-                            NavigationBar {
-                                NavigationBarItem(
-                                    selected = selectedTab == 0,
-                                    onClick = { selectedTab = 0 },
-                                    icon = { Icon(Icons.Default.Home, contentDescription = null) },
-                                    label = {
-                                        Text(
-                                            if (showWizard) {
-                                                stringResource(R.string.nav_pairing)
+                        containerColor = MaterialTheme.colorScheme.background,
+                        topBar = {
+                            Surface(
+                                modifier = Modifier.fillMaxWidth(),
+                                color = MaterialTheme.colorScheme.surface,
+                                tonalElevation = 0.dp,
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .statusBarsPadding()
+                                            .padding(horizontal = 16.dp, vertical = 10.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
+                                    ) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                        ) {
+                                            Surface(
+                                                shape = RoundedCornerShape(12.dp),
+                                                color = MaterialTheme.colorScheme.primaryContainer,
+                                                border = BorderStroke(
+                                                    1.dp,
+                                                    ResidTheme.colors.successBorder,
+                                                ),
+                                                modifier = Modifier.size(38.dp),
+                                            ) {
+                                                Box(contentAlignment = Alignment.Center) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.AccountBalanceWallet,
+                                                        contentDescription = null,
+                                                        tint = MaterialTheme.colorScheme.primary,
+                                                        modifier = Modifier.size(20.dp),
+                                                    )
+                                                }
+                                            }
+                                            Column {
+                                                Text(
+                                                    text = "رسید | Resid",
+                                                    style = MaterialTheme.typography.titleMedium,
+                                                    color = MaterialTheme.colorScheme.onSurface,
+                                                )
+                                                Text(
+                                                    text = sectionSubtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                )
+                                            }
+                                        }
+                                        ResidStatusPill(
+                                            text = if (uiState.config?.isPaired == true) "متصل" else "در انتظار اتصال",
+                                            tone = if (uiState.config?.isPaired == true) {
+                                                ResidStatusTone.Success
                                             } else {
-                                                stringResource(R.string.nav_status)
+                                                ResidStatusTone.Warning
                                             },
                                         )
-                                    },
+                                    }
+                                    HorizontalDivider(
+                                        thickness = 0.75.dp,
+                                        color = MaterialTheme.colorScheme.outlineVariant,
+                                    )
+                                }
+                            }
+                        },
+                        bottomBar = {
+                            Column {
+                                HorizontalDivider(
+                                    thickness = 0.75.dp,
+                                    color = MaterialTheme.colorScheme.outlineVariant,
                                 )
-                                NavigationBarItem(
-                                    selected = selectedTab == 1,
-                                    onClick = {
-                                        vm.refreshDiagnostics()
-                                        selectedTab = 1
-                                    },
-                                    icon = { Icon(Icons.Default.Build, contentDescription = null) },
-                                    label = { Text(stringResource(R.string.nav_diagnostics)) },
-                                )
-                                NavigationBarItem(
-                                    selected = selectedTab == 2,
-                                    onClick = { selectedTab = 2 },
-                                    icon = { Icon(Icons.Default.Settings, contentDescription = null) },
-                                    label = { Text(stringResource(R.string.nav_settings)) },
-                                )
+                                NavigationBar(
+                                    containerColor = MaterialTheme.colorScheme.surface,
+                                    tonalElevation = 0.dp,
+                                ) {
+                                    NavigationBarItem(
+                                        selected = selectedTab == 0,
+                                        onClick = { selectedTab = 0 },
+                                        colors = navColors,
+                                        icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
+                                        label = {
+                                            Text(
+                                                if (showWizard) {
+                                                    stringResource(R.string.nav_pairing)
+                                                } else {
+                                                    stringResource(R.string.nav_status)
+                                                },
+                                                fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                            )
+                                        },
+                                    )
+                                    NavigationBarItem(
+                                        selected = selectedTab == 1,
+                                        onClick = {
+                                            vm.refreshDiagnostics()
+                                            selectedTab = 1
+                                        },
+                                        colors = navColors,
+                                        icon = { Icon(Icons.Rounded.HealthAndSafety, contentDescription = null) },
+                                        label = {
+                                            Text(
+                                                text = stringResource(R.string.nav_diagnostics),
+                                                fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
+                                            )
+                                        },
+                                    )
+                                    NavigationBarItem(
+                                        selected = selectedTab == 2,
+                                        onClick = { selectedTab = 2 },
+                                        colors = navColors,
+                                        icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
+                                        label = {
+                                            Text(
+                                                text = stringResource(R.string.nav_settings),
+                                                fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Medium,
+                                            )
+                                        },
+                                    )
+                                }
                             }
                         },
                     ) { innerPadding ->
@@ -207,27 +326,51 @@ private fun AppUpdateDialog(
         is UpdateUiState.Available -> {
             AlertDialog(
                 onDismissRequest = { if (!state.blocking) onDismiss() },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
                 properties = DialogProperties(
                     dismissOnBackPress = !state.blocking,
                     dismissOnClickOutside = !state.blocking,
                 ),
                 title = {
-                    Text(
-                        if (state.blocking) "بروزرسانی اجباری برنامه رسید" else "نسخه جدید رسید در دسترس است",
-                    )
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ResidStatusPill(
+                            text = if (state.blocking) "بروزرسانی اجباری" else "نسخه جدید آماده است",
+                            tone = if (state.blocking) ResidStatusTone.Danger else ResidStatusTone.Success,
+                        )
+                        Text(
+                            text = if (state.blocking) "بروزرسانی اجباری برنامه رسید" else "نسخه جدید رسید در دسترس است",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
                 },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Text(
-                            text = "نسخه جدید: ${state.latest.versionName} (کد ${CryptoUtils.toPersianDigits(state.latest.versionCode.toString())})",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        if (state.belowMinimumSupported) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Surface(
+                            shape = RoundedCornerShape(14.dp),
+                            color = MaterialTheme.colorScheme.surfaceContainerLow,
+                            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
                             Text(
-                                text = "نسخه فعلی نصب‌شده پایین‌تر از حداقل نسخه مجاز سرور است و ادامه کار نیاز به بروزرسانی دارد.",
-                                color = MaterialTheme.colorScheme.error,
-                                style = MaterialTheme.typography.bodySmall,
+                                text = "نسخه جدید: ${state.latest.versionName} (کد ${CryptoUtils.toPersianDigits(state.latest.versionCode.toString())})",
+                                style = MaterialTheme.typography.titleSmall,
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
                             )
+                        }
+                        if (state.belowMinimumSupported) {
+                            Surface(
+                                shape = RoundedCornerShape(12.dp),
+                                color = ResidTheme.colors.dangerContainer,
+                                border = BorderStroke(1.dp, ResidTheme.colors.dangerBorder),
+                            ) {
+                                Text(
+                                    text = "نسخه فعلی نصب‌شده پایین‌تر از حداقل نسخه مجاز سرور است و ادامه کار نیاز به بروزرسانی دارد.",
+                                    color = ResidTheme.colors.onDangerContainer,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    modifier = Modifier.padding(10.dp),
+                                )
+                            }
                         }
                         if (state.latest.notes.isNotBlank()) {
                             Text(text = state.latest.notes, style = MaterialTheme.typography.bodySmall)
@@ -240,7 +383,10 @@ private fun AppUpdateDialog(
                     }
                 },
                 confirmButton = {
-                    Button(onClick = { onDownload(state.latest, state.blocking) }) {
+                    Button(
+                        onClick = { onDownload(state.latest, state.blocking) },
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
                         Text("دانلود و نصب")
                     }
                 },
@@ -255,12 +401,21 @@ private fun AppUpdateDialog(
         is UpdateUiState.Downloading -> {
             AlertDialog(
                 onDismissRequest = {},
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
                 properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
                 title = { Text("در حال دریافت بروزرسانی...") },
                 text = {
-                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("در حال دانلود و بررسی امضای SHA-256 نسخه ${state.latest.versionName}")
-                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Text(
+                            text = "در حال دانلود و بررسی امضای SHA-256 نسخه ${state.latest.versionName}",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        LinearProgressIndicator(
+                            modifier = Modifier.fillMaxWidth(),
+                            strokeCap = StrokeCap.Round,
+                        )
                     }
                 },
                 confirmButton = {},
@@ -270,18 +425,32 @@ private fun AppUpdateDialog(
         is UpdateUiState.NeedsInstallPermission -> {
             AlertDialog(
                 onDismissRequest = { if (!state.blocking) onDismiss() },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
                 properties = DialogProperties(
                     dismissOnBackPress = !state.blocking,
                     dismissOnClickOutside = !state.blocking,
                 ),
-                title = { Text("نیاز به مجوز نصب از منابع ناشناس") },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ResidStatusPill(text = "نیازمند مجوز سیستم", tone = ResidStatusTone.Warning)
+                        Text(
+                            text = "نیاز به مجوز نصب از منابع ناشناس",
+                            style = MaterialTheme.typography.titleMedium,
+                        )
+                    }
+                },
                 text = {
                     Text(
-                        "فایل بروزرسانی دانلود و امضای SHA-256 آن تایید شد. چون برنامه از خارج از گوگل‌پلی بروزرسانی می‌شود، لطفاً در تنظیمات سیستم مجوز «نصب برنامه‌های ناشناس» را برای رسید فعال کنید و برگردید.",
+                        text = "فایل بروزرسانی دانلود و امضای SHA-256 آن تایید شد. چون برنامه از خارج از گوگل‌پلی بروزرسانی می‌شود، لطفاً در تنظیمات سیستم مجوز «نصب برنامه‌های ناشناس» را برای رسید فعال کنید و برگردید.",
+                        style = MaterialTheme.typography.bodySmall,
                     )
                 },
                 confirmButton = {
-                    Button(onClick = onOpenUnknownSources) {
+                    Button(
+                        onClick = onOpenUnknownSources,
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
                         Text("باز کردن تنظیمات مجوز نصب")
                     }
                 },
@@ -296,18 +465,31 @@ private fun AppUpdateDialog(
         is UpdateUiState.Error -> {
             AlertDialog(
                 onDismissRequest = { if (!state.blocking) onDismiss() },
+                shape = RoundedCornerShape(24.dp),
+                containerColor = MaterialTheme.colorScheme.surface,
                 properties = DialogProperties(
                     dismissOnBackPress = !state.blocking,
                     dismissOnClickOutside = !state.blocking,
                 ),
-                title = { Text("خطا در بروزرسانی") },
-                text = { Text(state.message) },
+                title = {
+                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ResidStatusPill(text = "خطای بروزرسانی", tone = ResidStatusTone.Danger)
+                        Text("خطا در بروزرسانی", style = MaterialTheme.typography.titleMedium)
+                    }
+                },
+                text = { Text(text = state.message, style = MaterialTheme.typography.bodySmall) },
                 confirmButton = {
                     state.latest?.let { latest ->
-                        Button(onClick = { onDownload(latest, state.blocking) }) {
+                        Button(
+                            onClick = { onDownload(latest, state.blocking) },
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
                             Text("تلاش مجدد")
                         }
-                    } ?: Button(onClick = onDismiss) {
+                    } ?: Button(
+                        onClick = onDismiss,
+                        shape = RoundedCornerShape(12.dp),
+                    ) {
                         Text("متوجه شدم")
                     }
                 },

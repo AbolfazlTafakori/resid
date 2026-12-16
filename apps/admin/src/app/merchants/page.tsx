@@ -20,7 +20,7 @@ import {
   DialogTrigger,
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -200,19 +200,20 @@ export default function MerchantsPage() {
                 setPage(1);
               }}
             />
-            <select
-              aria-label="فیلتر وضعیت فروشنده"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">همه وضعیت‌ها</option>
-              <option value="active">فعال</option>
-              <option value="suspended">معلق</option>
-            </select>
+            <div className="w-40">
+              <Select
+                aria-label="فیلتر وضعیت فروشنده"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">همه وضعیت‌ها</option>
+                <option value="active">فعال</option>
+                <option value="suspended">معلق</option>
+              </Select>
+            </div>
           </div>
 
           {query.isLoading ? (
@@ -247,7 +248,7 @@ export default function MerchantsPage() {
                       {m.slug}
                     </TableCell>
                     <TableCell>
-                      <Badge variant={m.status === 'active' ? 'success' : 'destructive'}>
+                      <Badge dot variant={m.status === 'active' ? 'success' : 'destructive'}>
                         {m.status === 'active' ? 'فعال' : 'معلق'}
                       </Badge>
                     </TableCell>

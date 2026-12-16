@@ -128,16 +128,20 @@ export default function FirstSetupPage() {
   const needsTotp = Boolean(user && user.totp_required && !user.totp_enabled);
 
   return (
-    <div className="min-h-screen bg-background px-4 py-10">
-      <div className="mx-auto max-w-2xl space-y-6">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+    <div className="relative min-h-screen bg-background px-4 py-10">
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 bg-grid-subtle opacity-40"
+      />
+      <div className="relative z-10 mx-auto max-w-2xl space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border/80 bg-card p-5 shadow-card">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-amber-500/15 text-amber-600 ring-1 ring-amber-500/25 dark:text-amber-400">
               <ShieldAlert className="h-5 w-5" aria-hidden="true" />
             </div>
             <div>
-              <h1 className="text-xl font-bold text-foreground">تکمیل امنیت اولیه حساب مدیریت</h1>
-              <p className="text-xs text-muted-foreground">
+              <h1 className="text-lg font-bold tracking-tight text-foreground">تکمیل امنیت اولیه حساب مدیریت</h1>
+              <p className="mt-0.5 text-xs leading-relaxed text-muted-foreground">
                 پیش از دسترسی به پنل رسید، تغییر رمز عبور اولیه و فعال‌سازی تایید دو مرحله‌ای (TOTP) الزامی است.
               </p>
             </div>

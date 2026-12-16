@@ -30,7 +30,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -43,6 +43,7 @@ import {
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   BANK_LABELS_FA,
+  formatFailureReasonFa,
   formatJalaliDateTime,
   formatRial,
   formatToman,
@@ -282,34 +283,36 @@ export default function InboundPage() {
                 setPage(1);
               }}
             />
-            <select
-              aria-label="فیلتر وضعیت تطبیق"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={matchStatus}
-              onChange={(e) => {
-                setMatchStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">همه وضعیت‌ها</option>
-              <option value="matched">تطبیق‌یافته</option>
-              <option value="unmatched">تطبیق‌نشده</option>
-              <option value="invalid">نامعتبر</option>
-              <option value="ignored">نادیده‌گرفته</option>
-            </select>
-            <select
-              aria-label="فیلتر منبع پیام"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={source}
-              onChange={(e) => {
-                setSource(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">همه منابع</option>
-              <option value="sms">پیامک (SMS)</option>
-              <option value="notification">اعلان اپ بانکی</option>
-            </select>
+            <div className="w-44">
+              <Select
+                aria-label="فیلتر وضعیت تطبیق"
+                value={matchStatus}
+                onChange={(e) => {
+                  setMatchStatus(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">همه وضعیت‌ها</option>
+                <option value="matched">تطبیق‌یافته</option>
+                <option value="unmatched">تطبیق‌نشده</option>
+                <option value="invalid">نامعتبر</option>
+                <option value="ignored">نادیده‌گرفته</option>
+              </Select>
+            </div>
+            <div className="w-44">
+              <Select
+                aria-label="فیلتر منبع پیام"
+                value={source}
+                onChange={(e) => {
+                  setSource(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">همه منابع</option>
+                <option value="sms">پیامک (SMS)</option>
+                <option value="notification">اعلان اپ بانکی</option>
+              </Select>
+            </div>
           </div>
 
           {query.isLoading ? (
@@ -356,17 +359,20 @@ export default function InboundPage() {
                       )}
                     </TableCell>
                     <TableCell className="max-w-md align-top">
-                      <div className="group relative">
-                        <pre className="whitespace-pre-wrap rounded-md border bg-muted/40 p-2.5 font-sans text-xs leading-relaxed">
+                      <div className="overflow-hidden rounded-xl border border-border/75 bg-muted/35">
+                        <div className="flex items-center justify-between border-b border-border/60 bg-muted/40 px-2.5 py-1">
+                          <span className="text-[10px] font-medium text-muted-foreground">متن خام</span>
+                          <CopyButton
+                            value={item.body}
+                            label="کپی متن پیام"
+                            toastMessage="متن پیام کپی شد"
+                            size="icon"
+                            className="h-6 w-6"
+                          />
+                        </div>
+                        <pre className="whitespace-pre-wrap p-2.5 font-sans text-xs leading-relaxed">
                           {item.body}
                         </pre>
-                        <CopyButton
-                          value={item.body}
-                          label="کپی متن پیام"
-                          toastMessage="متن پیام کپی شد"
-                          size="icon"
-                          className="absolute end-1 top-1 h-6 w-6 opacity-70 hover:opacity-100"
-                        />
                       </div>
                     </TableCell>
                     <TableCell className="align-top text-xs">
@@ -385,7 +391,7 @@ export default function InboundPage() {
                       )}
                     </TableCell>
                     <TableCell className="align-top">
-                      <Badge variant={STATUS_BADGE[item.match_status] ?? 'secondary'}>
+                      <Badge dot variant={STATUS_BADGE[item.match_status] ?? 'secondary'}>
                         {INBOUND_STATUS_FA[item.match_status] ?? item.match_status}
                       </Badge>
                       {item.matched_order_id && (
@@ -400,8 +406,8 @@ export default function InboundPage() {
                         </div>
                       )}
                       {item.failure_reason && (
-                        <p dir="ltr" className="mt-1 font-mono text-[11px] text-muted-foreground">
-                          {item.failure_reason}
+                        <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
+                          {formatFailureReasonFa(item.failure_reason)}
                         </p>
                       )}
                     </TableCell>
@@ -504,9 +510,9 @@ export default function InboundPage() {
               <div className="space-y-2 rounded-lg border p-3">
                 <p className="font-semibold">۱. اتصال فرستنده به بانک (برای پیام‌های نادیده یا نامعتبر)</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
                     aria-label="انتخاب بانک هدف"
-                    className="h-9 flex-1 min-w-[180px] rounded-md border border-input bg-background px-2.5 text-xs"
+                    className="min-w-[180px] flex-1 text-xs"
                     value={selectedBankCode}
                     onChange={(e) => setSelectedBankCode(e.target.value)}
                   >
@@ -515,7 +521,7 @@ export default function InboundPage() {
                         {b.bank_name_fa} ({b.bank_code})
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <Button
                     type="button"
                     size="sm"
@@ -611,9 +617,9 @@ export default function InboundPage() {
               <div className="space-y-2 rounded-lg border p-3">
                 <p className="font-semibold">۳. ذخیره در پوشش نمونه‌های بانکی و بازپخش</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  <select
+                  <Select
                     aria-label="انتخاب الگو برای ذخیره نمونه"
-                    className="h-9 flex-1 min-w-[200px] rounded-md border border-input bg-background px-2.5 text-xs"
+                    className="min-w-[200px] flex-1 text-xs"
                     value={selectedPatternId}
                     onChange={(e) => setSelectedPatternId(e.target.value)}
                   >
@@ -622,7 +628,7 @@ export default function InboundPage() {
                         {BANK_LABELS_FA[p.bank_code] ?? p.bank_code} · اولویت {p.priority} · نسخه {p.version} ({p.verified_samples_count} نمونه)
                       </option>
                     ))}
-                  </select>
+                  </Select>
                   <Button
                     type="button"
                     size="sm"

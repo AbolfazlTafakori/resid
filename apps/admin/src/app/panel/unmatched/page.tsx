@@ -16,6 +16,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { merchantBffFetch } from '@/lib/api-client';
 import {
   cn,
+  formatFailureReasonFa,
   formatJalaliDateTime,
   formatRial,
   formatToman,
@@ -199,8 +200,10 @@ export default function MerchantUnmatchedPage() {
                     setOrderIdInput(item.candidate_orders?.[0]?.id ?? '');
                   }}
                   className={cn(
-                    'w-full rounded-lg border p-3 text-right text-xs transition-colors',
-                    selectedId === item.id ? 'border-primary bg-accent' : 'hover:bg-muted/50',
+                    'w-full rounded-xl border p-3.5 text-right text-xs transition-all',
+                    selectedId === item.id
+                      ? 'border-primary bg-primary/8 shadow-sm ring-1 ring-primary/20'
+                      : 'border-border/75 hover:bg-muted/50',
                   )}
                 >
                   <div className="flex justify-between font-medium">
@@ -225,7 +228,15 @@ export default function MerchantUnmatchedPage() {
             <CardContent className="space-y-4 pt-5 text-xs">
               {selected ? (
                 <>
-                  <pre className="whitespace-pre-wrap rounded-lg border bg-muted/50 p-3 font-sans leading-relaxed">
+                  {selected.failure_reason && (
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+                      <span>{formatFailureReasonFa(selected.failure_reason)}</span>
+                      <code dir="ltr" className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[10px] dark:bg-white/10">
+                        {selected.failure_reason}
+                      </code>
+                    </div>
+                  )}
+                  <pre className="whitespace-pre-wrap rounded-xl border border-border/75 bg-muted/40 p-3.5 font-sans leading-relaxed">
                     {selected.body}
                   </pre>
                   {selected.parsed?.amountRial && (

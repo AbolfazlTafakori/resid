@@ -27,10 +27,12 @@ import { VirtualListContainer } from '@/components/ui/virtual-table-wrapper';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   cn,
+  formatFailureReasonFa,
   formatJalaliDateTime,
   formatRelativeTimeFa,
   formatRial,
   formatToman,
+  formatTomanParts,
   INBOUND_STATUS_FA,
   normalizeInputDigits,
   toPersianDigits,
@@ -290,10 +292,10 @@ export default function UnmatchedPage() {
                         setIgnoreReason('');
                       }}
                       className={cn(
-                        'w-full rounded-lg border p-3 text-start transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                        'w-full rounded-xl border p-3.5 text-start transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                         active
-                          ? 'border-primary bg-accent/60 shadow-sm'
-                          : 'border-border bg-card hover:bg-muted/40',
+                          ? 'border-primary bg-primary/8 shadow-sm ring-1 ring-primary/20'
+                          : 'border-border/75 bg-card hover:border-border hover:bg-muted/40',
                       )}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -366,41 +368,58 @@ export default function UnmatchedPage() {
 
                 <CardContent className="space-y-5 pt-5">
                   {selected.failure_reason && (
-                    <div className="flex items-center gap-2 rounded-md border border-amber-300 bg-amber-50 p-3 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
-                      <AlertTriangle className="h-4 w-4 shrink-0" aria-hidden="true" />
-                      <span>علت عدم تطبیق خودکار: <strong dir="ltr" className="font-mono">{selected.failure_reason}</strong></span>
+                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+                      <div className="flex items-center gap-2">
+                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
+                        <span>
+                          علت عدم تطبیق: <strong>{formatFailureReasonFa(selected.failure_reason)}</strong>
+                        </span>
+                      </div>
+                      <code dir="ltr" className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[10px] dark:bg-white/10">
+                        {selected.failure_reason}
+                      </code>
                     </div>
                   )}
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-muted-foreground">متن خام دریافتی</p>
-                      <pre className="whitespace-pre-wrap rounded-lg border bg-muted/50 p-3 font-sans text-xs leading-relaxed">
+                      <pre className="whitespace-pre-wrap rounded-xl border border-border/75 bg-muted/40 p-3.5 font-sans text-xs leading-relaxed">
                         {selected.body}
                       </pre>
                     </div>
                     <div>
                       <p className="mb-1.5 text-xs font-medium text-muted-foreground">اطلاعات استخراج‌شده</p>
-                      <div className="rounded-lg border bg-muted/50 p-3 space-y-2 text-xs">
-                        <div className="flex justify-between">
+                      <div className="space-y-2.5 rounded-xl border border-border/75 bg-muted/40 p-3.5 text-xs">
+                        <div className="flex items-start justify-between gap-2">
                           <span className="text-muted-foreground">مبلغ:</span>
-                          <span className="font-semibold text-primary tabular-nums">
-                            {selected.parsed?.amountRial
-                              ? `${formatToman(selected.parsed.amountRial)} (${formatRial(selected.parsed.amountRial)})`
-                              : '—'}
-                          </span>
+                          {selected.parsed?.amountRial ? (
+                            <div className="text-end tabular-nums">
+                              <div className="font-bold text-primary">
+                                {formatTomanParts(selected.parsed.amountRial).tomanNumber} تومان
+                                {formatTomanParts(selected.parsed.amountRial).remainderText
+                                  ? ` (${formatTomanParts(selected.parsed.amountRial).remainderText})`
+                                  : ''}
+                              </div>
+                              <div className="text-[11px] text-muted-foreground">
+                                {formatRial(selected.parsed.amountRial)}
+                              </div>
+                            </div>
+                          ) : (
+                            <span>—</span>
+                          )}
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">بانک:</span>
-                          <span dir="ltr" className="font-mono">{selected.parsed?.bankCode ?? '—'}</span>
+                          <span dir="ltr" className="font-mono font-medium">{selected.parsed?.bankCode ?? '—'}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">۴ رقم کارت:</span>
-                          <span dir="ltr" className="font-mono">{selected.parsed?.cardLast4 ?? '—'}</span>
+                          <span dir="ltr" className="font-mono font-medium">{selected.parsed?.cardLast4 ?? '—'}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">پیگیری:</span>
-                          <span dir="ltr" className="font-mono">{selected.parsed?.reference ?? '—'}</span>
+                          <span dir="ltr" className="font-mono font-medium">{selected.parsed?.reference ?? '—'}</span>
                         </div>
                       </div>
                     </div>

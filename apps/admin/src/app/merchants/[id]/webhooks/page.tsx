@@ -13,6 +13,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -73,20 +74,21 @@ export default function MerchantWebhooksPage() {
       <Card>
         <CardContent className="pt-5">
           <div className="mb-4 flex gap-3">
-            <select
-              aria-label="فیلتر وضعیت وب‌هوک"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">همه وضعیت‌ها</option>
-              <option value="pending">در صف</option>
-              <option value="sent">ارسال موفق</option>
-              <option value="failed">ناموفق</option>
-            </select>
+            <div className="w-44">
+              <Select
+                aria-label="فیلتر وضعیت وب‌هوک"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">همه وضعیت‌ها</option>
+                <option value="pending">در صف</option>
+                <option value="sent">ارسال موفق</option>
+                <option value="failed">ناموفق</option>
+              </Select>
+            </div>
           </div>
 
           {webhooksQuery.isLoading ? (

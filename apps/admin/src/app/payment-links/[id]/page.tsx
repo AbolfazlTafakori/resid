@@ -26,7 +26,7 @@ import {
   BANK_LABELS_FA,
   formatJalaliDateTime,
   formatRial,
-  formatToman,
+  formatTomanParts,
   ORDER_STATUS_FA,
   toPersianDigits,
   WEBHOOK_STATUS_FA,
@@ -158,33 +158,68 @@ export default function PaymentLinkDetailPage() {
         <div className="space-y-6">
           <Card>
             <CardContent className="grid gap-4 pt-5 sm:grid-cols-2 lg:grid-cols-4">
-              <div>
+              <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5">
                 <div className="text-xs text-muted-foreground">وضعیت لینک</div>
-                <div className="mt-1">
-                  <Badge variant={pl.status === 'paid' ? 'success' : pl.status === 'pending' ? 'warning' : 'secondary'}>
+                <div className="mt-2">
+                  <Badge
+                    dot
+                    variant={
+                      pl.status === 'paid'
+                        ? 'success'
+                        : pl.status === 'pending'
+                          ? 'warning'
+                          : 'secondary'
+                    }
+                  >
                     {ORDER_STATUS_FA[pl.status] ?? pl.status}
                   </Badge>
                 </div>
               </div>
-              <div>
+              <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5">
                 <div className="text-xs text-muted-foreground">مبلغ نهایی</div>
-                <div className="mt-1 font-bold tabular-nums">{formatToman(pl.total_amount_rial)}</div>
-                <div className="text-[11px] text-muted-foreground tabular-nums">
-                  {formatRial(pl.total_amount_rial)} (+{toPersianDigits(pl.code)} کد یکتا)
-                </div>
+                {(() => {
+                  const toman = formatTomanParts(pl.total_amount_rial);
+                  return (
+                    <>
+                      <div className="mt-1.5 flex items-baseline gap-1.5 tabular-nums">
+                        <span className="text-lg font-extrabold text-foreground">{toman.tomanNumber} تومان</span>
+                        {toman.remainderText && (
+                          <span className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
+                            {toman.remainderText}
+                          </span>
+                        )}
+                      </div>
+                      <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
+                        {formatRial(pl.total_amount_rial)} (+{toPersianDigits(pl.code)} کد یکتا)
+                      </div>
+                    </>
+                  );
+                })()}
               </div>
-              <div>
+              <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5">
                 <div className="text-xs text-muted-foreground">کارت مقصد</div>
-                <div dir="ltr" className="mt-1 text-end font-mono text-xs">{pl.card_number_masked}</div>
-                <div className="text-[11px] text-muted-foreground">{BANK_LABELS_FA[pl.bank_code] ?? pl.bank_code}</div>
-              </div>
-              <div>
-                <div className="text-xs text-muted-foreground">شناسه عمومی</div>
-                <div className="mt-1 flex items-center gap-1">
-                  <code dir="ltr" className="font-mono text-xs">{pl.id}</code>
-                  <CopyButton value={pl.id} label="کپی شناسه" toastMessage="شناسه لینک کپی شد" size="icon" className="h-6 w-6" />
+                <div dir="ltr" className="mt-1.5 text-end font-mono text-xs font-semibold">
+                  {pl.card_number_masked}
                 </div>
-                <div className="text-[11px] text-muted-foreground tabular-nums">
+                <div className="mt-0.5 text-[11px] text-muted-foreground">
+                  {BANK_LABELS_FA[pl.bank_code] ?? pl.bank_code}
+                </div>
+              </div>
+              <div className="rounded-xl border border-border/70 bg-muted/25 p-3.5">
+                <div className="text-xs text-muted-foreground">شناسه عمومی</div>
+                <div className="mt-1.5 flex items-center gap-1">
+                  <code dir="ltr" className="truncate font-mono text-xs font-medium">
+                    {pl.id}
+                  </code>
+                  <CopyButton
+                    value={pl.id}
+                    label="کپی شناسه"
+                    toastMessage="شناسه لینک کپی شد"
+                    size="icon"
+                    className="h-6 w-6"
+                  />
+                </div>
+                <div className="mt-0.5 text-[11px] text-muted-foreground tabular-nums">
                   انقضا: {formatJalaliDateTime(pl.expires_at)}
                 </div>
               </div>

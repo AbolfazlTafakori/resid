@@ -7,6 +7,7 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -16,28 +17,30 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.BatteryChargingFull
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.NotificationsActive
-import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.rounded.BatteryChargingFull
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.NotificationsActive
+import androidx.compose.material.icons.rounded.Security
+import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -46,12 +49,15 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -102,348 +108,371 @@ fun PairingScreen(
         devOverrideCode = devOverrideCode,
     )
     val releaseHttpsViolation = baseUrl.trim().isNotEmpty() && !urlValidation.allowed
+    val ltrTextStyle = LocalTextStyle.current.copy(
+        textDirection = TextDirection.Ltr,
+        textAlign = TextAlign.Left,
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
             .verticalScroll(rememberScrollState())
             .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(
-                text = "راه‌اندازی گوشی رله رسید",
-                style = MaterialTheme.typography.headlineSmall,
-            )
-            Text(
-                text = "مرحله ${CryptoUtils.toPersianDigits(step.toString())} از ۴",
-                style = MaterialTheme.typography.labelLarge,
-                color = MaterialTheme.colorScheme.primary,
-            )
-            LinearProgressIndicator(
-                progress = { step / 4f },
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(6.dp),
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "راه‌اندازی گوشی رله رسید",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                )
+                ResidStatusPill(
+                    text = "مرحله ${CryptoUtils.toPersianDigits(step.toString())} از ۴",
+                    tone = ResidStatusTone.Success,
+                    showDot = false,
+                )
+            }
+            ResidStepProgressBar(
+                currentStep = step,
+                labels = listOf("اتصال", "مجوزها", "باتری", "آماده"),
             )
         }
 
         when (step) {
             1 -> {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ResidSectionCard {
+                    ResidSectionHeader(
+                        title = "۱. جفت‌سازی با پنل مدیریت",
+                        subtitle = "کد ۸ رقمی یک‌بارمصرف پنل (معتبر برای ۱۰ دقیقه)",
+                        icon = Icons.Rounded.Security,
+                        iconTone = ResidStatusTone.Success,
+                    )
+
+                    OutlinedTextField(
+                        value = baseUrl,
+                        onValueChange = { baseUrl = it },
+                        label = { Text("آدرس سرور API") },
+                        textStyle = ltrTextStyle,
+                        shape = RoundedCornerShape(14.dp),
+                        isError = releaseHttpsViolation,
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    if (releaseHttpsViolation) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ResidTheme.colors.dangerContainer,
+                            border = BorderStroke(1.dp, ResidTheme.colors.dangerBorder),
+                            modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(Icons.Default.Security, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("۱. جفت‌سازی با پنل مدیریت", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            text = "کد ۸ رقمی یک‌بارمصرف نمایش‌داده‌شده در پنل ادمین را وارد کنید (اعتبار کد ۱۰ دقیقه است و فقط یک بار نمایش داده می‌شود).",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            OutlinedTextField(
-                                value = baseUrl,
-                                onValueChange = { baseUrl = it },
-                                label = { Text("آدرس سرور API") },
-                                isError = releaseHttpsViolation,
-                                singleLine = true,
-                                modifier = Modifier.fillMaxWidth(),
-                            )
-                        }
-
-                        if (releaseHttpsViolation) {
                             Text(
                                 text = urlValidation.reasonFa ?: "در نسخه نهایی فقط آدرس امن https:// مجاز است.",
-                                color = MaterialTheme.colorScheme.error,
+                                color = ResidTheme.colors.onDangerContainer,
                                 style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(10.dp),
+                            )
+                        }
+                    }
+
+                    if (!BuildConfig.ALLOW_CLEARTEXT) {
+                        TextButton(
+                            onClick = { devOverrideExpanded = !devOverrideExpanded },
+                            shape = RoundedCornerShape(10.dp),
+                        ) {
+                            Text(
+                                if (devOverrideExpanded) {
+                                    "بستن تنظیمات HTTP توسعه‌دهنده"
+                                } else {
+                                    "حالت توسعه‌دهنده مالک (اتصال http:// به IP شبکه محلی)"
+                                },
+                                style = MaterialTheme.typography.labelLarge,
                             )
                         }
 
-                        if (!BuildConfig.ALLOW_CLEARTEXT) {
-                            TextButton(
-                                onClick = { devOverrideExpanded = !devOverrideExpanded },
+                        if (devOverrideExpanded) {
+                            Surface(
+                                shape = RoundedCornerShape(16.dp),
+                                color = ResidTheme.colors.warningContainer,
+                                border = BorderStroke(1.dp, ResidTheme.colors.warningBorder),
+                                modifier = Modifier.fillMaxWidth(),
                             ) {
-                                Text(
-                                    if (devOverrideExpanded) {
-                                        "بستن تنظیمات HTTP توسعه‌دهنده"
-                                    } else {
-                                        "حالت توسعه‌دهنده مالک (اتصال http:// به IP شبکه محلی)"
-                                    },
-                                )
-                            }
-
-                            if (devOverrideExpanded) {
-                                Card(
-                                    colors = CardDefaults.cardColors(
-                                        containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                                    ),
-                                    modifier = Modifier.fillMaxWidth(),
+                                Column(
+                                    modifier = Modifier.padding(14.dp),
+                                    verticalArrangement = Arrangement.spacedBy(10.dp),
                                 ) {
-                                    Column(
-                                        modifier = Modifier.padding(12.dp),
-                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    Text(
+                                        text = "هشدار: فقط گوشی تست مالک — هرگز روی گوشی فروشگاه فعال نشود",
+                                        color = ResidTheme.colors.onWarningContainer,
+                                        style = MaterialTheme.typography.labelMedium,
+                                    )
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.SpaceBetween,
                                     ) {
                                         Text(
-                                            text = "هشدار: فقط گوشی تست مالک — هرگز روی گوشی فروشگاه فعال نشود",
-                                            color = MaterialTheme.colorScheme.error,
-                                            style = MaterialTheme.typography.labelMedium,
+                                            text = "اجازه اتصال http:// به IP محلی",
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = ResidTheme.colors.onWarningContainer,
                                         )
-                                        Row(
+                                        Switch(
+                                            checked = devOverrideEnabled,
+                                            onCheckedChange = { devOverrideEnabled = it },
+                                        )
+                                    }
+                                    if (devOverrideEnabled) {
+                                        OutlinedTextField(
+                                            value = devOverrideCode,
+                                            onValueChange = { devOverrideCode = it.trim().take(32) },
+                                            label = { Text("کد ۳۲ کاراکتری پنل ادمین") },
+                                            textStyle = ltrTextStyle.copy(fontFamily = FontFamily.Monospace),
+                                            shape = RoundedCornerShape(12.dp),
+                                            singleLine = true,
+                                            isError = devOverrideCode.isNotEmpty() && !UrlPolicy.isValidOverrideCode(devOverrideCode),
                                             modifier = Modifier.fillMaxWidth(),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            horizontalArrangement = Arrangement.SpaceBetween,
-                                        ) {
-                                            Text(
-                                                text = "اجازه اتصال http:// به IP محلی",
-                                                style = MaterialTheme.typography.bodySmall,
-                                            )
-                                            Switch(
-                                                checked = devOverrideEnabled,
-                                                onCheckedChange = { devOverrideEnabled = it },
-                                            )
-                                        }
-                                        if (devOverrideEnabled) {
-                                            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                                                OutlinedTextField(
-                                                    value = devOverrideCode,
-                                                    onValueChange = { devOverrideCode = it.trim().take(32) },
-                                                    label = { Text("کد ۳۲ کاراکتری پنل ادمین") },
-                                                    singleLine = true,
-                                                    isError = devOverrideCode.isNotEmpty() && !UrlPolicy.isValidOverrideCode(devOverrideCode),
-                                                    modifier = Modifier.fillMaxWidth(),
-                                                )
-                                            }
-                                        }
+                                        )
                                     }
                                 }
                             }
                         }
+                    }
 
-                        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
-                            OutlinedTextField(
-                                value = pairingCode,
-                                onValueChange = { raw ->
-                                    val digits = CryptoUtils.normalizeInputDigits(raw)
-                                        .filter { it.isDigit() }
-                                        .take(8)
-                                    pairingCode = digits
-                                    if (digits.length == 8 && !uiState.isPairing && !releaseHttpsViolation && autoSubmittedCode != digits) {
-                                        autoSubmittedCode = digits
-                                        onPair(baseUrl, digits, label, devOverrideEnabled, devOverrideCode)
-                                    }
-                                },
-                                label = { Text("کد جفت‌سازی (دقیقاً ۸ رقم)") },
-                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-                                singleLine = true,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .semantics { contentDescription = "کد جفت‌سازی هشت رقمی" },
+                    OutlinedTextField(
+                        value = pairingCode,
+                        onValueChange = { raw ->
+                            val digits = CryptoUtils.normalizeInputDigits(raw)
+                                .filter { it.isDigit() }
+                                .take(8)
+                            pairingCode = digits
+                            if (digits.length == 8 && !uiState.isPairing && !releaseHttpsViolation && autoSubmittedCode != digits) {
+                                autoSubmittedCode = digits
+                                onPair(baseUrl, digits, label, devOverrideEnabled, devOverrideCode)
+                            }
+                        },
+                        label = { Text("کد جفت‌سازی (دقیقاً ۸ رقم)") },
+                        placeholder = {
+                            Text(
+                                text = "00000000",
+                                style = LocalTextStyle.current.copy(
+                                    fontFamily = FontFamily.Monospace,
+                                    letterSpacing = 3.sp,
+                                ),
                             )
-                        }
+                        },
+                        textStyle = LocalTextStyle.current.copy(
+                            textDirection = TextDirection.Ltr,
+                            textAlign = TextAlign.Center,
+                            fontFamily = FontFamily.Monospace,
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp,
+                            letterSpacing = 4.sp,
+                        ),
+                        shape = RoundedCornerShape(14.dp),
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        singleLine = true,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .semantics { contentDescription = "کد جفت‌سازی هشت رقمی" },
+                    )
 
-                        OutlinedTextField(
-                            value = label,
-                            onValueChange = { label = it },
-                            label = { Text("برچسب گوشی (مثلاً گوشی صندوق ۱)") },
-                            singleLine = true,
+                    OutlinedTextField(
+                        value = label,
+                        onValueChange = { label = it },
+                        label = { Text("برچسب گوشی (مثلاً گوشی صندوق ۱)") },
+                        shape = RoundedCornerShape(14.dp),
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+
+                    if (!uiState.pairingError.isNullOrBlank()) {
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = ResidTheme.colors.dangerContainer,
+                            border = BorderStroke(1.dp, ResidTheme.colors.dangerBorder),
                             modifier = Modifier.fillMaxWidth(),
-                        )
-
-                        if (!uiState.pairingError.isNullOrBlank()) {
+                        ) {
                             Text(
                                 text = uiState.pairingError,
-                                color = MaterialTheme.colorScheme.error,
+                                color = ResidTheme.colors.onDangerContainer,
                                 style = MaterialTheme.typography.bodySmall,
+                                modifier = Modifier.padding(10.dp),
                             )
                         }
+                    }
 
-                        Button(
-                            onClick = { onPair(baseUrl, pairingCode, label, devOverrideEnabled, devOverrideCode) },
-                            enabled = !uiState.isPairing && pairingCode.length == 8 && !releaseHttpsViolation,
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                        ) {
-                            if (uiState.isPairing) {
-                                CircularProgressIndicator(
-                                    strokeWidth = 2.dp,
-                                    color = MaterialTheme.colorScheme.onPrimary,
-                                )
-                            } else {
-                                Text("اتصال و ادامه")
-                            }
+                    Button(
+                        onClick = { onPair(baseUrl, pairingCode, label, devOverrideEnabled, devOverrideCode) },
+                        enabled = !uiState.isPairing && pairingCode.length == 8 && !releaseHttpsViolation,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 50.dp),
+                    ) {
+                        if (uiState.isPairing) {
+                            CircularProgressIndicator(
+                                strokeWidth = 2.dp,
+                                color = MaterialTheme.colorScheme.onPrimary,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text("در حال جفت‌سازی...")
+                        } else {
+                            Text("اتصال و ادامه")
                         }
                     }
                 }
             }
 
             2 -> {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                ResidSectionCard {
+                    ResidSectionHeader(
+                        title = "۲. دسترسی دریافت پیامک و اعلان",
+                        subtitle = "بدون دسترسی به آرشیو پیامک‌ها",
+                        icon = Icons.Rounded.NotificationsActive,
+                        iconTone = if (diagnostics.receiveSmsGranted && diagnostics.notificationListenerEnabled) {
+                            ResidStatusTone.Success
+                        } else {
+                            ResidStatusTone.Warning
+                        },
+                    )
+
+                    Text(
+                        text = "برای تایید سریع پرداخت‌های کارت‌به‌کارت، برنامه فقط پیامک‌های جدید بانکی هنگام دریافت (RECEIVE_SMS) و اعلان اپلیکیشن‌های بانکی مجاز را به سرور ارسال می‌کند و هرگز به آرشیو پیامک‌ها دسترسی ندارد.",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    PairingChecklistActionRow(
+                        title = "دریافت پیامک لحظه‌ای (RECEIVE_SMS)",
+                        subtitle = "تشخیص آنی پیامک‌های واریز بانکی",
+                        granted = diagnostics.receiveSmsGranted,
+                        actionLabel = "اعطای دسترسی RECEIVE_SMS",
+                        grantedLabel = "دسترسی دریافت پیامک فعال شد",
+                        onClick = { smsLauncher.launch(Manifest.permission.RECEIVE_SMS) },
+                    )
+
+                    PairingChecklistActionRow(
+                        title = "شنود اعلان برنامه‌های بانکی",
+                        subtitle = "پشتیبانی از اعلان اپ‌هایی مانند بلو و وب‌بانک",
+                        granted = diagnostics.notificationListenerEnabled,
+                        actionLabel = "باز کردن تنظیمات دسترسی اعلان‌ها",
+                        grantedLabel = "دسترسی خواندن اعلان بانکی فعال است",
+                        onClick = {
+                            context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+                        },
+                    )
+
+                    Button(
+                        onClick = { onStepChange(3) },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
                     ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Default.NotificationsActive, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("۲. دسترسی دریافت پیامک و اعلان", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            text = "برای تایید سریع پرداخت‌های کارت‌به‌کارت، برنامه فقط پیامک‌های جدید بانکی هنگام دریافت (RECEIVE_SMS) و اعلان اپلیکیشن‌های بانکی مجاز را به سرور ارسال می‌کند و هرگز به آرشیو پیامک‌ها دسترسی ندارد.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
-
-                        OutlinedButton(
-                            onClick = { smsLauncher.launch(Manifest.permission.RECEIVE_SMS) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                if (diagnostics.receiveSmsGranted) "✓ دسترسی دریافت پیامک فعال شد" else "اعطای دسترسی RECEIVE_SMS",
-                            )
-                        }
-
-                        OutlinedButton(
-                            onClick = {
-                                context.startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
-                            },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                        ) {
-                            Text(
-                                if (diagnostics.notificationListenerEnabled) "✓ دسترسی خواندن اعلان بانکی فعال است" else "باز کردن تنظیمات دسترسی اعلان‌ها",
-                            )
-                        }
-
-                        Button(
-                            onClick = { onStepChange(3) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                        ) {
-                            Text("مرحله بعد: تنظیم باتری پس‌زمینه")
-                        }
+                        Text("مرحله بعد: تنظیم باتری پس‌زمینه")
                     }
                 }
             }
 
             3 -> {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(Icons.Default.BatteryChargingFull, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
-                            Text("۳. معافیت از بهینه‌سازی باتری", style = MaterialTheme.typography.titleMedium)
-                        }
-                        Text(
-                            text = "برای اینکه سیستم‌عامل اندروید سرویس رله را در زمان قفل‌بودن صفحه متوقف نکند، برنامه را از بهینه‌سازی باتری مستثنی کنید (${uiState.oemGuidance.vendor.labelFa}).",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                ResidSectionCard {
+                    ResidSectionHeader(
+                        title = "۳. معافیت از بهینه‌سازی باتری",
+                        subtitle = "پایداری رله در پس‌زمینه • ${uiState.oemGuidance.vendor.labelFa}",
+                        icon = Icons.Rounded.BatteryChargingFull,
+                        iconTone = if (diagnostics.ignoringBatteryOptimizations) {
+                            ResidStatusTone.Success
+                        } else {
+                            ResidStatusTone.Warning
+                        },
+                    )
 
+                    Text(
+                        text = "برای اینکه سیستم‌عامل اندروید سرویس رله را در زمان قفل‌بودن صفحه متوقف نکند، برنامه را از بهینه‌سازی باتری مستثنی کنید (${uiState.oemGuidance.vendor.labelFa}).",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+
+                    PairingChecklistActionRow(
+                        title = "معافیت بهینه‌سازی باتری",
+                        subtitle = "جلوگیری از توقف سرویس هنگام قفل صفحه",
+                        granted = diagnostics.ignoringBatteryOptimizations,
+                        actionLabel = "غیرفعال‌سازی محدودیت باتری",
+                        grantedLabel = "معافیت باتری فعال است",
+                        onClick = {
+                            val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                data = Uri.parse("package:${context.packageName}")
+                            }
+                            context.startActivity(intent)
+                        },
+                    )
+
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                         OutlinedButton(
                             onClick = {
-                                val intent = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
                                     data = Uri.parse("package:${context.packageName}")
                                 }
                                 context.startActivity(intent)
                             },
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .heightIn(min = 48.dp),
                         ) {
-                            Text(
-                                if (diagnostics.ignoringBatteryOptimizations) "✓ معافیت باتری فعال است" else "غیرفعال‌سازی محدودیت باتری",
+                            Icon(
+                                imageVector = Icons.Rounded.Settings,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
                             )
+                            Spacer(Modifier.width(8.dp))
+                            Text("تنظیمات برنامه (Allow restricted settings اندروید ۱۳+)")
                         }
+                    }
 
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                            OutlinedButton(
-                                onClick = {
-                                    val intent = Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
-                                        data = Uri.parse("package:${context.packageName}")
-                                    }
-                                    context.startActivity(intent)
-                                },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 48.dp),
-                            ) {
-                                Text("تنظیمات برنامه (Allow restricted settings اندروید ۱۳+)")
-                            }
-                        }
-
-                        Button(
-                            onClick = { onStepChange(4) },
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 48.dp),
-                        ) {
-                            Text("ادامه و تکمیل راه‌اندازی")
-                        }
+                    Button(
+                        onClick = { onStepChange(4) },
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Text("ادامه و تکمیل راه‌اندازی")
                     }
                 }
             }
 
             else -> {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.primaryContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Row(
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Icon(
-                                Icons.Default.CheckCircle,
-                                contentDescription = "راه‌اندازی تکمیل شد",
-                                tint = MaterialTheme.colorScheme.primary,
-                            )
-                            Text(
-                                text = "دستگاه آماده پایش و ارسال پیامک‌ها است",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                        }
-                        Text(
-                            text = "سرویس پس‌زمینه رله با موفقیت فعال شد. تمام پیامک‌ها و اعلان‌های بانکی بدون پردازش محلی، به‌صورت رمزنگاری‌شده برای سرور ارسال می‌شوند.",
-                            style = MaterialTheme.typography.bodyMedium,
-                        )
+                ResidHeroBanner(
+                    title = "دستگاه آماده پایش و ارسال پیامک‌ها است",
+                    subtitle = "سرویس پس‌زمینه رله با موفقیت فعال شد. تمام پیامک‌ها و اعلان‌های بانکی بدون پردازش محلی، به‌صورت رمزنگاری‌شده برای سرور ارسال می‌شوند.",
+                    tone = ResidStatusTone.Success,
+                    icon = Icons.Rounded.CheckCircle,
+                    trailingPillText = "راه‌اندازی تکمیل",
+                    footer = {
                         Button(
                             onClick = onFinishOnboarding,
+                            shape = RoundedCornerShape(14.dp),
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .heightIn(min = 48.dp),
+                                .heightIn(min = 50.dp),
                         ) {
                             Text("ورود به صفحه وضعیت")
                         }
-                    }
-                }
+                    },
+                )
             }
         }
 
         OutlinedButton(
             onClick = onOpenDiagnostics,
+            shape = RoundedCornerShape(14.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
@@ -452,5 +481,63 @@ fun PairingScreen(
         }
 
         Spacer(modifier = Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun PairingChecklistActionRow(
+    title: String,
+    subtitle: String,
+    granted: Boolean,
+    actionLabel: String,
+    grantedLabel: String,
+    onClick: () -> Unit,
+) {
+    Surface(
+        shape = RoundedCornerShape(16.dp),
+        color = if (granted) ResidTheme.colors.successContainer else MaterialTheme.colorScheme.surfaceContainerLow,
+        border = BorderStroke(
+            width = 1.dp,
+            color = if (granted) ResidTheme.colors.successBorder else MaterialTheme.colorScheme.outlineVariant,
+        ),
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier.padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = title,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = subtitle,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                ResidStatusPill(
+                    text = if (granted) "فعال" else "نیازمند تایید",
+                    tone = if (granted) ResidStatusTone.Success else ResidStatusTone.Warning,
+                )
+            }
+            OutlinedButton(
+                onClick = onClick,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 44.dp),
+            ) {
+                Text(if (granted) "✓ $grantedLabel" else actionLabel)
+            }
+        }
     }
 }

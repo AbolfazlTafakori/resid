@@ -9,7 +9,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -81,17 +81,19 @@ export default function SenderProposalsPage() {
       <Card>
         <CardContent className="pt-5">
           <div className="mb-4 flex flex-wrap items-center gap-3">
-            <select
-              aria-label="فیلتر وضعیت پیشنهادها"
-              className="h-9 rounded-md border border-input bg-background px-3 text-xs"
-              value={status}
-              onChange={(e) => setStatus(e.target.value)}
-            >
-              <option value="pending">در انتظار بررسی</option>
-              <option value="approved">تاییدشده</option>
-              <option value="rejected">ردشده</option>
-              <option value="">همه</option>
-            </select>
+            <div className="w-44">
+              <Select
+                aria-label="فیلتر وضعیت پیشنهادها"
+                className="text-xs"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+              >
+                <option value="pending">در انتظار بررسی</option>
+                <option value="approved">تاییدشده</option>
+                <option value="rejected">ردشده</option>
+                <option value="">همه</option>
+              </Select>
+            </div>
           </div>
 
           {query.isLoading ? (

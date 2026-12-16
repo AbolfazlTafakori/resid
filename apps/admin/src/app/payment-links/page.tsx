@@ -11,7 +11,8 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { CopyButton } from '@/components/ui/copy-button';
-import { Input } from '@/components/ui/input';
+import { EmptyState } from '@/components/ui/empty-state';
+import { Input, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -25,7 +26,7 @@ import { bffFetch } from '@/lib/api-client';
 import {
   BANK_LABELS_FA,
   formatJalaliDateTime,
-  formatToman,
+  formatTomanParts,
   ORDER_STATUS_FA,
   toPersianDigits,
 } from '@/lib/format';
@@ -112,31 +113,32 @@ export default function PaymentLinksPage() {
                 setPage(1);
               }}
             />
-            <select
-              aria-label="فیلتر وضعیت لینک"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm"
-              value={status}
-              onChange={(e) => {
-                setStatus(e.target.value);
-                setPage(1);
-              }}
-            >
-              <option value="">همه وضعیت‌ها</option>
-              <option value="pending">در انتظار</option>
-              <option value="paid">پرداخت‌شده</option>
-              <option value="expired">منقضی</option>
-              <option value="cancelled">لغو شده</option>
-            </select>
+            <div className="w-44">
+              <Select
+                aria-label="فیلتر وضعیت لینک"
+                value={status}
+                onChange={(e) => {
+                  setStatus(e.target.value);
+                  setPage(1);
+                }}
+              >
+                <option value="">همه وضعیت‌ها</option>
+                <option value="pending">در انتظار</option>
+                <option value="paid">پرداخت‌شده</option>
+                <option value="expired">منقضی</option>
+                <option value="cancelled">لغو شده</option>
+              </Select>
+            </div>
           </div>
 
-          <div className="min-h-[680px]">
           {query.isLoading ? (
             <TableSkeleton rows={6} cols={8} />
           ) : items.length === 0 ? (
-            <div className="flex flex-col items-center justify-center py-12 text-center text-sm text-muted-foreground">
-              <Link2 className="mb-2 h-8 w-8 text-muted-foreground/60" />
-              <p>هیچ لینک پرداختی یافت نشد</p>
-            </div>
+            <EmptyState
+              icon={Link2}
+              title="هیچ لینک پرداختی یافت نشد"
+              description="با تغییر فیلترها یا ایجاد اولین لینک پرداخت از طریق API، موارد اینجا نمایش داده می‌شوند."
+            />
           ) : (
             <Table>
               <TableHeader>
@@ -154,40 +156,61 @@ export default function PaymentLinksPage() {
               <TableBody>
                 {items.map((item) => {
                   const linkUrl = `${checkoutOrigin}/p/${item.id}`;
+                  const toman = formatTomanParts(item.total_amount_rial);
                   return (
                     <TableRow key={item.id}>
-                      <TableCell className="text-xs tabular-nums">
+                      <TableCell className="whitespace-nowrap text-xs text-muted-foreground tabular-nums">
                         {formatJalaliDateTime(item.created_at)}
                       </TableCell>
                       <TableCell dir="ltr" className="text-end font-mono text-xs">
                         <div className="flex items-center justify-end gap-1">
-                          <Link href={`/payment-links/${item.id}`} className="text-emerald-700 hover:underline dark:text-emerald-400">
+                          <Link
+                            href={`/payment-links/${item.id}`}
+                            className="font-medium text-primary hover:underline"
+                          >
                             {item.id.slice(0, 12)}…
                           </Link>
-                          <CopyButton value={linkUrl} label="کپی آدرس" toastMessage="آدرس پرداخت کپی شد" size="icon" className="h-6 w-6" />
+                          <CopyButton
+                            value={linkUrl}
+                            label="کپی آدرس"
+                            toastMessage="آدرس پرداخت کپی شد"
+                            size="icon"
+                            className="h-6 w-6"
+                          />
                         </div>
                       </TableCell>
-                      <TableCell dir="ltr" className="text-end font-mono text-xs">
+                      <TableCell dir="ltr" className="whitespace-nowrap text-end font-mono text-xs font-medium">
                         {item.order_ref}
                       </TableCell>
-                      <TableCell className="text-xs">{item.merchant_name}</TableCell>
-                      <TableCell className="text-xs font-semibold tabular-nums">
-                        <div>{formatToman(item.total_amount_rial)}</div>
-                        <div className="text-[11px] font-normal text-muted-foreground">
-                          +{toPersianDigits(item.code)} ریال ({BANK_LABELS_FA[item.bank_code] ?? item.bank_code})
+                      <TableCell className="text-xs font-medium">{item.merchant_name}</TableCell>
+                      <TableCell className="text-xs tabular-nums">
+                        <div className="flex flex-wrap items-baseline gap-1">
+                          <span className="font-bold text-foreground">{toman.tomanNumber} تومان</span>
+                          {toman.remainderText && (
+                            <span className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
+                              {toman.remainderText}
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-0.5 text-[11px] text-muted-foreground">
+                          +{toPersianDigits(item.code)} ریال · {BANK_LABELS_FA[item.bank_code] ?? item.bank_code}
                         </div>
                       </TableCell>
                       <TableCell>
-                        <Badge variant={statusBadgeVariant(item.status)}>
+                        <Badge dot variant={statusBadgeVariant(item.status)}>
                           {ORDER_STATUS_FA[item.status] ?? item.status}
                         </Badge>
                       </TableCell>
                       <TableCell className="text-xs">
                         {item.paid_at ? (
                           <div>
-                            <div className="tabular-nums">{formatJalaliDateTime(item.paid_at)}</div>
+                            <div className="whitespace-nowrap tabular-nums">
+                              {formatJalaliDateTime(item.paid_at)}
+                            </div>
                             <div className="text-[11px] text-muted-foreground">
-                              {item.inbound_source ? (SOURCE_LABELS[item.inbound_source] ?? item.inbound_source) : '—'}
+                              {item.inbound_source
+                                ? (SOURCE_LABELS[item.inbound_source] ?? item.inbound_source)
+                                : '—'}
                             </div>
                           </div>
                         ) : item.viewed_at ? (
@@ -202,8 +225,13 @@ export default function PaymentLinksPage() {
                             <Link href={`/payment-links/${item.id}`}>جزئیات</Link>
                           </Button>
                           {checkoutOrigin && (
-                            <Button variant="ghost" size="icon" asChild>
-                              <a href={linkUrl} target="_blank" rel="noopener noreferrer" aria-label="باز کردن چک‌اوت">
+                            <Button variant="ghost" size="icon" className="h-8 w-8" asChild>
+                              <a
+                                href={linkUrl}
+                                target="_blank"
+                                rel="noopener noreferrer"
+                                aria-label="باز کردن چک‌اوت"
+                              >
                                 <ExternalLink className="h-3.5 w-3.5" />
                               </a>
                             </Button>
@@ -216,7 +244,6 @@ export default function PaymentLinksPage() {
               </TableBody>
             </Table>
           )}
-          </div>
 
           <PaginationControls
             page={page}

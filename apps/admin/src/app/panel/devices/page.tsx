@@ -11,7 +11,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -185,9 +185,8 @@ export default function MerchantDevicesPage() {
           >
             <div className="space-y-1.5">
               <Label htmlFor="md-card">کارت مقصد</Label>
-              <select
+              <Select
                 id="md-card"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
                 value={cardId || cards[0]?.id || ''}
                 onChange={(e) => setCardId(e.target.value)}
               >
@@ -196,7 +195,7 @@ export default function MerchantDevicesPage() {
                     {c.card_number_masked} ({c.bank_code})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="md-label">نام دستگاه</Label>
@@ -285,6 +284,7 @@ export default function MerchantDevicesPage() {
                     </TableCell>
                     <TableCell>
                       <Badge
+                        dot
                         variant={
                           d.health_status === 'online'
                             ? 'success'

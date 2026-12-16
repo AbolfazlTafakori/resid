@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -455,9 +455,8 @@ export default function BankPatternsPage() {
             <div className="grid gap-3 md:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="bp-bank">کد بانک</Label>
-                <select
+                <Select
                   id="bp-bank"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={bankCode}
                   onChange={(e) => {
                     const nextBank = e.target.value;
@@ -471,7 +470,7 @@ export default function BankPatternsPage() {
                       {label} ({code})
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="bp-priority">اولویت اجرا (کمتر = زودتر)</Label>
@@ -543,15 +542,15 @@ export default function BankPatternsPage() {
               </div>
               <div className="space-y-1 col-span-2 md:col-span-1">
                 <Label htmlFor="bp-unit" className="text-xs">پیش‌فرض</Label>
-                <select
+                <Select
                   id="bp-unit"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-2 text-xs"
+                  className="text-xs"
                   value={amountUnit}
                   onChange={(e) => setAmountUnit(e.target.value as 'rial' | 'toman')}
                 >
                   <option value="rial">ریال</option>
                   <option value="toman">تومان</option>
-                </select>
+                </Select>
               </div>
             </div>
 
@@ -682,22 +681,24 @@ export default function BankPatternsPage() {
       <Card className="mt-6">
         <CardHeader className="flex flex-wrap flex-row items-center justify-between gap-3">
           <CardTitle>الگوهای ثبت‌شده در پایگاه‌داده</CardTitle>
-          <select
-            aria-label="فیلتر بر اساس بانک"
-            className="h-8 rounded-md border border-input bg-background px-2.5 text-xs"
-            value={filterBank}
-            onChange={(e) => {
-              setFilterBank(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">همه بانک‌ها</option>
-            {Object.entries(BANK_LABELS_FA).map(([code, label]) => (
-              <option key={code} value={code}>
-                {label}
-              </option>
-            ))}
-          </select>
+          <div className="w-44">
+            <Select
+              aria-label="فیلتر بر اساس بانک"
+              className="h-8 text-xs"
+              value={filterBank}
+              onChange={(e) => {
+                setFilterBank(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">همه بانک‌ها</option>
+              {Object.entries(BANK_LABELS_FA).map(([code, label]) => (
+                <option key={code} value={code}>
+                  {label}
+                </option>
+              ))}
+            </Select>
+          </div>
         </CardHeader>
         <CardContent>
           {patternsQuery.isLoading ? (
@@ -824,9 +825,9 @@ export default function BankPatternsPage() {
           >
             <div className="space-y-1">
               <Label htmlFor="pkg-bank">کد بانک</Label>
-              <select
+              <Select
                 id="pkg-bank"
-                className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                className="text-xs"
                 value={pkgBankCode}
                 onChange={(e) => setPkgBankCode(e.target.value)}
               >
@@ -835,7 +836,7 @@ export default function BankPatternsPage() {
                     {label} ({code})
                   </option>
                 ))}
-              </select>
+              </Select>
             </div>
             <div className="space-y-1 md:col-span-2">
               <Label htmlFor="pkg-name">شناسه پکیج اندروید (Package ID)</Label>

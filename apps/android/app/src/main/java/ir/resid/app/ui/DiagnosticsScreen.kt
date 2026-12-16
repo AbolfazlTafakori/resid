@@ -11,29 +11,45 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.ContentCopy
-import androidx.compose.material.icons.filled.Share
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Cloud
+import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Info
+import androidx.compose.material.icons.rounded.PhoneAndroid
+import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.Terminal
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
+import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -41,9 +57,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -54,6 +75,7 @@ import ir.resid.app.data.net.CryptoUtils
 import ir.resid.app.oem.OemGuidance
 import ir.resid.app.oem.OemHelper
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun DiagnosticsScreen(
     diagnostics: DiagnosticsState,
@@ -90,80 +112,115 @@ fun DiagnosticsScreen(
         eventLogs.filter { logFilter == null || it.level == logFilter }.take(100)
     }
 
+    val readyCount = listOf(
+        diagnostics.receiveSmsGranted,
+        diagnostics.notificationListenerEnabled,
+        diagnostics.ignoringBatteryOptimizations,
+        diagnostics.exactAlarmAllowed,
+        Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || diagnostics.postNotifsGranted,
+    ).count { it }
+    val totalChecks = 5
+
     LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(16.dp),
+        modifier = Modifier.fillMaxSize(),
+        contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
         item {
-            Text(
-                text = "چک‌لیست دسترسی‌ها، پایداری و گزارش رویداد",
-                style = MaterialTheme.typography.headlineSmall,
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
+            ) {
+                Text(
+                    text = "سلامت، مجوزها و گزارش رویداد",
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f),
+                )
+                Spacer(Modifier.width(8.dp))
+                ResidStatusPill(
+                    text = "${CryptoUtils.toPersianDigits(readyCount.toString())} از ${CryptoUtils.toPersianDigits(totalChecks.toString())} آماده",
+                    tone = if (readyCount == totalChecks) ResidStatusTone.Success else ResidStatusTone.Warning,
+                )
+            }
         }
 
         if (devOverrideActive) {
             item {
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer,
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Row(
-                        modifier = Modifier.padding(14.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = "حالت HTTP توسعه‌دهنده فعال است (dev_override)",
-                                style = MaterialTheme.typography.titleSmall,
-                                color = MaterialTheme.colorScheme.error,
-                            )
-                            Text(
-                                text = "فقط برای گوشی تست مالک در شبکه محلی (LAN)؛ هرگز در دستگاه فروشگاه استفاده نکنید.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        }
-                    }
-                }
+                ResidHeroBanner(
+                    title = "حالت HTTP توسعه‌دهنده فعال است (dev_override)",
+                    subtitle = "فقط برای گوشی تست مالک در شبکه محلی (LAN)؛ هرگز در دستگاه فروشگاه استفاده نکنید.",
+                    tone = ResidStatusTone.Danger,
+                    icon = Icons.Rounded.WarningAmber,
+                    trailingPillText = "تست محلی",
+                )
             }
         }
 
         if (serverUrl.isNotBlank()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                ResidSectionCard(contentPadding = PaddingValues(14.dp)) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(14.dp),
+                        modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text("نشانی سرور API فعلی", style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                text = serverUrl,
-                                style = MaterialTheme.typography.bodySmall,
-                                fontFamily = FontFamily.Monospace,
-                            )
+                        Row(
+                            modifier = Modifier.weight(1f),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(10.dp),
+                                color = ResidTheme.colors.infoContainer,
+                                border = BorderStroke(1.dp, ResidTheme.colors.infoBorder),
+                                modifier = Modifier.size(34.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Cloud,
+                                        contentDescription = null,
+                                        tint = ResidTheme.colors.info,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = "نشانی سرور API فعلی",
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                                    Text(
+                                        text = serverUrl,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        fontFamily = FontFamily.Monospace,
+                                        color = MaterialTheme.colorScheme.onSurface,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                         }
+                        Spacer(Modifier.width(8.dp))
                         OutlinedButton(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                 cm?.setPrimaryClip(ClipData.newPlainText("Resid API URL", serverUrl))
                                 Toast.makeText(context, "نشانی سرور کپی شد", Toast.LENGTH_SHORT).show()
                             },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
                         ) {
-                            Icon(Icons.Default.ContentCopy, contentDescription = null)
-                            Text(" کپی")
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("کپی")
                         }
                     }
                 }
@@ -172,73 +229,81 @@ fun DiagnosticsScreen(
 
         // OEM Keep-Alive Guidance Card (D1)
         item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.tertiaryContainer,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
+            ResidSectionCard {
+                ResidSectionHeader(
+                    title = "بهینه‌سازی پایداری اختصاصی: ${oemGuidance.vendor.labelFa}",
+                    subtitle = "${oemGuidance.manufacturerRaw} ${oemGuidance.modelRaw}",
+                    icon = Icons.Rounded.PhoneAndroid,
+                    iconTone = ResidStatusTone.Warning,
+                )
+
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    oemGuidance.steps.forEachIndexed { idx, stepText ->
+                        Row(
+                            verticalAlignment = Alignment.Top,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .padding(top = 2.dp)
+                                    .size(20.dp)
+                                    .clip(CircleShape)
+                                    .background(ResidTheme.colors.warningContainer),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    text = CryptoUtils.toPersianDigits((idx + 1).toString()),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = ResidTheme.colors.onWarningContainer,
+                                )
+                            }
+                            Text(
+                                text = stepText,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurface,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = oemGuidance.deepLinkVerifiedNote,
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                Button(
+                    onClick = { OemHelper.openOemSettingsWithFallback(context) },
+                    shape = RoundedCornerShape(12.dp),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 48.dp),
                 ) {
-                    Text(
-                        text = "بهینه‌سازی پایداری اختصاصی گوشی: ${oemGuidance.vendor.labelFa}",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = "مدل شناسایی‌شده: ${oemGuidance.manufacturerRaw} ${oemGuidance.modelRaw}",
-                        style = MaterialTheme.typography.labelMedium,
-                    )
-                    oemGuidance.steps.forEach { stepText ->
-                        Text(text = stepText, style = MaterialTheme.typography.bodySmall)
-                    }
-                    Text(
-                        text = oemGuidance.deepLinkVerifiedNote,
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Button(
-                        onClick = { OemHelper.openOemSettingsWithFallback(context) },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .heightIn(min = 48.dp),
-                    ) {
-                        Text(oemGuidance.deepLinkLabel)
-                    }
+                    Text(oemGuidance.deepLinkLabel)
                 }
             }
         }
 
         item {
-            Card(
-                colors = CardDefaults.cardColors(
-                    containerColor = MaterialTheme.colorScheme.secondaryContainer,
-                ),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Text(
-                        text = "راهنمای مهم اندروید ۱۳ به بالا (نصب مستقیم APK)",
-                        style = MaterialTheme.typography.titleSmall,
-                    )
-                    Text(
-                        text = "اگر برنامه را خارج از فروشگاه نصب کرده‌اید، اندروید ۱۳+ دسترسی به اعلان‌ها و پیامک را به‌صورت پیش‌فرض محدود می‌کند. وارد «اطلاعات برنامه» شوید و از منوی سه‌نقطه بالا گزینه «Allow restricted settings» را فعال کنید.",
-                        style = MaterialTheme.typography.bodySmall,
-                    )
+            ResidHeroBanner(
+                title = "راهنمای مهم اندروید ۱۳ به بالا (نصب مستقیم APK)",
+                subtitle = "اگر برنامه را خارج از فروشگاه نصب کرده‌اید، اندروید ۱۳+ دسترسی به اعلان‌ها و پیامک را به‌صورت پیش‌فرض محدود می‌کند. وارد «اطلاعات برنامه» شوید و از منوی سه‌نقطه بالا گزینه «Allow restricted settings» را فعال کنید.",
+                tone = ResidStatusTone.Info,
+                icon = Icons.Rounded.Info,
+                footer = {
                     OutlinedButton(
                         onClick = { OemHelper.openAppDetailsFallback(context) },
+                        shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 48.dp),
+                            .heightIn(min = 46.dp),
                     ) {
                         Text("باز کردن صفحه اطلاعات برنامه")
                     }
-                }
-            }
+                },
+            )
         }
 
         item {
@@ -309,39 +374,49 @@ fun DiagnosticsScreen(
 
         // In-App Ring Buffer Event Log Viewer (D4)
         item {
-            Card(modifier = Modifier.fillMaxWidth()) {
-                Column(
-                    modifier = Modifier.padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Text(
-                            text = "لاگ رویدادهای داخلی (${CryptoUtils.toPersianDigits(eventLogs.size.toString())} / ۵۰۰)",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        OutlinedButton(onClick = { onExportLogs(logFilter) }) {
-                            Icon(Icons.Default.Share, contentDescription = null)
-                            Text(" ارسال فایل لاگ")
-                        }
-                    }
-
-                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf(
-                            null to "همه",
-                            "INFO" to "INFO",
-                            "WARN" to "WARN",
-                            "ERROR" to "ERROR",
-                        ).forEach { (level, labelText) ->
-                            FilterChip(
-                                selected = logFilter == level,
-                                onClick = { logFilter = level },
-                                label = { Text(labelText) },
+            ResidSectionCard {
+                ResidSectionHeader(
+                    title = "لاگ رویدادهای داخلی (${CryptoUtils.toPersianDigits(eventLogs.size.toString())} / ۵۰۰)",
+                    subtitle = "ثبت رخدادهای پایش، همگام‌سازی و سیم‌کارت",
+                    icon = Icons.Rounded.Terminal,
+                    iconTone = ResidStatusTone.Neutral,
+                    trailing = {
+                        OutlinedButton(
+                            onClick = { onExportLogs(logFilter) },
+                            shape = RoundedCornerShape(10.dp),
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.Share,
+                                contentDescription = null,
+                                modifier = Modifier.size(16.dp),
                             )
+                            Spacer(Modifier.width(6.dp))
+                            Text("خروجی لاگ")
                         }
+                    },
+                )
+
+                val chipColors = FilterChipDefaults.filterChipColors(
+                    selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
+                ) {
+                    listOf(
+                        null to "همه",
+                        "INFO" to "INFO",
+                        "WARN" to "WARN",
+                        "ERROR" to "ERROR",
+                    ).forEach { (level, labelText) ->
+                        FilterChip(
+                            selected = logFilter == level,
+                            onClick = { logFilter = level },
+                            colors = chipColors,
+                            label = { Text(labelText) },
+                        )
                     }
                 }
             }
@@ -349,48 +424,19 @@ fun DiagnosticsScreen(
 
         if (filteredLogs.isEmpty()) {
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
+                ResidSectionCard(
+                    containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                ) {
                     Text(
                         text = "هنوز رویدادی با این فیلتر ثبت نشده است.",
-                        modifier = Modifier.padding(14.dp),
                         style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                 }
             }
         } else {
             items(filteredLogs, key = { it.id }) { entry ->
-                val isError = entry.level == "ERROR"
-                val isWarn = entry.level == "WARN"
-                Card(
-                    colors = CardDefaults.cardColors(
-                        containerColor = when {
-                            isError -> MaterialTheme.colorScheme.errorContainer
-                            isWarn -> MaterialTheme.colorScheme.secondaryContainer
-                            else -> MaterialTheme.colorScheme.surface
-                        },
-                    ),
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Column(
-                        modifier = Modifier.padding(10.dp),
-                        verticalArrangement = Arrangement.spacedBy(2.dp),
-                    ) {
-                        Text(
-                            text = "[${entry.level}] ${entry.category} • ${CryptoUtils.formatRelativeSecondsFa(entry.tsMs)}",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = if (isError) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary,
-                        )
-                        Text(text = entry.message, style = MaterialTheme.typography.bodySmall)
-                        if (!entry.detail.isNullOrBlank()) {
-                            Text(
-                                text = entry.detail,
-                                style = MaterialTheme.typography.labelSmall,
-                                fontFamily = FontFamily.Monospace,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
-                    }
-                }
+                EventLogCard(entry = entry)
             }
         }
     }
@@ -409,36 +455,133 @@ private fun DiagnosticItemCard(
     } else {
         stringResource(R.string.cd_permission_missing)
     }
+    val tone = if (ok) ResidStatusTone.Success else ResidStatusTone.Danger
+    val accent = toneAccentColor(tone)
+    val badgeBg = if (ok) ResidTheme.colors.successContainer else ResidTheme.colors.dangerContainer
+    val badgeBorder = if (ok) ResidTheme.colors.successBorder else ResidTheme.colors.dangerBorder
 
-    Card(modifier = Modifier.fillMaxWidth()) {
-        Column(
-            modifier = Modifier.padding(14.dp),
-            verticalArrangement = Arrangement.spacedBy(8.dp),
+    ResidSectionCard(contentPadding = PaddingValues(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = badgeBg,
+                border = BorderStroke(1.dp, badgeBorder),
+                modifier = Modifier.size(34.dp),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (ok) Icons.Rounded.CheckCircle else Icons.Rounded.WarningAmber,
+                        contentDescription = statusDescription,
+                        tint = accent,
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            Text(
+                text = title,
+                color = MaterialTheme.colorScheme.onSurface,
+                style = MaterialTheme.typography.titleSmall,
+                modifier = Modifier.weight(1f),
+            )
+            ResidStatusPill(
+                text = if (ok) "فعال" else "نیازمند تنظیم",
+                tone = tone,
+                showDot = false,
+            )
+        }
+        Text(
+            text = description,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+        if (!ok) {
+            Button(
+                onClick = onAction,
+                shape = RoundedCornerShape(12.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(min = 46.dp),
+            ) {
+                Text(actionLabel)
+            }
+        }
+    }
+}
+
+@Composable
+private fun EventLogCard(entry: EventLogEntity) {
+    val (tone, bgColor, borderColor) = when (entry.level) {
+        "ERROR" -> Triple(
+            ResidStatusTone.Danger,
+            ResidTheme.colors.dangerContainer.copy(alpha = 0.45f),
+            ResidTheme.colors.dangerBorder,
+        )
+        "WARN" -> Triple(
+            ResidStatusTone.Warning,
+            ResidTheme.colors.warningContainer.copy(alpha = 0.45f),
+            ResidTheme.colors.warningBorder,
+        )
+        else -> Triple(
+            ResidStatusTone.Info,
+            MaterialTheme.colorScheme.surface,
+            MaterialTheme.colorScheme.outlineVariant,
+        )
+    }
+
+    ResidSectionCard(
+        containerColor = bgColor,
+        borderColor = borderColor,
+        contentPadding = PaddingValues(12.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = Modifier.weight(1f),
             ) {
-                Icon(
-                    imageVector = if (ok) Icons.Default.CheckCircle else Icons.Default.Warning,
-                    contentDescription = statusDescription,
-                    tint = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                )
+                ResidStatusPill(text = entry.level, tone = tone, showDot = false)
                 Text(
-                    text = title,
-                    color = if (ok) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                    style = MaterialTheme.typography.titleSmall,
+                    text = entry.category,
+                    style = MaterialTheme.typography.labelMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
                 )
             }
-            Text(text = description, style = MaterialTheme.typography.bodySmall)
-            if (!ok) {
-                Button(
-                    onClick = onAction,
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 48.dp),
-                ) {
-                    Text(actionLabel)
+            Text(
+                text = CryptoUtils.formatRelativeSecondsFa(entry.tsMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        Text(
+            text = entry.message,
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurface,
+        )
+        if (!entry.detail.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerLow,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    Text(
+                        text = entry.detail,
+                        style = MaterialTheme.typography.labelSmall,
+                        fontFamily = FontFamily.Monospace,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(8.dp),
+                    )
                 }
             }
         }

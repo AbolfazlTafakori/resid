@@ -10,7 +10,7 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -135,34 +135,38 @@ export default function MerchantInboundPage() {
     >
       <Card className="mb-6">
         <CardContent className="flex flex-wrap items-center gap-3 pt-5">
-          <select
-            aria-label="فیلتر وضعیت پیام"
-            className="h-9 rounded-md border border-input bg-background px-3 text-xs"
-            value={matchStatus}
-            onChange={(e) => {
-              setMatchStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">همه وضعیت‌ها</option>
-            <option value="matched">تطبیق‌یافته</option>
-            <option value="unmatched">تطبیق‌نشده</option>
-            <option value="ignored">نادیده‌گرفته‌شده</option>
-            <option value="invalid">نامعتبر</option>
-          </select>
-          <select
-            aria-label="فیلتر منبع"
-            className="h-9 rounded-md border border-input bg-background px-3 text-xs"
-            value={source}
-            onChange={(e) => {
-              setSource(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">SMS و اعلان اپ</option>
-            <option value="sms">فقط SMS</option>
-            <option value="notification">فقط اعلان اپ</option>
-          </select>
+          <div className="w-40">
+            <Select
+              aria-label="فیلتر وضعیت پیام"
+              className="text-xs"
+              value={matchStatus}
+              onChange={(e) => {
+                setMatchStatus(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">همه وضعیت‌ها</option>
+              <option value="matched">تطبیق‌یافته</option>
+              <option value="unmatched">تطبیق‌نشده</option>
+              <option value="ignored">نادیده‌گرفته‌شده</option>
+              <option value="invalid">نامعتبر</option>
+            </Select>
+          </div>
+          <div className="w-40">
+            <Select
+              aria-label="فیلتر منبع"
+              className="text-xs"
+              value={source}
+              onChange={(e) => {
+                setSource(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">SMS و اعلان اپ</option>
+              <option value="sms">فقط SMS</option>
+              <option value="notification">فقط اعلان اپ</option>
+            </Select>
+          </div>
           <Input
             placeholder="جستجو در فرستنده یا متن..."
             value={search}
@@ -184,9 +188,9 @@ export default function MerchantInboundPage() {
             <div className="grid gap-3 md:grid-cols-3">
               <div className="space-y-1">
                 <Label htmlFor="prop-bank">بانک</Label>
-                <select
+                <Select
                   id="prop-bank"
-                  className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                  className="text-xs"
                   value={proposalDraft.bankCode}
                   onChange={(e) =>
                     setProposalDraft((prev) => (prev ? { ...prev, bankCode: e.target.value } : prev))
@@ -197,7 +201,7 @@ export default function MerchantInboundPage() {
                       {b.bank_name_fa}
                     </option>
                   ))}
-                </select>
+                </Select>
               </div>
               <div className="space-y-1">
                 <Label htmlFor="prop-sender">سرشماره یا پکیج</Label>

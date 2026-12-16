@@ -58,7 +58,7 @@ export function CommandPalette({
   if (!open) return null;
 
   return (
-    <div className="fixed inset-0 z-50 flex items-start justify-center bg-black/60 pt-[14vh] backdrop-blur-[2px]">
+    <div className="fixed inset-0 z-50 flex items-start justify-center bg-slate-950/60 pt-[14vh] backdrop-blur-[3px]">
       <div
         role="presentation"
         className="fixed inset-0"
@@ -67,7 +67,7 @@ export function CommandPalette({
       <Command
         dir="rtl"
         label="پالت دستورات سریع"
-        className="relative z-10 w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-xl border bg-popover text-popover-foreground shadow-2xl"
+        className="relative z-10 w-[calc(100%-2rem)] max-w-xl overflow-hidden rounded-2xl border border-border/90 bg-popover text-popover-foreground shadow-elevated"
       >
         <div className="flex items-center gap-2 border-b px-3.5">
           <Search className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />

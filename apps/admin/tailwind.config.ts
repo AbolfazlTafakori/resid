@@ -7,6 +7,19 @@ const config: Config = {
     extend: {
       fontFamily: {
         sans: ['var(--font-vazirmatn)', 'Tahoma', 'system-ui', 'sans-serif'],
+        mono: [
+          'ui-monospace',
+          'SFMono-Regular',
+          'Menlo',
+          'Monaco',
+          'Consolas',
+          'Liberation Mono',
+          'monospace',
+        ],
+      },
+      boxShadow: {
+        card: 'var(--shadow-card)',
+        elevated: 'var(--shadow-elevated)',
       },
       colors: {
         border: 'hsl(var(--border))',

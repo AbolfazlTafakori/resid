@@ -36,16 +36,17 @@ import { usePathname, useRouter } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { useMerchantScope } from '@/components/merchant-scope';
+import { useTheme } from '@/components/theme-provider';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Select } from '@/components/ui/input';
+import { BffApiError, bffFetch } from '@/lib/api-client';
+import { cn, formatRelativeTimeFa, toPersianDigits } from '@/lib/format';
 
 const CommandPalette = dynamic(
   () => import('@/components/command-palette').then((m) => m.CommandPalette),
   { ssr: false },
 );
-import { useTheme } from '@/components/theme-provider';
-import { Badge } from '@/components/ui/badge';
-import { Button } from '@/components/ui/button';
-import { BffApiError, bffFetch } from '@/lib/api-client';
-import { cn, formatRelativeTimeFa, toPersianDigits } from '@/lib/format';
 
 interface MeResponse {
   user: {
@@ -84,21 +85,48 @@ interface AlertsResponse {
   unread_count: number;
 }
 
-const NAV_ITEMS = [
-  { href: '/dashboard', label: 'داشبورد', icon: LayoutDashboard },
-  { href: '/orders', label: 'سفارش‌ها', icon: ShoppingBag },
-  { href: '/payment-links', label: 'لینک‌های پرداخت', icon: Link2 },
-  { href: '/unmatched', label: 'صف مغایرت‌ها', icon: AlertTriangle, badgeKey: 'unmatched' as const },
-  { href: '/inbound', label: 'پیامک‌های دریافتی', icon: MessageSquare },
-  { href: '/sender-proposals', label: 'پیشنهاد سرشماره', icon: ListChecks },
-  { href: '/webhooks', label: 'وب‌هوک‌ها و رویدادها', icon: Webhook },
-  { href: '/bank-patterns', label: 'الگوها و بانک‌ها', icon: Regex },
-  { href: '/devices', label: 'سلامت دستگاه‌ها', icon: Smartphone, badgeKey: 'devices' as const },
-  { href: '/releases', label: 'انتشار اپلیکیشن', icon: Download },
-  { href: '/merchants', label: 'فروشندگان', icon: Store },
-  { href: '/plans', label: 'پلن‌ها و تعرفه', icon: Layers },
-  { href: '/settlement', label: 'گزارش تسویه', icon: Receipt },
-  { href: '/audit', label: 'گزارش ممیزی', icon: FileText },
+interface NavItem {
+  href: string;
+  label: string;
+  icon: React.ComponentType<{ className?: string }>;
+  badgeKey?: 'unmatched' | 'devices';
+}
+
+const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
+  {
+    title: 'نمای کلی',
+    items: [
+      { href: '/dashboard', label: 'داشبورد', icon: LayoutDashboard },
+      { href: '/orders', label: 'سفارش‌ها', icon: ShoppingBag },
+      { href: '/payment-links', label: 'لینک‌های پرداخت', icon: Link2 },
+    ],
+  },
+  {
+    title: 'عملیات و پایش',
+    items: [
+      { href: '/unmatched', label: 'صف مغایرت‌ها', icon: AlertTriangle, badgeKey: 'unmatched' },
+      { href: '/inbound', label: 'پیامک‌های دریافتی', icon: MessageSquare },
+      { href: '/sender-proposals', label: 'پیشنهاد سرشماره', icon: ListChecks },
+      { href: '/webhooks', label: 'وب‌هوک‌ها و رویدادها', icon: Webhook },
+    ],
+  },
+  {
+    title: 'زیرساخت و دستگاه‌ها',
+    items: [
+      { href: '/bank-patterns', label: 'الگوها و بانک‌ها', icon: Regex },
+      { href: '/devices', label: 'سلامت دستگاه‌ها', icon: Smartphone, badgeKey: 'devices' },
+      { href: '/releases', label: 'انتشار اپلیکیشن', icon: Download },
+    ],
+  },
+  {
+    title: 'فروشندگان و مالی',
+    items: [
+      { href: '/merchants', label: 'فروشندگان', icon: Store },
+      { href: '/plans', label: 'پلن‌ها و تعرفه', icon: Layers },
+      { href: '/settlement', label: 'گزارش تسویه', icon: Receipt },
+      { href: '/audit', label: 'گزارش ممیزی', icon: FileText },
+    ],
+  },
 ];
 
 const SEGMENT_LABELS: Record<string, string> = {
@@ -124,7 +152,7 @@ const SEGMENT_LABELS: Record<string, string> = {
 };
 
 const ROLE_FA: Record<string, string> = {
-  owner: 'مالک',
+  owner: 'مالک سامانه',
   admin: 'مدیر',
   support: 'پشتیبان',
 };
@@ -285,18 +313,15 @@ export function AdminShell({
   if (meQuery.data?.user.role === 'merchant') {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background p-6">
-        <div className="max-w-md rounded-2xl border bg-card p-6 text-center shadow-sm">
+        <div className="max-w-md rounded-2xl border bg-card p-6 text-center shadow-card">
           <h1 className="text-lg font-bold text-foreground">دسترسی محدود به مالک سامانه</h1>
           <p className="mt-2 text-xs leading-relaxed text-muted-foreground">
             حساب شما از نوع پذیرنده است و اجازه ورود به بخش مدیریت کل را ندارد.
           </p>
           <div className="mt-5 flex justify-center gap-2">
-            <Link
-              href="/panel"
-              className="inline-flex h-9 items-center rounded-md bg-primary px-4 text-xs font-medium text-primary-foreground"
-            >
-              رفتن به پنل پذیرنده
-            </Link>
+            <Button size="sm" asChild>
+              <Link href="/panel">رفتن به پنل پذیرنده</Link>
+            </Button>
             <Button type="button" variant="outline" size="sm" onClick={handleLogout}>
               خروج
             </Button>
@@ -313,20 +338,26 @@ export function AdminShell({
       : 0;
   const activeMembership =
     memberships.find((m) => m.merchantId === merchantId) ?? memberships[0];
+  const userInitial = (meQuery.data?.user.email.slice(0, 1) || 'R').toUpperCase();
 
   const renderSidebarBody = (isMobile: boolean) => {
     const iconOnly = !isMobile && collapsed;
     return (
-      <div className="flex h-full flex-col">
-        <div className={cn('flex h-14 items-center border-b px-4', iconOnly ? 'justify-center px-2' : 'justify-between')}>
+      <div className="flex h-full flex-col bg-card">
+        <div
+          className={cn(
+            'flex h-14 items-center border-b border-border/75 px-4',
+            iconOnly ? 'justify-center px-2' : 'justify-between',
+          )}
+        >
           <Link href="/dashboard" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary text-primary-foreground shadow-sm">
+            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-white shadow-sm ring-1 ring-white/15">
               <Activity className="h-4 w-4" aria-hidden="true" />
             </div>
             {!iconOnly && (
               <div className="truncate">
                 <p className="text-sm font-bold tracking-tight text-foreground">درگاه رسید</p>
-                <p className="text-[11px] text-muted-foreground">کارت‌به‌کارت خودکار</p>
+                <p className="text-[11px] text-muted-foreground">مدیریت هوشمند کارت‌به‌کارت</p>
               </div>
             )}
           </Link>
@@ -344,16 +375,19 @@ export function AdminShell({
         </div>
 
         {!iconOnly && memberships.length > 0 && (
-          <div className="border-b px-3 py-3">
-            <label htmlFor={isMobile ? 'merchant-switch-mobile' : 'merchant-switch'} className="mb-1 block text-[11px] font-medium text-muted-foreground">
+          <div className="border-b border-border/70 px-3 py-3">
+            <label
+              htmlFor={isMobile ? 'merchant-switch-mobile' : 'merchant-switch'}
+              className="mb-1.5 block text-[11px] font-medium text-muted-foreground"
+            >
               {meQuery.data?.tenancy_mode === 'single' ? 'فروشگاه فعال' : 'فیلتر فروشنده'}
             </label>
-            <select
+            <Select
               id={isMobile ? 'merchant-switch-mobile' : 'merchant-switch'}
               value={merchantId}
               disabled={meQuery.data?.tenancy_mode === 'single' && memberships.length === 1}
               onChange={(e) => setMerchantId(e.target.value)}
-              className="h-8 w-full rounded-md border border-input bg-background px-2.5 text-xs font-medium text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring disabled:opacity-80"
+              className="h-8 text-xs"
             >
               {meQuery.data?.tenancy_mode !== 'single' && (
                 <option value="">همه فروشندگان ({toPersianDigits(memberships.length)})</option>
@@ -363,73 +397,99 @@ export function AdminShell({
                   {m.merchantName}
                 </option>
               ))}
-            </select>
+            </Select>
           </div>
         )}
 
-        <nav aria-label="ناوبری اصلی" className="flex-1 space-y-1 overflow-y-auto p-2.5">
-          {NAV_ITEMS.map((item) => {
-            const Icon = item.icon;
-            const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                title={iconOnly ? item.label : undefined}
-                aria-current={active ? 'page' : undefined}
-                className={cn(
-                  'group flex items-center gap-3 rounded-md px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
-                  iconOnly && 'justify-center px-2',
-                  active
-                    ? 'bg-accent text-accent-foreground shadow-sm'
-                    : 'text-muted-foreground hover:bg-muted hover:text-foreground',
-                )}
-              >
-                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-                {!iconOnly && <span className="flex-1 truncate">{item.label}</span>}
-                {!iconOnly && item.badgeKey === 'unmatched' && unmatchedCount > 0 && (
-                  <Badge variant="warning" className="px-1.5 py-0 text-[11px] tabular-nums">
-                    {toPersianDigits(unmatchedCount)}
-                  </Badge>
-                )}
-                {!iconOnly && item.badgeKey === 'devices' && offlineDevices > 0 && (
-                  <span
-                    className="h-2 w-2 rounded-full bg-amber-500"
-                    title={`${toPersianDigits(offlineDevices)} دستگاه آفلاین یا ناپایدار`}
-                  />
-                )}
-              </Link>
-            );
-          })}
-        </nav>
-
-        <div className="border-t p-3 space-y-2">
-          {!iconOnly && (
-            <div className="rounded-md bg-muted/50 px-2.5 py-2 text-xs">
-              <div className="flex items-center justify-between gap-2">
-                <p dir="ltr" className="truncate font-mono text-[11px] text-foreground">
-                  {meQuery.data?.user.email ?? '...'}
-                </p>
-                {meQuery.data?.user.totp_enabled && (
-                  <ShieldCheck className="h-3.5 w-3.5 shrink-0 text-primary" aria-label="ورود دو مرحله‌ای فعال" />
-                )}
-              </div>
-              {activeMembership && (
-                <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  نقش: {ROLE_FA[activeMembership.role] ?? activeMembership.role}
+        <nav aria-label="ناوبری اصلی" className="flex-1 space-y-4 overflow-y-auto px-2.5 py-3">
+          {NAV_GROUPS.map((group) => (
+            <div key={group.title} className="space-y-1">
+              {!iconOnly && (
+                <p className="px-3 pb-0.5 text-[10px] font-semibold tracking-wide text-muted-foreground/80">
+                  {group.title}
                 </p>
               )}
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    title={iconOnly ? item.label : undefined}
+                    aria-current={active ? 'page' : undefined}
+                    className={cn(
+                      'group relative flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                      iconOnly && 'justify-center px-2',
+                      active
+                        ? 'bg-primary/10 text-primary font-semibold shadow-[inset_0_0_0_1px_hsl(var(--primary)/0.16)]'
+                        : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',
+                    )}
+                  >
+                    <Icon
+                      className={cn(
+                        'h-4 w-4 shrink-0 transition-colors',
+                        active ? 'text-primary' : 'text-muted-foreground group-hover:text-foreground',
+                      )}
+                      aria-hidden="true"
+                    />
+                    {!iconOnly && <span className="flex-1 truncate">{item.label}</span>}
+                    {!iconOnly && item.badgeKey === 'unmatched' && unmatchedCount > 0 && (
+                      <Badge variant="warning" className="px-1.5 py-0 text-[10px] tabular-nums">
+                        {toPersianDigits(unmatchedCount)}
+                      </Badge>
+                    )}
+                    {!iconOnly && item.badgeKey === 'devices' && offlineDevices > 0 && (
+                      <span
+                        className="h-2 w-2 rounded-full bg-amber-500 ring-2 ring-amber-500/25"
+                        title={`${toPersianDigits(offlineDevices)} دستگاه آفلاین یا ناپایدار`}
+                      />
+                    )}
+                  </Link>
+                );
+              })}
+            </div>
+          ))}
+        </nav>
+
+        <div className="space-y-2 border-t border-border/75 p-3">
+          {!iconOnly && (
+            <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/40 px-2.5 py-2 text-xs">
+              <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 font-mono text-xs font-bold text-primary">
+                {userInitial}
+              </div>
+              <div className="min-w-0 flex-1">
+                <div className="flex items-center justify-between gap-1.5">
+                  <p dir="ltr" className="truncate font-mono text-[11px] font-medium text-foreground">
+                    {meQuery.data?.user.email ?? '...'}
+                  </p>
+                  {meQuery.data?.user.totp_enabled && (
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 shrink-0 text-primary"
+                      aria-label="ورود دو مرحله‌ای فعال"
+                    />
+                  )}
+                </div>
+                {activeMembership && (
+                  <p className="mt-0.5 text-[10px] text-muted-foreground">
+                    {ROLE_FA[activeMembership.role] ?? activeMembership.role}
+                  </p>
+                )}
+              </div>
             </div>
           )}
           <Button
             variant="outline"
             size="sm"
             aria-label="خروج از حساب کاربری"
-            className={cn('w-full justify-start text-xs', iconOnly && 'justify-center px-0')}
+            className={cn(
+              'w-full justify-start text-xs text-muted-foreground hover:text-destructive hover:border-destructive/35 hover:bg-destructive/5',
+              iconOnly && 'justify-center px-0',
+            )}
             onClick={handleLogout}
           >
             <LogOut className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            {!iconOnly && <span>خروج</span>}
+            {!iconOnly && <span>خروج از حساب</span>}
           </Button>
         </div>
       </div>
@@ -441,8 +501,8 @@ export function AdminShell({
       {/* Desktop Collapsible Sidebar */}
       <aside
         className={cn(
-          'hidden shrink-0 border-e bg-card transition-[width] duration-200 lg:flex lg:flex-col',
-          collapsed ? 'w-16' : 'w-[260px]',
+          'hidden shrink-0 border-e border-border/80 bg-card transition-[width] duration-200 lg:flex lg:flex-col',
+          collapsed ? 'w-[68px]' : 'w-[264px]',
         )}
       >
         {renderSidebarBody(false)}
@@ -451,10 +511,12 @@ export function AdminShell({
       {/* Mobile Drawer */}
       {mobileOpen && (
         <div className="fixed inset-0 z-50 flex lg:hidden">
-          <div className="w-[260px] border-e bg-card shadow-xl">{renderSidebarBody(true)}</div>
+          <div className="w-[268px] border-e border-border bg-card shadow-elevated">
+            {renderSidebarBody(true)}
+          </div>
           <div
             role="presentation"
-            className="flex-1 bg-black/50 backdrop-blur-[1px]"
+            className="flex-1 bg-slate-950/50 backdrop-blur-[2px]"
             onClick={() => setMobileOpen(false)}
           />
         </div>
@@ -462,7 +524,7 @@ export function AdminShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar 56px */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b bg-card/95 px-4 backdrop-blur md:px-6">
+        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border/75 bg-card/85 px-4 backdrop-blur-md md:px-6">
           <div className="flex min-w-0 items-center gap-2">
             <Button
               type="button"
@@ -478,21 +540,24 @@ export function AdminShell({
               type="button"
               variant="ghost"
               size="icon"
-              className="hidden lg:inline-flex"
+              className="hidden h-8 w-8 text-muted-foreground hover:text-foreground lg:inline-flex"
               aria-label={collapsed ? 'گشودن منوی کناری' : 'جمع کردن منوی کناری'}
               onClick={toggleCollapsed}
             >
               {collapsed ? <ChevronsLeft className="h-4 w-4" /> : <ChevronsRight className="h-4 w-4" />}
             </Button>
 
-            <nav aria-label="مسیر صفحه" className="hidden min-w-0 items-center gap-1 text-xs text-muted-foreground sm:flex">
+            <nav
+              aria-label="مسیر صفحه"
+              className="hidden min-w-0 items-center gap-1.5 text-xs text-muted-foreground sm:flex"
+            >
               {breadcrumbs.map((bc, idx) => (
                 <React.Fragment key={bc.href}>
-                  {idx > 0 && <ChevronLeft className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />}
+                  {idx > 0 && <ChevronLeft className="h-3.5 w-3.5 shrink-0 opacity-60" aria-hidden="true" />}
                   {idx === breadcrumbs.length - 1 ? (
-                    <span className="truncate font-medium text-foreground">{bc.label}</span>
+                    <span className="truncate font-semibold text-foreground">{bc.label}</span>
                   ) : (
-                    <Link href={bc.href} className="truncate hover:text-foreground">
+                    <Link href={bc.href} className="truncate transition-colors hover:text-foreground">
                       {bc.label}
                     </Link>
                   )}
@@ -508,11 +573,14 @@ export function AdminShell({
               size="sm"
               onClick={() => setPaletteOpen(true)}
               title="جستجو و دستورات سریع (Ctrl+K)"
-              className="h-8 gap-2 whitespace-nowrap px-2.5 text-xs text-muted-foreground"
+              className="h-8 gap-2 whitespace-nowrap border-border/80 bg-muted/40 px-2.5 text-xs text-muted-foreground hover:bg-muted/80"
             >
               <Search className="h-3.5 w-3.5" aria-hidden="true" />
               <span className="hidden md:inline">جستجو و دستورات...</span>
-              <kbd dir="ltr" className="hidden rounded border bg-muted px-1.5 py-0.5 font-mono text-[10px] sm:inline">
+              <kbd
+                dir="ltr"
+                className="hidden rounded border border-border/80 bg-background px-1.5 py-0.5 font-mono text-[10px] text-muted-foreground sm:inline"
+              >
                 Ctrl+K
               </kbd>
             </Button>
@@ -526,19 +594,19 @@ export function AdminShell({
                 aria-label="هشدارهای عملیاتی سیستم"
                 aria-expanded={alertsOpen}
                 onClick={() => setAlertsOpen((prev) => !prev)}
-                className="relative h-8 w-8"
+                className="relative h-8 w-8 rounded-lg border border-transparent hover:border-border/70"
               >
                 <Bell className="h-4 w-4" aria-hidden="true" />
                 {(alertsQuery.data?.unread_count ?? 0) > 0 && (
-                  <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground tabular-nums">
+                  <span className="absolute -end-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-destructive px-1 text-[10px] font-bold text-destructive-foreground shadow-sm tabular-nums">
                     {toPersianDigits(alertsQuery.data?.unread_count ?? 0)}
                   </span>
                 )}
               </Button>
 
               {alertsOpen && (
-                <div className="absolute end-0 top-10 z-50 w-80 sm:w-96 rounded-xl border bg-card p-3 shadow-xl">
-                  <div className="mb-2 flex items-center justify-between border-b pb-2">
+                <div className="absolute end-0 top-10 z-50 w-80 rounded-2xl border border-border/90 bg-popover p-3.5 text-popover-foreground shadow-elevated sm:w-96">
+                  <div className="mb-2.5 flex items-center justify-between border-b border-border/70 pb-2.5">
                     <span className="text-xs font-bold text-foreground">مرکز هشدارهای عملیاتی</span>
                     {(alertsQuery.data?.unread_count ?? 0) > 0 && (
                       <Button
@@ -554,22 +622,26 @@ export function AdminShell({
                     )}
                   </div>
                   {(alertsQuery.data?.items ?? []).length === 0 ? (
-                    <p className="py-6 text-center text-xs text-muted-foreground">
-                      هشداری ثبت نشده است.
-                    </p>
+                    <div className="py-8 text-center">
+                      <Bell className="mx-auto mb-2 h-6 w-6 text-muted-foreground/50" aria-hidden="true" />
+                      <p className="text-xs text-muted-foreground">هشدار فعالی ثبت نشده است.</p>
+                    </div>
                   ) : (
                     <div className="max-h-80 space-y-2 overflow-y-auto">
                       {(alertsQuery.data?.items ?? []).map((al) => (
                         <div
                           key={al.id}
                           className={cn(
-                            'rounded-lg border p-2.5 text-xs transition-colors',
-                            !al.read_at ? 'bg-accent/50 border-primary/30' : 'bg-background',
+                            'rounded-xl border p-3 text-xs transition-colors',
+                            !al.read_at
+                              ? 'border-primary/30 bg-primary/5'
+                              : 'border-border/70 bg-background/60',
                           )}
                         >
                           <div className="flex items-start justify-between gap-2">
                             <div className="flex items-center gap-1.5">
                               <Badge
+                                dot
                                 variant={
                                   al.severity === 'critical'
                                     ? 'destructive'
@@ -587,17 +659,17 @@ export function AdminShell({
                               </Badge>
                               <span className="font-semibold text-foreground">{al.title}</span>
                             </div>
-                            <span className="shrink-0 text-[10px] text-muted-foreground">
+                            <span className="shrink-0 text-[10px] text-muted-foreground tabular-nums">
                               {formatRelativeTimeFa(al.created_at)}
                             </span>
                           </div>
-                          <p className="mt-1 leading-relaxed text-muted-foreground">{al.message}</p>
+                          <p className="mt-1.5 leading-relaxed text-muted-foreground">{al.message}</p>
                           {!al.read_at && (
-                            <div className="mt-1.5 flex justify-end">
+                            <div className="mt-2 flex justify-end">
                               <button
                                 type="button"
                                 onClick={() => markAlertReadMutation.mutate(al.id)}
-                                className="text-[11px] font-medium text-primary hover:underline"
+                                className="text-[11px] font-semibold text-primary hover:underline"
                               >
                                 علامت به‌عنوان خوانده‌شده
                               </button>
@@ -618,7 +690,7 @@ export function AdminShell({
               onClick={toggleTheme}
               aria-label={resolvedTheme === 'dark' ? 'تغییر به تم روشن' : 'تغییر به تم تیره'}
               title={resolvedTheme === 'dark' ? 'تم روشن' : 'تم تیره'}
-              className="h-8 w-8"
+              className="h-8 w-8 rounded-lg border border-transparent hover:border-border/70"
             >
               {resolvedTheme === 'dark' ? (
                 <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
@@ -629,13 +701,15 @@ export function AdminShell({
           </div>
         </header>
 
-        <main id="main-content" tabIndex={-1} className="flex-1 p-4 md:p-6 focus:outline-none">
-          <div className="mb-6 flex flex-wrap items-start justify-between gap-3">
-            <div>
-              <h1 className="text-lg font-bold tracking-tight text-foreground md:text-xl">
+        <main id="main-content" tabIndex={-1} className="mx-auto w-full max-w-[1440px] flex-1 p-4 md:p-6 focus:outline-none">
+          <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-border/60 pb-5">
+            <div className="min-w-0">
+              <h1 className="text-lg font-bold tracking-tight text-foreground md:text-[22px]">
                 {title}
               </h1>
-              {subtitle && <p className="mt-1 text-xs text-muted-foreground">{subtitle}</p>}
+              {subtitle && (
+                <p className="mt-1 text-xs leading-relaxed text-muted-foreground">{subtitle}</p>
+              )}
             </div>
             {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
           </div>

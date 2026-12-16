@@ -156,17 +156,33 @@ export default function AppReleasesPage() {
                 </p>
               </div>
 
-              <div className="space-y-1">
+              <div className="space-y-1.5">
                 <Label htmlFor="rel-apk">فایل APK امضاشده (.apk)</Label>
-                <input
-                  ref={fileInputRef}
-                  id="rel-apk"
-                  type="file"
-                  accept=".apk,application/vnd.android.package-archive"
-                  required
-                  onChange={(e) => setApkFile(e.target.files?.[0] ?? null)}
-                  className="block w-full rounded-md border border-input bg-background px-3 py-2 text-xs file:me-3 file:rounded file:border-0 file:bg-primary/10 file:px-2.5 file:py-1 file:text-xs file:font-medium file:text-primary"
-                />
+                <label
+                  htmlFor="rel-apk"
+                  className="flex cursor-pointer items-center justify-between gap-3 rounded-xl border border-dashed border-input bg-muted/30 px-3.5 py-3 text-xs transition-colors hover:border-primary/60 hover:bg-muted/50"
+                >
+                  <div className="flex min-w-0 items-center gap-2.5">
+                    <span className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-primary/12 px-2.5 py-1.5 font-semibold text-primary">
+                      <Upload className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>انتخاب فایل APK</span>
+                    </span>
+                    <span className="truncate text-muted-foreground">
+                      {apkFile
+                        ? `${apkFile.name} (${toPersianDigits((apkFile.size / (1024 * 1024)).toFixed(2))} MB)`
+                        : 'هنوز فایلی انتخاب نشده است'}
+                    </span>
+                  </div>
+                  <input
+                    ref={fileInputRef}
+                    id="rel-apk"
+                    type="file"
+                    accept=".apk,application/vnd.android.package-archive"
+                    required
+                    onChange={(e) => setApkFile(e.target.files?.[0] ?? null)}
+                    className="sr-only"
+                  />
+                </label>
               </div>
 
               <div className="space-y-1">
@@ -229,7 +245,7 @@ export default function AppReleasesPage() {
                 <TableBody>
                   {items.map((rel) => (
                     <TableRow key={rel.id}>
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <div className="font-mono text-xs font-bold" dir="ltr">
                           v{rel.version_name} ({rel.version_code})
                         </div>
@@ -237,10 +253,10 @@ export default function AppReleasesPage() {
                           {formatJalaliDateTime(rel.published_at)}
                         </div>
                       </TableCell>
-                      <TableCell className="tabular-nums text-xs">
+                      <TableCell className="whitespace-nowrap tabular-nums text-xs">
                         {toPersianDigits(rel.min_supported_version_code)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell className="whitespace-nowrap">
                         <div className="flex items-center gap-1">
                           <code dir="ltr" className="font-mono text-[11px] text-muted-foreground">
                             {rel.sha256.slice(0, 12)}…
@@ -248,12 +264,12 @@ export default function AppReleasesPage() {
                           <CopyButton value={rel.sha256} label="کپی هش SHA-256" toastMessage="هش SHA-256 کپی شد" />
                         </div>
                       </TableCell>
-                      <TableCell className="tabular-nums text-xs">
+                      <TableCell className="whitespace-nowrap tabular-nums text-xs">
                         {toPersianDigits((rel.file_size_bytes / (1024 * 1024)).toFixed(2))} MB
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">
-                          <Badge variant={rel.active ? 'success' : 'secondary'}>
+                          <Badge dot variant={rel.active ? 'success' : 'secondary'}>
                             {rel.active ? 'فعال' : 'غیرفعال'}
                           </Badge>
                           {rel.force && (

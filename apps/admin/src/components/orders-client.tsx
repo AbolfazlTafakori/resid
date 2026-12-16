@@ -26,7 +26,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { JalaliDateRangePicker } from '@/components/ui/jalali-date-range-picker';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
@@ -48,7 +48,7 @@ import {
   cn,
   formatJalaliDateTime,
   formatRial,
-  formatToman,
+  formatTomanParts,
   jalaliStringToUtcRange,
   normalizeInputDigits,
   ORDER_STATUS_FA,
@@ -80,14 +80,14 @@ interface MeMembershipResponse {
 }
 
 const STATUS_CHIPS = [
-  { value: '', label: 'همه' },
-  { value: 'pending', label: 'در انتظار' },
-  { value: 'paid_review', label: 'نیازمند بررسی' },
-  { value: 'paid', label: 'پرداخت‌شده' },
-  { value: 'cooling', label: 'کول‌داون' },
-  { value: 'expired', label: 'منقضی' },
-  { value: 'cancelled', label: 'لغوشده' },
-  { value: 'reversed', label: 'برگشت‌خورده' },
+  { value: '', label: 'همه', dot: 'bg-slate-400' },
+  { value: 'pending', label: 'در انتظار', dot: 'bg-amber-500' },
+  { value: 'paid_review', label: 'نیازمند بررسی', dot: 'bg-orange-500' },
+  { value: 'paid', label: 'پرداخت‌شده', dot: 'bg-emerald-500' },
+  { value: 'cooling', label: 'کول‌داون', dot: 'bg-sky-500' },
+  { value: 'expired', label: 'منقضی', dot: 'bg-slate-400' },
+  { value: 'cancelled', label: 'لغوشده', dot: 'bg-red-500' },
+  { value: 'reversed', label: 'برگشت‌خورده', dot: 'bg-red-600' },
 ];
 
 const features = tableFeatures({
@@ -208,7 +208,7 @@ function OrdersContent() {
           cell: (info) => {
             const val = info.getValue();
             return (
-              <Badge variant={STATUS_VARIANT[val] ?? 'secondary'}>
+              <Badge dot variant={STATUS_VARIANT[val] ?? 'secondary'}>
                 {ORDER_STATUS_FA[val] ?? val}
               </Badge>
             );
@@ -216,14 +216,24 @@ function OrdersContent() {
         }),
         columnHelper.accessor('total_amount_rial', {
           header: 'مبلغ نهایی (قابل واریز)',
-          cell: (info) => (
-            <div>
-              <p className="font-semibold tabular-nums">{formatToman(info.getValue())}</p>
-              <p className="text-[11px] text-muted-foreground tabular-nums">
-                {formatRial(info.getValue())} (کد +{toPersianDigits(info.row.original.code)})
-              </p>
-            </div>
-          ),
+          cell: (info) => {
+            const toman = formatTomanParts(info.getValue());
+            return (
+              <div className="tabular-nums">
+                <div className="flex flex-wrap items-baseline gap-1.5">
+                  <span className="font-bold text-foreground">{toman.tomanNumber} تومان</span>
+                  {toman.remainderText && (
+                    <span className="rounded bg-muted px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                      {toman.remainderText}
+                    </span>
+                  )}
+                </div>
+                <p className="mt-0.5 text-[11px] text-muted-foreground">
+                  {formatRial(info.getValue())} (کد +{toPersianDigits(info.row.original.code)})
+                </p>
+              </div>
+            );
+          },
         }),
         columnHelper.accessor('card_number_masked', {
           header: 'کارت مقصد',
@@ -298,19 +308,21 @@ function OrdersContent() {
       subtitle="جستجو، فیلتر بر اساس تاریخ شمسی و بازه مبلغ، و بررسی وضعیت تایید تراکنش‌ها"
       actions={
         <div className="flex items-center gap-2">
-          <select
-            aria-label="تعداد ردیف در صفحه"
-            className="h-8 rounded-md border border-input bg-card px-2.5 text-xs"
-            value={limit}
-            onChange={(e) => {
-              setLimit(Number(e.target.value));
-              setPage(1);
-            }}
-          >
-            <option value={25}>{toPersianDigits(25)} ردیف</option>
-            <option value={50}>{toPersianDigits(50)} ردیف</option>
-            <option value={100}>{toPersianDigits(100)} ردیف</option>
-          </select>
+          <div className="w-28">
+            <Select
+              aria-label="تعداد ردیف در صفحه"
+              className="h-8 text-xs"
+              value={limit}
+              onChange={(e) => {
+                setLimit(Number(e.target.value));
+                setPage(1);
+              }}
+            >
+              <option value={25}>{toPersianDigits(25)} ردیف</option>
+              <option value={50}>{toPersianDigits(50)} ردیف</option>
+              <option value={100}>{toPersianDigits(100)} ردیف</option>
+            </Select>
+          </div>
           {hasFilters && (
             <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
@@ -335,13 +347,20 @@ function OrdersContent() {
                     setPage(1);
                   }}
                   className={cn(
-                    'rounded-full border px-3 py-1 text-xs font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
                       ? 'border-primary bg-primary text-primary-foreground shadow-sm'
-                      : 'border-border bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground',
+                      : 'border-border/80 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground',
                   )}
                 >
-                  {chip.label}
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'h-1.5 w-1.5 rounded-full',
+                      active ? 'bg-primary-foreground' : chip.dot,
+                    )}
+                  />
+                  <span>{chip.label}</span>
                 </button>
               );
             })}
@@ -359,9 +378,8 @@ function OrdersContent() {
               }}
             />
 
-            <select
+            <Select
               aria-label="فیلتر بر اساس کارت بانکی"
-              className="h-9 rounded-md border border-input bg-background px-3 text-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
               value={cardId}
               onChange={(e) => {
                 setCardId(e.target.value);
@@ -374,7 +392,7 @@ function OrdersContent() {
                   {c.card_number_masked} ({c.bank_code})
                 </option>
               ))}
-            </select>
+            </Select>
 
             <Input
               dir={minAmountRial ? 'ltr' : 'rtl'}
@@ -447,11 +465,11 @@ function OrdersContent() {
                   <span dir="ltr" className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
                     {item.merchant_order_ref}
                   </span>
-                  <Badge variant={STATUS_VARIANT[item.status] ?? 'secondary'}>
+                  <Badge dot variant={STATUS_VARIANT[item.status] ?? 'secondary'}>
                     {ORDER_STATUS_FA[item.status] ?? item.status}
                   </Badge>
                   <span className="font-semibold tabular-nums">
-                    {formatToman(item.total_amount_rial)}
+                    {formatTomanParts(item.total_amount_rial).tomanNumber} تومان
                   </span>
                   <span className="text-xs text-muted-foreground tabular-nums">
                     {formatJalaliDateTime(item.reserved_at)}

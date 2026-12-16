@@ -36,7 +36,9 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
+import { Select } from '@/components/ui/input';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { StatCard } from '@/components/ui/stat-card';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   cn,
@@ -202,49 +204,54 @@ export default function DevicesHealthGridPage() {
             <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
             <span>بروزرسانی</span>
           </Button>
-          <select
-            aria-label="فیلتر وضعیت دستگاه"
-            className="h-8 rounded-md border border-input bg-background px-3 text-xs"
-            value={status}
-            onChange={(e) => {
-              setStatus(e.target.value);
-              setPage(1);
-            }}
-          >
-            <option value="">همه دستگاه‌ها</option>
-            <option value="active">فعال</option>
-            <option value="pending">در انتظار جفت‌سازی</option>
-            <option value="disabled">غیرفعال</option>
-          </select>
+          <div className="w-40">
+            <Select
+              aria-label="فیلتر وضعیت دستگاه"
+              className="h-8 text-xs"
+              value={status}
+              onChange={(e) => {
+                setStatus(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="">همه دستگاه‌ها</option>
+              <option value="active">فعال</option>
+              <option value="pending">در انتظار جفت‌سازی</option>
+              <option value="disabled">غیرفعال</option>
+            </Select>
+          </div>
         </div>
       }
     >
       {/* Fleet Summary Strip */}
-      <div className="mb-6 grid gap-3 sm:grid-cols-3">
-        <Card>
-          <CardContent className="flex items-center justify-between pt-5">
-            <span className="text-xs text-muted-foreground">دستگاه‌های آنلاین</span>
-            <Badge variant="success" className="tabular-nums">
-              {toPersianDigits(onlineCount)} از {toPersianDigits(devices.length)}
-            </Badge>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center justify-between pt-5">
-            <span className="text-xs text-muted-foreground">آفلاین یا دارای تاخیر</span>
-            <Badge variant={offlineOrStaleCount > 0 ? 'destructive' : 'secondary'} className="tabular-nums">
-              {toPersianDigits(offlineOrStaleCount)} دستگاه
-            </Badge>
-          </CardContent>
-        </Card>
-        <Card>
-          <CardContent className="flex items-center justify-between pt-5">
-            <span className="text-xs text-muted-foreground">فاقد دسترسی اعلان بانکی</span>
-            <Badge variant={noNotifCount > 0 ? 'warning' : 'secondary'} className="tabular-nums">
-              {toPersianDigits(noNotifCount)} دستگاه
-            </Badge>
-          </CardContent>
-        </Card>
+      <div className="mb-6 grid gap-4 sm:grid-cols-3">
+        <StatCard
+          title="دستگاه‌های آنلاین"
+          value={toPersianDigits(onlineCount)}
+          unit={`از ${toPersianDigits(devices.length)}`}
+          sub="متصل و در حال ارسال ضربان منظم"
+          icon={Smartphone}
+          tone="emerald"
+          loading={query.isLoading}
+        />
+        <StatCard
+          title="آفلاین یا دارای تاخیر"
+          value={toPersianDigits(offlineOrStaleCount)}
+          unit="دستگاه"
+          sub="نیازمند بررسی اتصال اینترنت یا باتری"
+          icon={AlertTriangle}
+          tone={offlineOrStaleCount > 0 ? 'rose' : 'slate'}
+          loading={query.isLoading}
+        />
+        <StatCard
+          title="فاقد دسترسی اعلان بانکی"
+          value={toPersianDigits(noNotifCount)}
+          unit="دستگاه"
+          sub="دسترسی Notification Listener غیرفعال است"
+          icon={BellOff}
+          tone={noNotifCount > 0 ? 'amber' : 'slate'}
+          loading={query.isLoading}
+        />
       </div>
 
       {query.isLoading ? (
@@ -269,11 +276,11 @@ export default function DevicesHealthGridPage() {
               <Card
                 key={d.id}
                 className={cn(
-                  'transition-shadow hover:shadow-md',
-                  isAlert && 'border-destructive/40',
+                  'flex flex-col justify-between transition-all hover:shadow-elevated',
+                  isAlert && 'border-destructive/45',
                 )}
               >
-                <CardHeader className="flex flex-row items-start justify-between gap-2 pb-3">
+                <CardHeader className="flex flex-row items-start justify-between gap-2 border-b border-border/60 pb-3.5">
                   <div className="min-w-0">
                     <div className="flex items-center gap-2">
                       <span className="relative flex h-2.5 w-2.5 shrink-0">
@@ -295,11 +302,12 @@ export default function DevicesHealthGridPage() {
                       </span>
                       <CardTitle className="truncate">{d.label}</CardTitle>
                     </div>
-                    <p className="mt-1 truncate text-xs text-muted-foreground">
+                    <p className="mt-1 truncate text-[11px] text-muted-foreground">
                       {d.merchant_name ?? '—'} {d.sim_label ? `· ${d.sim_label}` : ''}
                     </p>
                   </div>
                   <Badge
+                    dot
                     variant={
                       d.health_status === 'online'
                         ? 'success'
@@ -314,39 +322,41 @@ export default function DevicesHealthGridPage() {
                   </Badge>
                 </CardHeader>
 
-                <CardContent className="space-y-2.5 text-xs">
-                  <div className="flex items-center justify-between">
+                <CardContent className="space-y-3 pt-4 text-xs">
+                  <div className="flex items-center justify-between rounded-lg border border-border/60 bg-muted/30 px-2.5 py-2">
                     <span className="text-muted-foreground">کارت متصل:</span>
                     <span>
-                      <span dir="ltr" className="font-mono font-medium">{d.card_number_masked ?? '—'}</span>{' '}
-                      <span className="text-muted-foreground">({d.bank_code ?? '—'})</span>
+                      <span dir="ltr" className="font-mono font-semibold text-foreground">
+                        {d.card_number_masked ?? '—'}
+                      </span>{' '}
+                      <span className="text-[11px] text-muted-foreground">({d.bank_code ?? '—'})</span>
                     </span>
                   </div>
 
                   {hardwareLabel && (
                     <div className="flex items-center justify-between text-muted-foreground">
-                      <span className="flex items-center gap-1">
+                      <span className="flex items-center gap-1.5">
                         <Cpu className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>مدل / اندروید:</span>
+                        <span>سخت‌افزار:</span>
                       </span>
-                      <span dir="ltr" className="truncate font-mono text-foreground">
-                        {hardwareLabel} {d.android_version ? `(Android ${d.android_version})` : ''}
+                      <span dir="ltr" className="truncate font-mono text-[11px] font-medium text-foreground">
+                        {hardwareLabel} {d.android_version ? `· Android ${d.android_version}` : ''}
                       </span>
                     </div>
                   )}
 
                   {/* Battery progress bar */}
-                  <div className="space-y-1">
+                  <div className="space-y-1.5">
                     <div className="flex items-center justify-between">
-                      <span className="flex items-center gap-1 text-muted-foreground">
+                      <span className="flex items-center gap-1.5 text-muted-foreground">
                         {lowBattery ? (
                           <BatteryWarning className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
                         ) : (
                           <Battery className="h-3.5 w-3.5" aria-hidden="true" />
                         )}
-                        <span>باتری</span>
+                        <span>سطح باتری</span>
                       </span>
-                      <span className={cn('font-medium tabular-nums', lowBattery && 'text-destructive')}>
+                      <span className={cn('font-semibold tabular-nums', lowBattery && 'text-destructive')}>
                         {d.battery !== null ? `${toPersianDigits(d.battery)}٪` : 'نامشخص'}
                       </span>
                     </div>
@@ -367,18 +377,18 @@ export default function DevicesHealthGridPage() {
                     )}
                   </div>
 
-                  <div className="grid grid-cols-2 gap-2 pt-0.5">
-                    <div className="flex items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1.5">
-                      <Wifi className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      <span className="truncate">{d.network ?? '—'}</span>
+                  <div className="grid grid-cols-2 gap-2">
+                    <div className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-2">
+                      <Wifi className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
+                      <span className="truncate font-medium">{d.network ?? '—'}</span>
                     </div>
-                    <div className="flex items-center gap-1.5 rounded-md bg-muted/50 px-2 py-1.5">
+                    <div className="flex items-center gap-1.5 rounded-lg border border-border/60 bg-muted/40 px-2.5 py-2">
                       {d.notif_access ? (
-                        <Bell className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                        <Bell className="h-3.5 w-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
                       ) : (
-                        <BellOff className="h-3.5 w-3.5 text-destructive" aria-hidden="true" />
+                        <BellOff className="h-3.5 w-3.5 shrink-0 text-destructive" aria-hidden="true" />
                       )}
-                      <span className={d.notif_access ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive'}>
+                      <span className={cn('font-medium', d.notif_access ? 'text-emerald-700 dark:text-emerald-300' : 'text-destructive')}>
                         {d.notif_access ? 'اعلان فعال' : 'اعلان غیرفعال'}
                       </span>
                     </div>
@@ -409,52 +419,54 @@ export default function DevicesHealthGridPage() {
                     {d.dev_override && (
                       <Badge variant="warning" className="gap-1 text-[10px]">
                         <AlertTriangle className="h-3 w-3" aria-hidden="true" />
-                        <span>HTTP توسعه‌دهنده (فقط تست مالک)</span>
+                        <span>HTTP توسعه‌دهنده</span>
                       </Badge>
                     )}
                   </div>
 
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>آخرین ضربان / پیامک:</span>
-                    <span className="tabular-nums text-foreground">
-                      <span title={formatJalaliDateTime(d.last_heartbeat_at)}>
-                        {formatRelativeTimeFa(d.last_heartbeat_at)}
+                  <div className="space-y-1.5 border-t border-border/60 pt-2.5 text-[11px]">
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span>آخرین ضربان / پیامک:</span>
+                      <span className="tabular-nums font-medium text-foreground">
+                        <span title={formatJalaliDateTime(d.last_heartbeat_at)}>
+                          {formatRelativeTimeFa(d.last_heartbeat_at)}
+                        </span>
+                        {' / '}
+                        <span title={formatJalaliDateTime(d.last_sms_at)}>
+                          {formatRelativeTimeFa(d.last_sms_at)}
+                        </span>
                       </span>
-                      {' / '}
-                      <span title={formatJalaliDateTime(d.last_sms_at)}>
-                        {formatRelativeTimeFa(d.last_sms_at)}
-                      </span>
-                    </span>
-                  </div>
+                    </div>
 
-                  <div className="flex items-center justify-between text-muted-foreground">
-                    <span>صف آفلاین / نسخه:</span>
-                    <span className="tabular-nums">
-                      {d.queue_depth !== null && d.queue_depth !== undefined
-                        ? `${toPersianDigits(d.queue_depth)} در صف`
-                        : '—'}{' '}
-                      ·{' '}
-                      <span dir="ltr" className="font-mono">
-                        {d.app_version ?? '—'}
-                        {d.version_code ? ` (${d.version_code})` : ''}
+                    <div className="flex items-center justify-between text-muted-foreground">
+                      <span>صف آفلاین / نسخه:</span>
+                      <span className="tabular-nums">
+                        {d.queue_depth !== null && d.queue_depth !== undefined
+                          ? `${toPersianDigits(d.queue_depth)} در صف`
+                          : '—'}{' '}
+                        ·{' '}
+                        <span dir="ltr" className="font-mono text-foreground">
+                          {d.app_version ?? '—'}
+                          {d.version_code ? ` (${d.version_code})` : ''}
+                        </span>
                       </span>
-                    </span>
+                    </div>
                   </div>
 
                   {d.status === 'pending' && (
-                    <div className="flex items-center justify-between rounded-md border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
+                    <div className="flex items-center justify-between rounded-lg border border-amber-300 bg-amber-50 px-2.5 py-1.5 text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
                       <span>وضعیت کد جفت‌سازی:</span>
-                      <span className="font-medium">
-                        {d.has_active_pairing_code ? 'فعال (اعتبار ۱۰ دقیقه)' : 'منقضی — نیاز به صدور مجدد'}
+                      <span className="font-semibold">
+                        {d.has_active_pairing_code ? 'فعال (۱۰ دقیقه)' : 'منقضی'}
                       </span>
                     </div>
                   )}
 
-                  <div className="flex flex-wrap items-center gap-2 pt-2 border-t">
+                  <div className="grid grid-cols-2 gap-1.5 border-t border-border/60 pt-3">
                     <Button
                       type="button"
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       onClick={() => setDetailDevice(d)}
                       aria-label={`جزئیات کامل ${d.label}`}
                     >
@@ -464,7 +476,7 @@ export default function DevicesHealthGridPage() {
                     <Button
                       type="button"
                       size="sm"
-                      variant="ghost"
+                      variant="outline"
                       disabled={copyingBundleId === d.id}
                       onClick={() => void handleCopyDiagnosticBundle(d)}
                       aria-label={`کپی بسته عیب‌یابی ${d.label}`}
@@ -475,8 +487,7 @@ export default function DevicesHealthGridPage() {
                     <Button
                       type="button"
                       size="sm"
-                      variant={d.status === 'disabled' ? 'default' : 'outline'}
-                      className="flex-1"
+                      variant={d.status === 'disabled' ? 'default' : 'secondary'}
                       onClick={() => setPendingToggle(d)}
                     >
                       {d.status === 'disabled' ? 'فعال‌سازی' : 'غیرفعال‌سازی'}

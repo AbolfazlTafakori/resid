@@ -5,7 +5,7 @@ import {
   CheckCircle2,
   ChevronDown,
   ChevronUp,
-  Clock,
+  CreditCard,
   RefreshCw,
   Send,
   XCircle,
@@ -26,6 +26,7 @@ import {
   formatJalaliDateTime,
   formatRial,
   formatToman,
+  formatTomanParts,
   INBOUND_STATUS_FA,
   ORDER_STATUS_FA,
   toPersianDigits,
@@ -243,26 +244,37 @@ export default function OrderDetailPage() {
               </CardHeader>
               <CardContent>
                 <ol className="grid gap-3 md:grid-cols-5">
-                  {fiveSteps.map((step) => (
+                  {fiveSteps.map((step, idx) => (
                     <li
                       key={step.key}
                       className={cn(
-                        'rounded-lg border p-3 text-xs transition-colors',
+                        'relative flex flex-col justify-between rounded-xl border p-3.5 text-xs transition-colors',
                         step.done
-                          ? 'border-emerald-300 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/30'
-                          : 'border-border bg-muted/20',
+                          ? 'border-emerald-300/90 bg-emerald-50/70 dark:border-emerald-800/70 dark:bg-emerald-950/30'
+                          : 'border-border/75 bg-muted/25',
                       )}
                     >
-                      <div className="flex items-center gap-1.5 font-semibold">
-                        {step.done ? (
-                          <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
-                        ) : (
-                          <Clock className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                        )}
-                        <span>{step.title}</span>
+                      <div>
+                        <div className="flex items-center gap-2 font-semibold text-foreground">
+                          <span
+                            className={cn(
+                              'flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[10px] font-bold',
+                              step.done
+                                ? 'bg-emerald-600 text-white'
+                                : 'bg-muted text-muted-foreground',
+                            )}
+                          >
+                            {step.done ? (
+                              <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            ) : (
+                              toPersianDigits(idx + 1)
+                            )}
+                          </span>
+                          <span className="leading-snug">{step.title.replace(/^\d+\.\s*/, '')}</span>
+                        </div>
+                        <p className="mt-2 leading-relaxed text-muted-foreground">{step.detail}</p>
                       </div>
-                      <p className="mt-1.5 text-muted-foreground">{step.detail}</p>
-                      <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                      <p className="mt-2.5 border-t border-border/50 pt-2 text-[11px] text-muted-foreground tabular-nums">
                         {step.at ? formatJalaliDateTime(step.at) : '—'}
                       </p>
                     </li>
@@ -274,17 +286,21 @@ export default function OrderDetailPage() {
             <div className="grid gap-6 lg:grid-cols-3">
               {/* Payment Summary Card */}
               <Card>
-                <CardHeader>
-                  <CardTitle>اطلاعات پرداخت و کارت</CardTitle>
+                <CardHeader className="pb-3">
+                  <CardTitle className="flex items-center gap-2">
+                    <CreditCard className="h-4 w-4 text-primary" aria-hidden="true" />
+                    <span>اطلاعات پرداخت و کارت</span>
+                  </CardTitle>
                 </CardHeader>
-                <CardContent className="space-y-3 text-sm">
+                <CardContent className="space-y-3.5 text-xs">
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">وضعیت:</span>
                     <Badge
+                      dot
                       variant={
                         o.status === 'paid'
                           ? 'success'
-                          : o.status === 'pending'
+                          : o.status === 'pending' || o.status === 'paid_review'
                             ? 'warning'
                             : 'destructive'
                       }
@@ -294,35 +310,71 @@ export default function OrderDetailPage() {
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">مبلغ پایه:</span>
-                    <span className="tabular-nums">{formatToman(o.base_amount_rial)}</span>
+                    <span className="font-medium tabular-nums">{formatToman(o.base_amount_rial)}</span>
                   </div>
                   <div className="flex items-center justify-between">
                     <span className="text-muted-foreground">کد یکتا:</span>
-                    <span className="font-mono tabular-nums">+{toPersianDigits(o.code)} ریال</span>
+                    <span className="font-semibold text-foreground tabular-nums">
+                      +{toPersianDigits(o.code)} ریال
+                    </span>
                   </div>
-                  <div className="flex items-center justify-between border-t pt-2 font-semibold">
-                    <span>مبلغ نهایی قابل واریز:</span>
-                    <span className="text-primary tabular-nums">{formatToman(o.total_amount_rial)}</span>
-                  </div>
-                  <div className="text-xs text-muted-foreground text-end tabular-nums">
-                    {formatRial(o.total_amount_rial)}
-                  </div>
-                  <div className="border-t pt-2 space-y-1.5 text-xs">
+
+                  {(() => {
+                    const totalParts = formatTomanParts(o.total_amount_rial);
+                    return (
+                      <div className="rounded-xl border border-primary/25 bg-primary/5 p-3.5">
+                        <div className="text-[11px] font-medium text-muted-foreground">
+                          مبلغ نهایی قابل واریز
+                        </div>
+                        <div className="mt-1 flex flex-wrap items-baseline justify-between gap-2 tabular-nums">
+                          <div className="flex items-baseline gap-1.5">
+                            <span className="text-xl font-extrabold text-primary">
+                              {totalParts.tomanNumber}
+                            </span>
+                            <span className="text-xs font-semibold text-foreground">تومان</span>
+                            {totalParts.remainderText && (
+                              <span className="rounded bg-background/80 px-1.5 py-0.5 text-[10px] font-medium text-muted-foreground">
+                                {totalParts.remainderText}
+                              </span>
+                            )}
+                          </div>
+                          <span className="text-[11px] text-muted-foreground">
+                            {formatRial(o.total_amount_rial)}
+                          </span>
+                        </div>
+                      </div>
+                    );
+                  })()}
+
+                  <div className="space-y-2 rounded-xl border border-border/75 bg-muted/30 p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">کارت مقصد:</span>
-                      <span dir="ltr" className="font-mono">{o.card_number_masked ?? '—'}</span>
+                      <span dir="ltr" className="font-mono font-semibold text-foreground">
+                        {o.card_number_masked ?? '—'}
+                      </span>
                     </div>
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">دارنده کارت:</span>
-                      <span>{o.owner_name ?? '—'}</span>
+                      <span className="font-medium text-foreground">{o.owner_name ?? '—'}</span>
                     </div>
                     {o.sheba && (
                       <div className="flex items-center justify-between gap-2">
                         <span className="text-muted-foreground">شبا:</span>
-                        <span dir="ltr" className="truncate font-mono">{o.sheba}</span>
+                        <div className="flex min-w-0 items-center gap-1">
+                          <span dir="ltr" className="truncate font-mono text-[11px] text-foreground">
+                            {o.sheba}
+                          </span>
+                          <CopyButton
+                            value={o.sheba}
+                            label="کپی شبا"
+                            toastMessage="شماره شبا کپی شد"
+                            size="icon"
+                            className="h-6 w-6"
+                          />
+                        </div>
                       </div>
                     )}
-                    <div className="flex items-center justify-between">
+                    <div className="flex items-center justify-between border-t border-border/50 pt-2">
                       <span className="text-muted-foreground">انقضای رزرو:</span>
                       <span className="tabular-nums">{formatJalaliDateTime(o.expires_at)}</span>
                     </div>

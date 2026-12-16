@@ -49,13 +49,14 @@ export function BankLauncherSheet({
       role="dialog"
       aria-modal="true"
       aria-labelledby="bank-sheet-title"
-      className="fixed inset-0 z-50 flex items-end justify-center bg-black/55 sm:items-center sm:p-4"
+      className="fixed inset-0 z-50 flex items-end justify-center bg-slate-950/60 backdrop-blur-[2px] sm:items-center sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-[420px] rounded-t-2xl border bg-card p-5 text-card-foreground shadow-xl sm:rounded-2xl"
+        className="w-full max-w-[436px] rounded-t-3xl border border-border/90 bg-card p-5 text-card-foreground shadow-2xl sm:rounded-2xl"
         onClick={(e) => e.stopPropagation()}
       >
+        <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" aria-hidden="true" />
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
             <BankLogo bankCode={bankCode} size={32} />

@@ -34,7 +34,7 @@ import {
   cn,
   formatJalaliDateTime,
   formatRial,
-  formatToman,
+  formatTomanParts,
   ORDER_STATUS_FA,
   toPersianDigits,
 } from '@/lib/format';
@@ -63,14 +63,14 @@ interface OrderDetailResponse {
 }
 
 const STATUS_CHIPS = [
-  { value: '', label: 'همه' },
-  { value: 'pending', label: 'در انتظار' },
-  { value: 'paid_review', label: 'نیازمند بررسی' },
-  { value: 'paid', label: 'پرداخت‌شده' },
-  { value: 'cooling', label: 'کول‌داون' },
-  { value: 'expired', label: 'منقضی' },
-  { value: 'cancelled', label: 'لغوشده' },
-  { value: 'reversed', label: 'برگشت‌خورده' },
+  { value: '', label: 'همه', dot: 'bg-slate-400' },
+  { value: 'pending', label: 'در انتظار', dot: 'bg-amber-500' },
+  { value: 'paid_review', label: 'نیازمند بررسی', dot: 'bg-orange-500' },
+  { value: 'paid', label: 'پرداخت‌شده', dot: 'bg-emerald-500' },
+  { value: 'cooling', label: 'کول‌داون', dot: 'bg-sky-500' },
+  { value: 'expired', label: 'منقضی', dot: 'bg-slate-400' },
+  { value: 'cancelled', label: 'لغوشده', dot: 'bg-red-500' },
+  { value: 'reversed', label: 'برگشت‌خورده', dot: 'bg-red-600' },
 ];
 
 const STATUS_BADGE: Record<string, 'success' | 'warning' | 'destructive' | 'secondary' | 'info'> = {
@@ -157,13 +157,20 @@ export default function MerchantOrdersPage() {
                   setPage(1);
                 }}
                 className={cn(
-                  'rounded-full border px-3 py-1 text-xs font-medium transition-colors',
+                  'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all',
                   status === c.value
-                    ? 'border-primary bg-primary text-primary-foreground'
-                    : 'border-border bg-background hover:bg-muted',
+                    ? 'border-primary bg-primary text-primary-foreground shadow-sm'
+                    : 'border-border/80 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground',
                 )}
               >
-                {c.label}
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    'h-1.5 w-1.5 rounded-full',
+                    status === c.value ? 'bg-primary-foreground' : c.dot,
+                  )}
+                />
+                <span>{c.label}</span>
               </button>
             ))}
           </div>
@@ -215,15 +222,29 @@ export default function MerchantOrdersPage() {
                         {o.merchant_order_ref}
                       </TableCell>
                       <TableCell className="tabular-nums text-xs">
-                        <div className="font-semibold">{formatToman(o.total_amount_rial)}</div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {formatRial(o.total_amount_rial)} (+{toPersianDigits(o.code)})
-                        </div>
+                        {(() => {
+                          const toman = formatTomanParts(o.total_amount_rial);
+                          return (
+                            <>
+                              <div className="flex flex-wrap items-baseline gap-1">
+                                <span className="font-bold text-foreground">{toman.tomanNumber} تومان</span>
+                                {toman.remainderText && (
+                                  <span className="rounded bg-muted px-1 py-0.5 text-[10px] text-muted-foreground">
+                                    {toman.remainderText}
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-0.5 text-[11px] text-muted-foreground">
+                                {formatRial(o.total_amount_rial)} (+{toPersianDigits(o.code)})
+                              </div>
+                            </>
+                          );
+                        })()}
                       </TableCell>
                       <TableCell className="tabular-nums text-xs">
                         {o.fee_rial !== undefined && o.net_rial !== undefined ? (
                           <div>
-                            <div className="text-emerald-700 dark:text-emerald-400">
+                            <div className="font-semibold text-emerald-700 dark:text-emerald-400">
                               خالص: {formatRial(o.net_rial)}
                             </div>
                             <div className="text-[11px] text-muted-foreground">
@@ -235,7 +256,7 @@ export default function MerchantOrdersPage() {
                         )}
                       </TableCell>
                       <TableCell>
-                        <Badge variant={STATUS_BADGE[o.status] ?? 'outline'}>
+                        <Badge dot variant={STATUS_BADGE[o.status] ?? 'outline'}>
                           {ORDER_STATUS_FA[o.status] ?? o.status}
                         </Badge>
                       </TableCell>
@@ -270,9 +291,9 @@ export default function MerchantOrdersPage() {
                 <TableSkeleton rows={3} cols={2} />
               ) : (
                 <>
-                  <div className="space-y-2 rounded-lg border bg-muted/40 p-3">
+                  <div className="space-y-2.5 rounded-xl border border-border/75 bg-muted/35 p-3.5">
                     <div className="flex items-center justify-between">
-                      <span className="text-muted-foreground">UUID:</span>
+                      <span className="text-muted-foreground">شناسه یکتا:</span>
                       <CopyButton
                         value={detail.order.id}
                         label="کپی شناسه"
@@ -282,20 +303,20 @@ export default function MerchantOrdersPage() {
                     </div>
                     <div className="flex justify-between">
                       <span className="text-muted-foreground">وضعیت:</span>
-                      <Badge variant={STATUS_BADGE[detail.order.status] ?? 'outline'}>
+                      <Badge dot variant={STATUS_BADGE[detail.order.status] ?? 'outline'}>
                         {ORDER_STATUS_FA[detail.order.status] ?? detail.order.status}
                       </Badge>
                     </div>
                     <div className="flex justify-between tabular-nums">
                       <span className="text-muted-foreground">مبلغ پایه / نهایی:</span>
-                      <span>
+                      <span className="font-medium text-foreground">
                         {formatRial(detail.order.base_amount_rial)} / {formatRial(detail.order.total_amount_rial)}
                       </span>
                     </div>
                     {detail.order.card_number_masked && (
                       <div className="flex justify-between">
                         <span className="text-muted-foreground">کارت مقصد:</span>
-                        <span dir="ltr" className="font-mono">{detail.order.card_number_masked}</span>
+                        <span dir="ltr" className="font-mono font-medium">{detail.order.card_number_masked}</span>
                       </div>
                     )}
                   </div>

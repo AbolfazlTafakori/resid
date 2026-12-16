@@ -18,14 +18,15 @@ import { AdminShell } from '@/components/admin-shell';
 import { useMerchantScope } from '@/components/merchant-scope';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { StatCard, type StatTone } from '@/components/ui/stat-card';
 import { bffFetch } from '@/lib/api-client';
 import {
   formatRelativeTimeFa,
   formatRial,
-  formatToman,
+  formatTomanParts,
   toPersianDigits,
 } from '@/lib/format';
 
@@ -35,8 +36,8 @@ const DashboardCharts = dynamic(
     ssr: false,
     loading: () => (
       <div className="mt-6 grid gap-6 lg:grid-cols-3">
-        <Skeleton className="h-80 w-full lg:col-span-2" />
-        <Skeleton className="h-80 w-full" />
+        <Skeleton className="h-80 w-full rounded-xl lg:col-span-2" />
+        <Skeleton className="h-80 w-full rounded-xl" />
       </div>
     ),
   },
@@ -80,23 +81,38 @@ export function DashboardClient() {
   });
 
   const s = summaryQuery.data;
+  const todayToman = s ? formatTomanParts(s.today_paid_total_rial) : null;
+  const totalToman = s ? formatTomanParts(s.paid_total_rial) : null;
 
-  const kpis = [
+  const kpis: Array<{
+    href: string;
+    title: string;
+    value: string | null;
+    unit?: string;
+    remainderBadge?: string | null;
+    sub: string;
+    icon: typeof TrendingUp;
+    tone: StatTone;
+  }> = [
     {
       href: '/orders?status=paid',
       title: 'فروش امروز',
-      value: s ? formatToman(s.today_paid_total_rial) : null,
+      value: todayToman ? todayToman.tomanNumber : null,
+      unit: 'تومان',
+      remainderBadge: todayToman?.remainderText,
       sub: s ? `${toPersianDigits(s.today_paid_count)} پرداخت تاییدشده امروز` : '',
       icon: TrendingUp,
-      tone: 'text-emerald-700 dark:text-emerald-400',
+      tone: 'emerald',
     },
     {
       href: '/orders?status=paid',
       title: 'مجموع پرداخت‌های موفق',
-      value: s ? formatToman(s.paid_total_rial) : null,
+      value: totalToman ? totalToman.tomanNumber : null,
+      unit: 'تومان',
+      remainderBadge: totalToman?.remainderText,
       sub: s ? `${formatRial(s.paid_total_rial)} (${toPersianDigits(s.paid_count)} سفارش)` : '',
       icon: CheckCircle2,
-      tone: 'text-emerald-700 dark:text-emerald-400',
+      tone: 'emerald',
     },
     {
       href: '/inbound?match_status=matched',
@@ -104,23 +120,25 @@ export function DashboardClient() {
       value: s ? `${toPersianDigits(s.match_rate_pct)}٪` : null,
       sub: 'نسبت سفارش‌های پرداخت‌شده به کل نهایی‌شده',
       icon: Percent,
-      tone: 'text-sky-700 dark:text-sky-400',
+      tone: 'sky',
     },
     {
       href: '/orders?status=pending',
       title: 'سفارش‌های در انتظار',
       value: s ? toPersianDigits(s.pending_count) : null,
+      unit: 'سفارش',
       sub: 'مبالغ یکتای رزروشده فعال',
       icon: Clock,
-      tone: 'text-foreground',
+      tone: 'slate',
     },
     {
       href: '/unmatched',
       title: 'صف مغایرت‌ها',
       value: s ? toPersianDigits(s.unmatched_count) : null,
+      unit: 'پیام',
       sub: 'پیامک‌های نیازمند بررسی اپراتور',
       icon: AlertTriangle,
-      tone: s && s.unmatched_count > 0 ? 'text-amber-700 dark:text-amber-400' : 'text-muted-foreground',
+      tone: s && s.unmatched_count > 0 ? 'amber' : 'slate',
     },
     {
       href: '/devices',
@@ -128,14 +146,18 @@ export function DashboardClient() {
       value: s
         ? `${toPersianDigits(s.online_devices_count)} / ${toPersianDigits(s.total_devices_count)}`
         : null,
+      unit: 'آنلاین',
       sub: s ? `${toPersianDigits(s.failed_webhooks_count)} وب‌هوک ناموفق` : '',
       icon: Smartphone,
-      tone:
-        s && s.failed_webhooks_count > 0
-          ? 'text-red-700 dark:text-red-400'
-          : 'text-emerald-700 dark:text-emerald-400',
+      tone: s && s.failed_webhooks_count > 0 ? 'rose' : 'emerald',
     },
   ];
+
+  const created = s?.payment_links_created ?? 0;
+  const viewed = s?.payment_links_viewed ?? 0;
+  const paid = s?.payment_links_paid ?? 0;
+  const viewPct = created > 0 ? Math.round((viewed / created) * 100) : 0;
+  const paidPct = created > 0 ? Math.round((paid / created) * 100) : 0;
 
   return (
     <AdminShell
@@ -154,81 +176,93 @@ export function DashboardClient() {
     >
       {/* 6 Linked KPIs */}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        {kpis.map((kpi) => {
-          const Icon = kpi.icon;
-          return (
-            <Link
-              key={kpi.title}
-              href={kpi.href}
-              className="group block rounded-lg focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <Card className="h-full transition-all hover:border-primary/50 hover:shadow-md">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <CardTitle className="text-xs font-medium text-muted-foreground">
-                    {kpi.title}
-                  </CardTitle>
-                  <div className="flex items-center gap-1 text-muted-foreground group-hover:text-emerald-700 dark:group-hover:text-emerald-400">
-                    <Icon className="h-4 w-4" aria-hidden="true" />
-                    <ArrowUpLeft className="h-3.5 w-3.5 opacity-0 transition-opacity group-hover:opacity-100" aria-hidden="true" />
-                  </div>
-                </CardHeader>
-                <CardContent>
-                  {kpi.value !== null ? (
-                    <div className={`text-2xl font-bold tabular-nums ${kpi.tone}`}>{kpi.value}</div>
-                  ) : (
-                    <Skeleton className="h-8 w-36" />
-                  )}
-                  <div className="mt-1.5 text-xs text-muted-foreground tabular-nums">
-                    {kpi.sub || <Skeleton className="mt-1 h-3 w-44" />}
-                  </div>
-                </CardContent>
-              </Card>
-            </Link>
-          );
-        })}
+        {kpis.map((kpi) => (
+          <StatCard
+            key={kpi.title}
+            href={kpi.href}
+            title={kpi.title}
+            value={kpi.value}
+            unit={kpi.unit}
+            remainderBadge={kpi.remainderBadge}
+            sub={kpi.sub}
+            icon={kpi.icon}
+            tone={kpi.tone}
+            loading={summaryQuery.isLoading}
+          />
+        ))}
       </div>
 
       {/* Payment Links Funnel KPIs */}
       <Card className="mt-6">
-        <CardHeader className="flex flex-row items-center justify-between pb-2">
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-3">
           <div>
-            <CardTitle className="flex items-center gap-2 text-base">
-              <Link2 className="h-4 w-4 text-primary" aria-hidden="true" />
+            <CardTitle className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-primary/10 text-primary">
+                <Link2 className="h-4 w-4" aria-hidden="true" />
+              </span>
               <span>قیف تبدیل لینک‌های پرداخت</span>
             </CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">
+            <CardDescription className="mt-1">
               نرخ تبدیل از ایجاد لینک توسط ربات/سایت تا مشاهده صفحه پرداخت و واریز موفق
-            </p>
+            </CardDescription>
           </div>
-          <Link href="/payment-links" className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            مدیریت لینک‌ها
-          </Link>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/payment-links" className="text-primary">
+              <span>مدیریت لینک‌ها</span>
+              <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
         </CardHeader>
         <CardContent>
           <div className="grid gap-3 sm:grid-cols-3">
-            {(() => {
-              const created = s?.payment_links_created ?? 0;
-              const viewed = s?.payment_links_viewed ?? 0;
-              const paid = s?.payment_links_paid ?? 0;
-              const viewPct = created > 0 ? Math.round((viewed / created) * 100) : 0;
-              const paidPct = created > 0 ? Math.round((paid / created) * 100) : 0;
-              return [
-                { label: 'لینک‌های ایجادشده', count: created, pct: 100, sub: 'کل لینک‌های صادرشده' },
-                { label: 'مشاهده‌شده در چک‌اوت', count: viewed, pct: viewPct, sub: `${toPersianDigits(viewPct)}٪ نرخ بازکردن لینک` },
-                { label: 'پرداخت‌شده (تایید خودکار)', count: paid, pct: paidPct, sub: `${toPersianDigits(paidPct)}٪ نرخ تکمیل پرداخت` },
-              ].map((step) => (
-                <div key={step.label} className="rounded-lg border bg-muted/30 p-3.5">
-                  <div className="text-xs text-muted-foreground">{step.label}</div>
-                  <div className="mt-1 text-2xl font-bold tabular-nums text-foreground">
-                    {s ? toPersianDigits(step.count) : '—'}
-                  </div>
-                  <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-muted">
-                    <div className="h-full bg-primary transition-all" style={{ width: `${Math.min(100, step.pct)}%` }} />
-                  </div>
-                  <div className="mt-1.5 text-[11px] text-muted-foreground tabular-nums">{step.sub}</div>
+            {[
+              {
+                step: '۱',
+                label: 'لینک‌های ایجادشده',
+                count: created,
+                pct: 100,
+                sub: 'کل لینک‌های صادرشده',
+                barClass: 'bg-slate-500 dark:bg-slate-400',
+              },
+              {
+                step: '۲',
+                label: 'مشاهده‌شده در چک‌اوت',
+                count: viewed,
+                pct: viewPct,
+                sub: `${toPersianDigits(viewPct)}٪ نرخ بازکردن لینک`,
+                barClass: 'bg-sky-500',
+              },
+              {
+                step: '۳',
+                label: 'پرداخت‌شده (تایید خودکار)',
+                count: paid,
+                pct: paidPct,
+                sub: `${toPersianDigits(paidPct)}٪ نرخ تکمیل پرداخت`,
+                barClass: 'bg-emerald-500',
+              },
+            ].map((item) => (
+              <div
+                key={item.label}
+                className="flex flex-col justify-between rounded-xl border border-border/75 bg-muted/30 p-4"
+              >
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-medium text-muted-foreground">{item.label}</span>
+                  <Badge variant="outline" className="px-2 py-0 text-[10px] tabular-nums">
+                    گام {toPersianDigits(item.step)} · {toPersianDigits(item.pct)}٪
+                  </Badge>
                 </div>
-              ));
-            })()}
+                <div className="mt-2 text-2xl font-extrabold tracking-tight text-foreground tabular-nums">
+                  {s ? toPersianDigits(item.count) : '—'}
+                </div>
+                <div className="mt-3 h-2 w-full overflow-hidden rounded-full bg-muted">
+                  <div
+                    className={`h-full rounded-full transition-all duration-300 ${item.barClass}`}
+                    style={{ width: `${Math.min(100, item.pct)}%` }}
+                  />
+                </div>
+                <div className="mt-2 text-[11px] text-muted-foreground tabular-nums">{item.sub}</div>
+              </div>
+            ))}
           </div>
         </CardContent>
       </Card>
@@ -240,8 +274,8 @@ export function DashboardClient() {
         />
       ) : (
         <div className="mt-6 grid gap-6 lg:grid-cols-3">
-          <Skeleton className="h-80 w-full lg:col-span-2" />
-          <Skeleton className="h-80 w-full" />
+          <Skeleton className="h-80 w-full rounded-xl lg:col-span-2" />
+          <Skeleton className="h-80 w-full rounded-xl" />
         </div>
       )}
 
@@ -250,11 +284,16 @@ export function DashboardClient() {
         <CardHeader className="flex flex-row items-center justify-between pb-3">
           <div>
             <CardTitle>رویدادهای اخیر درگاه</CardTitle>
-            <p className="mt-0.5 text-xs text-muted-foreground">آخرین پرداخت‌های تاییدشده و پیامک‌های نیازمند بررسی</p>
+            <CardDescription className="mt-0.5">
+              آخرین پرداخت‌های تاییدشده و پیامک‌های نیازمند بررسی
+            </CardDescription>
           </div>
-          <Link href="/orders" className="text-xs font-medium text-emerald-700 hover:underline dark:text-emerald-400">
-            همه سفارش‌ها
-          </Link>
+          <Button variant="ghost" size="sm" asChild>
+            <Link href="/orders" className="text-primary">
+              <span>همه سفارش‌ها</span>
+              <ArrowUpLeft className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </Button>
         </CardHeader>
         <CardContent>
           {summaryQuery.isLoading ? (
@@ -270,31 +309,45 @@ export function DashboardClient() {
               description="با ایجاد اولین سفارش یا دریافت پیامک بانکی، گزارش لحظه‌ای اینجا نمایش داده می‌شود."
             />
           ) : (
-            <div className="divide-y">
-              {(s?.recent_activity ?? []).map((act, i) => (
-                <Link
-                  key={`${act.kind}-${act.id}-${act.at}-${i}`}
-                  href={act.kind === 'paid' ? `/orders/${act.id}` : '/unmatched'}
-                  className="flex flex-wrap items-center justify-between gap-3 py-3 transition-colors hover:bg-muted/40 rounded-md px-2 -mx-2"
-                >
-                  <div className="flex items-center gap-3 min-w-0">
-                    <Badge variant={act.kind === 'paid' ? 'success' : 'warning'}>
-                      {act.kind === 'paid' ? 'پرداخت تاییدشد' : 'پیام مغایر'}
-                    </Badge>
-                    <span dir="ltr" className="truncate font-mono text-xs font-medium text-foreground">
-                      {act.title}
-                    </span>
-                  </div>
-                  <div className="flex items-center gap-4 text-xs">
-                    <span className="font-semibold tabular-nums">
-                      {act.amount_rial ? formatToman(act.amount_rial) : 'مبلغ نامشخص'}
-                    </span>
-                    <span className="text-muted-foreground tabular-nums">
-                      {formatRelativeTimeFa(act.at)}
-                    </span>
-                  </div>
-                </Link>
-              ))}
+            <div className="divide-y divide-border/60 rounded-xl border border-border/70">
+              {(s?.recent_activity ?? []).map((act, i) => {
+                const toman = act.amount_rial ? formatTomanParts(act.amount_rial) : null;
+                return (
+                  <Link
+                    key={`${act.kind}-${act.id}-${act.at}-${i}`}
+                    href={act.kind === 'paid' ? `/orders/${act.id}` : '/unmatched'}
+                    className="flex flex-wrap items-center justify-between gap-3 px-4 py-3 transition-colors hover:bg-muted/40"
+                  >
+                    <div className="flex min-w-0 items-center gap-3">
+                      <Badge dot variant={act.kind === 'paid' ? 'success' : 'warning'}>
+                        {act.kind === 'paid' ? 'پرداخت تاییدشد' : 'پیام مغایر'}
+                      </Badge>
+                      <span dir="ltr" className="truncate font-mono text-xs font-medium text-foreground">
+                        {act.title}
+                      </span>
+                    </div>
+                    <div className="flex items-center gap-4 text-xs">
+                      <span className="font-semibold tabular-nums text-foreground">
+                        {toman ? (
+                          <>
+                            {toman.tomanNumber} تومان{' '}
+                            {toman.remainderText && (
+                              <span className="text-[11px] font-normal text-muted-foreground">
+                                ({toman.remainderText})
+                              </span>
+                            )}
+                          </>
+                        ) : (
+                          'مبلغ نامشخص'
+                        )}
+                      </span>
+                      <span className="text-muted-foreground tabular-nums">
+                        {formatRelativeTimeFa(act.at)}
+                      </span>
+                    </div>
+                  </Link>
+                );
+              })}
             </div>
           )}
         </CardContent>

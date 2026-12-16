@@ -7,7 +7,7 @@ import { toast } from 'sonner';
 import { MerchantShell } from '@/components/merchant-shell';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { Input, Label, Textarea } from '@/components/ui/input';
+import { Input, Label, Select, Textarea } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { merchantBffFetch, merchantUploadForm } from '@/lib/api-client';
 
@@ -222,9 +222,9 @@ export default function MerchantBrandPage() {
                   <div className="grid gap-3 sm:grid-cols-3">
                     <div className="space-y-1.5">
                       <Label htmlFor="mb-rad">گردی لبه‌ها (Radius)</Label>
-                      <select
+                      <Select
                         id="mb-rad"
-                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                        className="text-xs"
                         value={radius}
                         onChange={(e) => setRadius(e.target.value as BrandProfile['radius'])}
                       >
@@ -232,13 +232,13 @@ export default function MerchantBrandPage() {
                         <option value="md">متوسط (md)</option>
                         <option value="lg">گرد استاندارد (lg)</option>
                         <option value="full">کاملاً گرد (full)</option>
-                      </select>
+                      </Select>
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="mb-pos">موقعیت لوگو</Label>
-                      <select
+                      <Select
                         id="mb-pos"
-                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                        className="text-xs"
                         value={logoPosition}
                         onChange={(e) =>
                           setLogoPosition(e.target.value as BrandProfile['logo_position'])
@@ -247,13 +247,13 @@ export default function MerchantBrandPage() {
                         <option value="top">بالا</option>
                         <option value="center">وسط</option>
                         <option value="inline">هم‌راستا با عنوان</option>
-                      </select>
+                      </Select>
                     </div>
                     <div className="space-y-1.5">
                       <Label htmlFor="mb-fs">مقیاس قلم ({fontScale})</Label>
-                      <select
+                      <Select
                         id="mb-fs"
-                        className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                        className="text-xs"
                         value={fontScale}
                         onChange={(e) => setFontScale(e.target.value)}
                       >
@@ -261,7 +261,7 @@ export default function MerchantBrandPage() {
                         <option value="1">۱.۰ (استاندارد)</option>
                         <option value="1.1">۱.۱ (درشت)</option>
                         <option value="1.2">۱.۲ (خیلی درشت)</option>
-                      </select>
+                      </Select>
                     </div>
                   </div>
 
@@ -329,12 +329,17 @@ export default function MerchantBrandPage() {
               </Button>
             </div>
           </CardHeader>
-          <CardContent>
-            <iframe
-              title="پیش‌نمایش صفحه پرداخت"
-              src={previewUrl}
-              className="h-[680px] w-full rounded-xl border bg-background"
-            />
+          <CardContent className="flex justify-center">
+            <div className="w-full max-w-[430px] overflow-hidden rounded-[2rem] border-[6px] border-slate-800/90 bg-background shadow-elevated dark:border-slate-700/80">
+              <div className="flex items-center justify-center border-b border-border/60 bg-muted/40 py-2">
+                <span className="h-1.5 w-14 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+              </div>
+              <iframe
+                title="پیش‌نمایش صفحه پرداخت"
+                src={previewUrl}
+                className="h-[660px] w-full bg-background"
+              />
+            </div>
           </CardContent>
         </Card>
       </div>

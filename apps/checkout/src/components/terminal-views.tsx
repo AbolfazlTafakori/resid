@@ -51,11 +51,11 @@ export function PaidSuccessCard({
   return (
     <div
       dir={locale === 'en' ? 'ltr' : 'rtl'}
-      className="mx-auto w-full max-w-[420px] px-4 py-8"
+      className="mx-auto flex min-h-screen w-full max-w-[436px] flex-col justify-center px-4 py-8"
     >
       <div
-        className="relative overflow-hidden border bg-card p-6 text-center shadow-sm"
-        style={{ borderRadius: 'var(--brand-radius, 1rem)' }}
+        className="relative overflow-hidden border border-border/80 bg-card p-6 text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+        style={{ borderRadius: 'var(--brand-radius, 1.25rem)' }}
       >
         <div
           aria-hidden="true"
@@ -63,48 +63,58 @@ export function PaidSuccessCard({
           style={{ backgroundColor: 'var(--brand-accent, hsl(var(--primary)))' }}
         />
         <div
-          className="animate-check-in mx-auto flex h-16 w-16 items-center justify-center rounded-full"
+          className="animate-check-in mx-auto mt-1 flex h-16 w-16 items-center justify-center rounded-full ring-8"
           style={{
-            backgroundColor: 'color-mix(in srgb, var(--brand-accent, #047857) 14%, transparent)',
+            backgroundColor: 'color-mix(in srgb, var(--brand-accent, #047857) 16%, transparent)',
             color: 'var(--brand-accent, #047857)',
-          }}
+            '--tw-ring-color': 'color-mix(in srgb, var(--brand-accent, #047857) 8%, transparent)',
+          } as React.CSSProperties}
         >
-          <CheckCircle2 className="h-10 w-10" aria-hidden="true" />
+          <CheckCircle2 className="h-9 w-9" aria-hidden="true" />
         </div>
 
-        <h1 className="mt-4 text-xl font-bold text-foreground">{strings.paidTitle}</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">{customSuccess}</p>
+        <h1 className="mt-5 text-xl font-extrabold tracking-tight text-foreground">
+          {strings.paidTitle}
+        </h1>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          {customSuccess}
+        </p>
+
+        {/* Dashed Receipt Divider */}
+        <div className="my-5 border-t border-dashed border-border" />
 
         <div
-          className="mt-5 space-y-2.5 border bg-muted/40 p-4 text-sm"
-          style={{ borderRadius: 'var(--brand-radius, 0.75rem)' }}
+          className="space-y-2.5 border border-border/75 bg-muted/35 p-4 text-xs sm:text-sm"
+          style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">{strings.amountLabel}</span>
-            <span className="font-bold tabular-nums text-foreground">
+            <span className="font-extrabold tabular-nums text-foreground">
               {formatAmountNumber(link.total_toman, locale)} {strings.tomanUnit}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-muted-foreground">{strings.orderRefLabel}</span>
-            <span dir="ltr" className="font-mono font-medium">
+            <span dir="ltr" className="font-mono font-semibold text-foreground">
               {link.order_ref}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-xs">
             <span className="text-muted-foreground">{strings.paidAtLabel}</span>
-            <span className="tabular-nums">{formatTimestampDisplay(link.paid_at, locale)}</span>
+            <span className="tabular-nums text-foreground">
+              {formatTimestampDisplay(link.paid_at, locale)}
+            </span>
           </div>
         </div>
 
         {safeCallback && !previewMode && (
           <a
             href={safeCallback}
-            className="mt-5 flex min-h-[44px] w-full items-center justify-center px-4 py-2.5 text-sm font-semibold transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            className="mt-5 flex min-h-[46px] w-full items-center justify-center px-4 py-2.5 text-sm font-bold shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
             style={{
               backgroundColor: 'var(--brand-accent, hsl(var(--primary)))',
               color: 'var(--brand-accent-fg, hsl(var(--primary-foreground)))',
-              borderRadius: 'var(--brand-radius, 0.75rem)',
+              borderRadius: 'var(--brand-radius, 0.85rem)',
             }}
           >
             {ctaLabel}
@@ -130,22 +140,28 @@ export function PaidReviewCard({
   return (
     <div
       dir={locale === 'en' ? 'ltr' : 'rtl'}
-      className="mx-auto w-full max-w-[420px] px-4 py-8"
+      className="mx-auto flex min-h-screen w-full max-w-[436px] flex-col justify-center px-4 py-8"
     >
       <div
-        className="border bg-card p-6 text-center shadow-sm"
-        style={{ borderRadius: 'var(--brand-radius, 1rem)' }}
+        className="border border-border/80 bg-card p-6 text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+        style={{ borderRadius: 'var(--brand-radius, 1.25rem)' }}
       >
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-warning/15 text-warning">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-warning/15 text-warning ring-8 ring-warning/10">
           <Hourglass className="h-7 w-7" aria-hidden="true" />
         </div>
 
-        <h1 className="mt-4 text-lg font-bold text-foreground">{strings.paidReviewTitle}</h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">{strings.paidReviewSubtitle}</p>
+        <h1 className="mt-5 text-lg font-extrabold tracking-tight text-foreground">
+          {strings.paidReviewTitle}
+        </h1>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
+          {strings.paidReviewSubtitle}
+        </p>
+
+        <div className="my-5 border-t border-dashed border-border" />
 
         <div
-          className="mt-5 space-y-2 border bg-muted/40 p-4 text-xs"
-          style={{ borderRadius: 'var(--brand-radius, 0.75rem)' }}
+          className="space-y-2.5 border border-border/75 bg-muted/35 p-4 text-xs"
+          style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
         >
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">{strings.amountLabel}</span>
@@ -155,7 +171,7 @@ export function PaidReviewCard({
           </div>
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">{strings.orderRefLabel}</span>
-            <span dir="ltr" className="font-mono font-medium">
+            <span dir="ltr" className="font-mono font-semibold text-foreground">
               {link.order_ref}
             </span>
           </div>
@@ -166,8 +182,8 @@ export function PaidReviewCard({
             href={safeSupportUrl}
             target="_blank"
             rel="noopener noreferrer"
-            className="mt-4 flex min-h-[44px] w-full items-center justify-center border bg-background px-4 py-2 text-xs font-medium text-foreground transition hover:bg-muted"
-            style={{ borderRadius: 'var(--brand-radius, 0.75rem)' }}
+            className="mt-5 flex min-h-[44px] w-full items-center justify-center border border-border/80 bg-background px-4 py-2 text-xs font-semibold text-foreground transition hover:bg-muted"
+            style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
           >
             {strings.supportWebsite}
           </a>
@@ -198,13 +214,13 @@ export function ExpiredTerminalCard({
   return (
     <div
       dir={locale === 'en' ? 'ltr' : 'rtl'}
-      className="mx-auto w-full max-w-[420px] px-4 py-8"
+      className="mx-auto flex min-h-screen w-full max-w-[436px] flex-col justify-center px-4 py-8"
     >
       <div
-        className="border bg-card p-6 text-center shadow-sm"
-        style={{ borderRadius: 'var(--brand-radius, 1rem)' }}
+        className="border border-border/80 bg-card p-6 text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+        style={{ borderRadius: 'var(--brand-radius, 1.25rem)' }}
       >
-        <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-full bg-destructive/15 text-destructive">
+        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/15 text-destructive ring-8 ring-destructive/10">
           {isCancelled ? (
             <XCircle className="h-8 w-8" aria-hidden="true" />
           ) : (
@@ -212,19 +228,19 @@ export function ExpiredTerminalCard({
           )}
         </div>
 
-        <h1 className="mt-4 text-lg font-bold text-foreground">
+        <h1 className="mt-5 text-lg font-extrabold tracking-tight text-foreground">
           {isCancelled ? strings.cancelledTitle : strings.expiredTitle}
         </h1>
-        <p className="mt-1.5 text-sm text-muted-foreground">
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
           {isCancelled ? strings.cancelledSubtitle : strings.expiredSubtitle}
         </p>
 
         <div
-          className="mt-4 bg-muted/50 px-4 py-2.5 text-xs"
-          style={{ borderRadius: 'var(--brand-radius, 0.75rem)' }}
+          className="mt-5 border border-border/75 bg-muted/40 px-4 py-3 text-xs"
+          style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
         >
           <span className="text-muted-foreground">{strings.orderRefLabel} </span>
-          <span dir="ltr" className="font-mono font-medium">
+          <span dir="ltr" className="font-mono font-semibold text-foreground">
             {link.order_ref}
           </span>
         </div>
@@ -232,8 +248,8 @@ export function ExpiredTerminalCard({
         {safeCallback && (
           <a
             href={safeCallback}
-            className="mt-5 flex min-h-[44px] w-full items-center justify-center border bg-background px-4 py-2.5 text-sm font-medium transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            style={{ borderRadius: 'var(--brand-radius, 0.75rem)' }}
+            className="mt-5 flex min-h-[46px] w-full items-center justify-center border border-border/80 bg-background px-4 py-2.5 text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
           >
             {link.callback_button_text?.trim() || strings.backToMerchant}
           </a>

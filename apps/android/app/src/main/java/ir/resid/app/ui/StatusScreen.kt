@@ -1,27 +1,37 @@
 package ir.resid.app.ui
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.CheckCircle
-import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Sync
-import androidx.compose.material.icons.filled.Warning
+import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.MarkEmailRead
+import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Sensors
+import androidx.compose.material.icons.rounded.Sync
+import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
@@ -33,12 +43,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import ir.resid.app.BuildConfig
 import ir.resid.app.R
 import ir.resid.app.data.db.MAX_SYNC_ATTEMPTS
+import ir.resid.app.data.db.PendingMessageEntity
 import ir.resid.app.data.net.CryptoUtils
 import kotlinx.coroutines.delay
 
@@ -65,14 +76,19 @@ fun StatusScreen(
 
     val permissionsOk = diagnostics.receiveSmsGranted && diagnostics.notificationListenerEnabled
     val heartbeatHealthy = cfg?.lastHeartbeatOk != false
-    val bannerColor = when {
-        !permissionsOk || !heartbeatHealthy -> MaterialTheme.colorScheme.errorContainer
-        else -> MaterialTheme.colorScheme.primaryContainer
+    val bannerTone = when {
+        !heartbeatHealthy -> ResidStatusTone.Danger
+        !permissionsOk -> ResidStatusTone.Warning
+        else -> ResidStatusTone.Success
     }
     val bannerText = when {
         !permissionsOk -> "نیازمند تکمیل دسترسی پیامک یا اعلان بانکی"
         cfg?.lastHeartbeatOk == false -> "خطا در ارسال آخرین ضربان قلب به سرور"
         else -> "متصل و آماده پایش لحظه‌ای پیامک‌ها"
+    }
+    val bannerPill = when {
+        !permissionsOk || !heartbeatHealthy -> "نیازمند بررسی"
+        else -> "عملیاتی"
     }
 
     PullToRefreshBox(
@@ -85,93 +101,71 @@ fun StatusScreen(
         modifier = Modifier.fillMaxSize(),
     ) {
         LazyColumn(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp),
         ) {
             item {
                 val cdBanner = stringResource(R.string.cd_status_banner)
-                Card(
-                    colors = CardDefaults.cardColors(containerColor = bannerColor),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .semantics { contentDescription = "$cdBanner: $bannerText" },
-                ) {
-                    Row(
-                        modifier = Modifier.padding(16.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    ) {
-                        Icon(
-                            imageVector = if (permissionsOk && heartbeatHealthy) Icons.Default.CheckCircle else Icons.Default.Warning,
-                            contentDescription = null,
-                            tint = if (permissionsOk && heartbeatHealthy) {
-                                MaterialTheme.colorScheme.primary
-                            } else {
-                                MaterialTheme.colorScheme.error
-                            },
-                        )
-                        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                text = bannerText,
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه ${BuildConfig.VERSION_NAME} (${CryptoUtils.toPersianDigits(BuildConfig.VERSION_CODE.toString())})",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                ResidHeroBanner(
+                    title = bannerText,
+                    subtitle = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه ${BuildConfig.VERSION_NAME} (${CryptoUtils.toPersianDigits(BuildConfig.VERSION_CODE.toString())})",
+                    tone = bannerTone,
+                    icon = if (permissionsOk && heartbeatHealthy) {
+                        Icons.Rounded.CheckCircle
+                    } else {
+                        Icons.Rounded.WarningAmber
+                    },
+                    semanticsText = "$cdBanner: $bannerText",
+                    trailingPillText = bannerPill,
+                    footer = if (!permissionsOk) {
+                        {
+                            OutlinedButton(
+                                onClick = onOpenDiagnostics,
+                                shape = RoundedCornerShape(12.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 44.dp),
+                            ) {
+                                Text("بررسی و رفع دسترسی‌های ناقص")
+                            }
                         }
-                    }
-                }
+                    } else {
+                        null
+                    },
+                )
             }
 
             if (uiState.deadLetterCount > 0) {
                 item {
-                    Card(
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.errorContainer,
-                        ),
-                        modifier = Modifier.fillMaxWidth(),
-                    ) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp),
-                        ) {
-                            Row(
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            ) {
-                                Icon(
-                                    Icons.Default.Warning,
-                                    contentDescription = null,
-                                    tint = MaterialTheme.colorScheme.error,
-                                )
-                                Text(
-                                    text = "${CryptoUtils.toPersianDigits(uiState.deadLetterCount.toString())} پیام ارسال‌نشده (پس از ${CryptoUtils.toPersianDigits(MAX_SYNC_ATTEMPTS.toString())} بار تلاش ناموفق)",
-                                    style = MaterialTheme.typography.titleSmall,
-                                    color = MaterialTheme.colorScheme.error,
-                                )
-                            }
-                            Text(
-                                text = "این پیام‌ها به‌دلیل خطای مکرر یا عدم تطابق از صف خودکار خارج شده‌اند. پس از اطمینان از اتصال و تنظیمات، برای ارسال مجدد ضربه بزنید.",
-                                style = MaterialTheme.typography.bodySmall,
-                            )
+                    ResidHeroBanner(
+                        title = "${CryptoUtils.toPersianDigits(uiState.deadLetterCount.toString())} پیام ارسال‌نشده (پس از ${CryptoUtils.toPersianDigits(MAX_SYNC_ATTEMPTS.toString())} بار تلاش ناموفق)",
+                        subtitle = "این پیام‌ها به‌دلیل خطای مکرر یا عدم تطابق از صف خودکار خارج شده‌اند. پس از اطمینان از اتصال، برای ارسال مجدد ضربه بزنید.",
+                        tone = ResidStatusTone.Danger,
+                        icon = Icons.Rounded.WarningAmber,
+                        trailingPillText = "صف متوقف",
+                        footer = {
                             Button(
                                 onClick = onRetryDeadLetters,
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = MaterialTheme.colorScheme.error,
                                     contentColor = MaterialTheme.colorScheme.onError,
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 48.dp),
+                                    .heightIn(min = 46.dp),
                             ) {
-                                Icon(Icons.Default.Refresh, contentDescription = null)
-                                Text(" تلاش مجدد برای همه (${CryptoUtils.toPersianDigits(uiState.deadLetterCount.toString())})")
+                                Icon(
+                                    imageVector = Icons.Rounded.Refresh,
+                                    contentDescription = null,
+                                    modifier = Modifier.size(18.dp),
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("تلاش مجدد برای همه (${CryptoUtils.toPersianDigits(uiState.deadLetterCount.toString())})")
                             }
-                        }
-                    }
+                        },
+                    )
                 }
             }
 
@@ -180,166 +174,253 @@ fun StatusScreen(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
-                    Card(modifier = Modifier.weight(1f)) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text("پیام‌های امروز", style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                text = "${CryptoUtils.toPersianDigits(uiState.todayRelayedCount.toString())} مورد",
-                                style = MaterialTheme.typography.headlineSmall,
-                                color = MaterialTheme.colorScheme.primary,
-                            )
-                        }
-                    }
-                    Card(modifier = Modifier.weight(1f)) {
-                        Column(
-                            modifier = Modifier.padding(14.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            Text("صف آفلاین", style = MaterialTheme.typography.labelMedium)
-                            Text(
-                                text = "${CryptoUtils.toPersianDigits(uiState.pendingCount.toString())} در انتظار",
-                                style = MaterialTheme.typography.headlineSmall,
-                            )
-                        }
-                    }
+                    ResidMetricCard(
+                        label = "پیام‌های امروز",
+                        value = "${CryptoUtils.toPersianDigits(uiState.todayRelayedCount.toString())} مورد",
+                        icon = Icons.Rounded.MarkEmailRead,
+                        tone = ResidStatusTone.Success,
+                        helper = "همگام‌سازی موفق",
+                        modifier = Modifier.weight(1f),
+                    )
+                    ResidMetricCard(
+                        label = "صف آفلاین",
+                        value = "${CryptoUtils.toPersianDigits(uiState.pendingCount.toString())} مورد",
+                        icon = Icons.Rounded.Schedule,
+                        tone = if (uiState.pendingCount > 0) ResidStatusTone.Warning else ResidStatusTone.Neutral,
+                        helper = if (uiState.pendingCount > 0) "در انتظار ارسال" else "صف خالی است",
+                        modifier = Modifier.weight(1f),
+                    )
                 }
             }
 
             item {
-                Card(modifier = Modifier.fillMaxWidth()) {
-                    Column(
-                        modifier = Modifier.padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                val watchedSlot = cfg?.watchedSimSlot ?: -1
+                ResidSectionCard {
+                    ResidSectionHeader(
+                        title = "جزئیات همگام‌سازی",
+                        subtitle = "وضعیت ضربان قلب و پایش کانال‌های بانکی",
+                        icon = Icons.Rounded.Sensors,
+                        iconTone = if (heartbeatHealthy) ResidStatusTone.Success else ResidStatusTone.Danger,
+                    )
+
+                    Column {
+                        ResidKeyValueRow(
+                            label = "آخرین ضربان قلب",
+                            value = cfg?.lastHeartbeatAtMs?.let {
+                                CryptoUtils.formatRelativeSecondsFa(it)
+                            } ?: "ارسال نشده",
+                            showDividerBelow = true,
+                        )
+                        ResidKeyValueRow(
+                            label = "آخرین دریافت پیام",
+                            value = uiState.lastCaptureMs?.let {
+                                CryptoUtils.formatRelativeSecondsFa(it)
+                            } ?: "هنوز دریافتی ثبت نشده",
+                            showDividerBelow = true,
+                        )
+                        ResidKeyValueRow(
+                            label = "پکیج‌های بانکی مجاز",
+                            value = "${CryptoUtils.toPersianDigits(uiState.allowedPackages.size.toString())} مورد",
+                            showDividerBelow = true,
+                        )
+                        ResidKeyValueRow(
+                            label = "فیلتر سیم‌کارت",
+                            value = if (watchedSlot < 0) {
+                                "همه سیم‌کارت‌ها"
+                            } else {
+                                "فقط سیم‌کارت ${CryptoUtils.toPersianDigits((watchedSlot + 1).toString())}"
+                            },
+                            showDividerBelow = false,
+                        )
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Text(
-                            text = "جزئیات همگام‌سازی",
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = "آخرین ضربان قلب: ${
-                                cfg?.lastHeartbeatAtMs?.let {
-                                    CryptoUtils.formatRelativeSecondsFa(it)
-                                } ?: "ارسال نشده"
-                            }",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text(
-                            text = "آخرین دریافت پیام: ${
-                                uiState.lastCaptureMs?.let {
-                                    CryptoUtils.formatRelativeSecondsFa(it)
-                                } ?: "هنوز دریافتی ثبت نشده"
-                            }",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        Text(
-                            text = "پکیج‌های بانکی مجاز: ${CryptoUtils.toPersianDigits(uiState.allowedPackages.size.toString())} مورد",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-                        val watchedSlot = cfg?.watchedSimSlot ?: -1
-                        Text(
-                            text = "فیلتر سیم‌کارت: ${
-                                if (watchedSlot < 0) "همه سیم‌کارت‌ها"
-                                else "فقط سیم‌کارت ${CryptoUtils.toPersianDigits((watchedSlot + 1).toString())}"
-                            }",
-                            style = MaterialTheme.typography.bodySmall,
-                        )
-
-                        if (!permissionsOk) {
-                            OutlinedButton(
-                                onClick = onOpenDiagnostics,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(top = 6.dp)
-                                    .heightIn(min = 48.dp),
-                            ) {
-                                Text("بررسی و رفع دسترسی‌های ناقص")
-                            }
-                        }
-
-                        Row(
+                        Button(
+                            onClick = onRefreshAll,
+                            shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(top = 8.dp),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                .weight(1f)
+                                .heightIn(min = 46.dp),
                         ) {
-                            Button(
-                                onClick = onRefreshAll,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp),
-                            ) {
-                                Icon(Icons.Default.Sync, contentDescription = null)
-                                Text(" همگام‌سازی")
-                            }
-                            OutlinedButton(
-                                onClick = onHeartbeatNow,
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .heightIn(min = 48.dp),
-                            ) {
-                                Text("ارسال ضربان")
-                            }
+                            Icon(
+                                imageVector = Icons.Rounded.Sync,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Spacer(Modifier.width(6.dp))
+                            Text("همگام‌سازی")
+                        }
+                        OutlinedButton(
+                            onClick = onHeartbeatNow,
+                            shape = RoundedCornerShape(12.dp),
+                            modifier = Modifier
+                                .weight(1f)
+                                .heightIn(min = 46.dp),
+                        ) {
+                            Text("ارسال ضربان")
                         }
                     }
                 }
             }
 
             item {
-                Text(
-                    text = "آخرین پیام‌های ثبت‌شده (متن خام)",
-                    style = MaterialTheme.typography.titleSmall,
-                )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(top = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                    Text(
+                        text = "آخرین پیام‌های ثبت‌شده (متن خام)",
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+                    ResidStatusPill(
+                        text = "${CryptoUtils.toPersianDigits(uiState.recentMessages.size.toString())} مورد",
+                        tone = ResidStatusTone.Neutral,
+                        showDot = false,
+                    )
+                }
             }
 
             if (uiState.recentMessages.isEmpty()) {
                 item {
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Text(
-                            text = "هنوز پیامکی دریافت نشده است؛ به محض رسیدن پیامک یا اعلان بانکی در اینجا نمایش داده می‌شود.",
-                            modifier = Modifier.padding(16.dp),
-                            style = MaterialTheme.typography.bodySmall,
-                        )
+                    ResidSectionCard(
+                        containerColor = MaterialTheme.colorScheme.surfaceContainerLow,
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Surface(
+                                shape = RoundedCornerShape(14.dp),
+                                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                                modifier = Modifier.size(44.dp),
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Inbox,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        modifier = Modifier.size(22.dp),
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "هنوز پیامکی دریافت نشده است؛ به محض رسیدن پیامک یا اعلان بانکی در اینجا نمایش داده می‌شود.",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.weight(1f),
+                            )
+                        }
                     }
                 }
             } else {
                 items(uiState.recentMessages, key = { it.dedupeHash }) { msg ->
-                    Card(modifier = Modifier.fillMaxWidth()) {
-                        Column(
-                            modifier = Modifier.padding(12.dp),
-                            verticalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            val statusText = when {
-                                msg.synced -> "ارسال موفق"
-                                msg.attempts >= MAX_SYNC_ATTEMPTS -> "متوقف پس از ${CryptoUtils.toPersianDigits(msg.attempts.toString())} تلاش"
-                                else -> "در صف (${CryptoUtils.toPersianDigits(msg.attempts.toString())})"
-                            }
-                            val simTag = if (msg.simSlot >= 0) " • سیم ${CryptoUtils.toPersianDigits((msg.simSlot + 1).toString())}" else ""
-                            Text(
-                                text = "[${if (msg.source == "sms") "پیامک" else "اعلان"}$simTag] ${msg.sender} • $statusText",
-                                style = MaterialTheme.typography.labelMedium,
-                                color = if (msg.synced) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.error,
-                            )
-                            Text(
-                                text = msg.body,
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                            Text(
-                                text = CryptoUtils.formatRelativeSecondsFa(msg.createdAtMs),
-                                style = MaterialTheme.typography.labelSmall,
-                            )
-                            if (!msg.lastError.isNullOrBlank()) {
-                                Text(
-                                    text = "خطا: ${msg.lastError}",
-                                    color = MaterialTheme.colorScheme.error,
-                                    style = MaterialTheme.typography.labelSmall,
-                                )
-                            }
-                        }
-                    }
+                    RecentMessageCard(msg = msg)
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RecentMessageCard(msg: PendingMessageEntity) {
+    val (statusText, statusTone) = when {
+        msg.synced -> "ارسال موفق" to ResidStatusTone.Success
+        msg.attempts >= MAX_SYNC_ATTEMPTS -> {
+            "متوقف (${CryptoUtils.toPersianDigits(msg.attempts.toString())} تلاش)" to ResidStatusTone.Danger
+        }
+        else -> {
+            "در صف (${CryptoUtils.toPersianDigits(msg.attempts.toString())})" to ResidStatusTone.Warning
+        }
+    }
+    val channelLabel = if (msg.source == "sms") "پیامک" else "اعلان"
+
+    ResidSectionCard(contentPadding = PaddingValues(14.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.weight(1f),
+            ) {
+                ResidStatusPill(
+                    text = channelLabel,
+                    tone = ResidStatusTone.Info,
+                    showDot = false,
+                )
+                if (msg.simSlot >= 0) {
+                    ResidStatusPill(
+                        text = "سیم ${CryptoUtils.toPersianDigits((msg.simSlot + 1).toString())}",
+                        tone = ResidStatusTone.Neutral,
+                        showDot = false,
+                    )
+                }
+                Text(
+                    text = msg.sender,
+                    style = MaterialTheme.typography.titleSmall,
+                    fontWeight = FontWeight.SemiBold,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            ResidStatusPill(
+                text = statusText,
+                tone = statusTone,
+                showDot = true,
+            )
+        }
+
+        Surface(
+            shape = RoundedCornerShape(12.dp),
+            color = MaterialTheme.colorScheme.surfaceContainerLow,
+            border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            Text(
+                text = msg.body,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurface,
+                modifier = Modifier.padding(10.dp),
+            )
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            Text(
+                text = CryptoUtils.formatRelativeSecondsFa(msg.createdAtMs),
+                style = MaterialTheme.typography.labelSmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
+        if (!msg.lastError.isNullOrBlank()) {
+            Surface(
+                shape = RoundedCornerShape(10.dp),
+                color = ResidTheme.colors.dangerContainer,
+                border = BorderStroke(1.dp, ResidTheme.colors.dangerBorder),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(
+                    text = "خطا: ${msg.lastError}",
+                    color = ResidTheme.colors.onDangerContainer,
+                    style = MaterialTheme.typography.labelSmall,
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                )
             }
         }
     }

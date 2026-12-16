@@ -127,7 +127,7 @@ export function JalaliDateRangePicker({
         <div
           role="dialog"
           aria-label="انتخاب بازه تاریخ شمسی"
-          className="absolute end-0 top-11 z-40 w-80 rounded-lg border bg-popover p-4 text-popover-foreground shadow-lg"
+          className="absolute end-0 top-11 z-40 w-80 rounded-xl border border-border/90 bg-popover p-4 text-popover-foreground shadow-elevated"
         >
           <div className="mb-3 flex flex-wrap gap-1.5">
             <Button type="button" size="sm" variant="secondary" onClick={() => applyPreset(0)}>

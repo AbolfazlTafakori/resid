@@ -22,7 +22,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { merchantBffFetch } from '@/lib/api-client';
-import { formatJalaliDateTime } from '@/lib/format';
+import { cn, formatJalaliDateTime } from '@/lib/format';
 
 interface ApiKeyItem {
   id: string;
@@ -130,17 +130,29 @@ export default function MerchantApiKeysPage() {
           </CardTitle>
         </CardHeader>
         <CardContent className="space-y-4">
-          <div className="flex flex-wrap gap-4 text-xs">
-            {API_KEY_SCOPES.map((sc) => (
-              <label key={sc} className="inline-flex cursor-pointer items-center gap-2">
-                <input
-                  type="checkbox"
-                  checked={scopes.includes(sc)}
-                  onChange={() => toggleScope(sc)}
-                />
-                <span dir="ltr" className="font-mono">{sc}</span>
-              </label>
-            ))}
+          <div className="flex flex-wrap gap-2 text-xs">
+            {API_KEY_SCOPES.map((sc) => {
+              const checked = scopes.includes(sc);
+              return (
+                <label
+                  key={sc}
+                  className={cn(
+                    'inline-flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-1.5 font-mono transition-all',
+                    checked
+                      ? 'border-primary/60 bg-primary/10 text-primary font-semibold'
+                      : 'border-border/80 bg-muted/30 text-muted-foreground hover:bg-muted/60',
+                  )}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-3.5 w-3.5 rounded accent-primary"
+                    checked={checked}
+                    onChange={() => toggleScope(sc)}
+                  />
+                  <span dir="ltr">{sc}</span>
+                </label>
+              );
+            })}
           </div>
           <Button
             type="button"

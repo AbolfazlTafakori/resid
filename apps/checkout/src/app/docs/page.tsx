@@ -79,31 +79,51 @@ export default async function CheckoutDocsPage() {
         </div>
       </div>
 
-      <section className="mb-6 rounded-2xl border bg-card p-4">
+      <section className="mb-6 rounded-2xl border border-border/80 bg-card p-5 shadow-sm">
         <h2 className="text-base font-bold">3-Step Quickstart</h2>
-        <ol className="mt-2 list-inside list-decimal space-y-1 text-muted-foreground">
-          <li>Create an API Key (`X-Api-Id` + `X-Api-Secret`) and register a Webhook Endpoint (`POST /v1/webhooks`).</li>
-          <li>Call `POST /v1/payment-links` and redirect customers to the returned `url` (`/p/&lt;id&gt;`).</li>
-          <li>Verify `X-Resid-Signature` (`HMAC-SHA256(timestamp + "." + raw_body)`) in your webhook handler.</li>
+        <ol className="mt-3 list-inside list-decimal space-y-2 text-muted-foreground">
+          <li>
+            Create an API Key (<code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">X-Api-Id</code> +{' '}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">X-Api-Secret</code>) and register a Webhook Endpoint (
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">POST /v1/webhooks</code>).
+          </li>
+          <li>
+            Call <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">POST /v1/payment-links</code> and redirect customers to the returned{' '}
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">url</code> (<code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">/p/&lt;id&gt;</code>).
+          </li>
+          <li>
+            Verify <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">X-Resid-Signature</code> (
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">HMAC-SHA256(timestamp + &quot;.&quot; + raw_body)</code>) in your webhook handler.
+          </li>
         </ol>
       </section>
 
       <section className="space-y-2">
         <h2 className="text-base font-bold">API Endpoints ({entries.length})</h2>
-        {entries.map((item) => (
-          <div
-            key={`${item.method}-${item.path}`}
-            className="flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card px-4 py-3"
-          >
-            <div className="flex items-center gap-2.5">
-              <span className="rounded bg-primary/15 px-2 py-0.5 font-mono text-xs font-bold text-primary">
-                {item.method}
-              </span>
-              <code className="font-mono text-xs text-foreground">{item.path}</code>
+        {entries.map((item) => {
+          const methodTone =
+            item.method === 'POST'
+              ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-400'
+              : item.method === 'GET'
+                ? 'bg-sky-500/15 text-sky-700 dark:text-sky-400'
+                : item.method === 'PATCH'
+                  ? 'bg-amber-500/15 text-amber-700 dark:text-amber-400'
+                  : 'bg-red-500/15 text-red-700 dark:text-red-400';
+          return (
+            <div
+              key={`${item.method}-${item.path}`}
+              className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border/80 bg-card px-4 py-3 shadow-sm"
+            >
+              <div className="flex items-center gap-2.5">
+                <span className={`rounded-md px-2 py-0.5 font-mono text-[11px] font-bold ${methodTone}`}>
+                  {item.method}
+                </span>
+                <code className="font-mono text-xs font-medium text-foreground">{item.path}</code>
+              </div>
+              <span className="text-xs text-muted-foreground">{item.summary}</span>
             </div>
-            <span className="text-xs text-muted-foreground">{item.summary}</span>
-          </div>
-        ))}
+          );
+        })}
       </section>
 
       <footer className="mt-8 border-t pt-4 text-xs text-muted-foreground">

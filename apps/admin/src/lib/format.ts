@@ -33,6 +33,18 @@ export function formatToman(rial: number): string {
     : `${formatted} تومان (+${remainderRial.toLocaleString('fa-IR')} ریال)`;
 }
 
+export function formatTomanParts(rial: number): {
+  tomanNumber: string;
+  remainderText: string | null;
+} {
+  const { tomanWhole, remainderRial } = rialToTomanDisplay(rial);
+  return {
+    tomanNumber: Number(tomanWhole).toLocaleString('fa-IR'),
+    remainderText:
+      remainderRial === 0 ? null : `+${remainderRial.toLocaleString('fa-IR')} ریال`,
+  };
+}
+
 export function formatRial(rial: number): string {
   return `${rial.toLocaleString('fa-IR')} ریال`;
 }
@@ -252,3 +264,19 @@ export const BANK_LABELS_FA: Record<string, string> = {
   parsian: 'بانک پارسیان',
   keshavarzi: 'بانک کشاورزی',
 };
+
+export const FAILURE_REASON_FA: Record<string, string> = {
+  NO_MATCHING_PENDING_ORDER: 'سفارش در انتظار هم‌مبلغی یافت نشد',
+  UNSUPPORTED_SENDER: 'سرشماره یا پکیج در فهرست سفید بانک نیست',
+  AMOUNT_PARSE_FAILED: 'مبلغ قابل استخراج از متن پیامک پیدا نشد',
+  DEBIT_MESSAGE: 'پیام برداشت از حساب (واریز نیست)',
+  MULTIPLE_CANDIDATES: 'چند سفارش هم‌مبلغ همزمان یافت شد',
+  AMOUNT_MISMATCH: 'مبلغ واریزی با سفارش‌های باز مطابقت ندارد',
+  CARD_NOT_FOUND: 'کارت مقصد متناظر پیدا نشد',
+  MERCHANT_SUSPENDED: 'فروشنده در وضعیت تعلیق قرار دارد',
+};
+
+export function formatFailureReasonFa(reason: string | null | undefined): string {
+  if (!reason) return '—';
+  return FAILURE_REASON_FA[reason] ?? reason;
+}

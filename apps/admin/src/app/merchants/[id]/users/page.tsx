@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -194,16 +194,16 @@ export default function MerchantUsersPage() {
             </div>
             <div className="w-44 space-y-1.5">
               <Label htmlFor="invite-role">سطح دسترسی</Label>
-              <select
+              <Select
                 id="invite-role"
-                className="h-9 w-full rounded-md border border-input bg-background px-3 text-xs"
+                className="text-xs"
                 value={role}
                 onChange={(e) => setRole(e.target.value as 'owner' | 'admin' | 'support')}
               >
                 <option value="owner">مالک فروشگاه</option>
                 <option value="admin">مدیر فروشگاه</option>
                 <option value="support">پشتیبان</option>
-              </select>
+              </Select>
             </div>
             <Button type="submit" disabled={inviteMutation.isPending}>
               <UserPlus className="h-4 w-4" aria-hidden="true" />

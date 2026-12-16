@@ -22,7 +22,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { merchantBffFetch } from '@/lib/api-client';
-import { formatJalaliDateTime, toPersianDigits, WEBHOOK_STATUS_FA } from '@/lib/format';
+import { cn, formatJalaliDateTime, toPersianDigits, WEBHOOK_STATUS_FA } from '@/lib/format';
 
 interface EndpointItem {
   id: string;
@@ -196,17 +196,29 @@ export default function MerchantWebhooksPage() {
                 />
               </div>
             </div>
-            <div className="flex flex-wrap gap-3 text-xs">
-              {PAYMENT_LINK_EVENTS.filter((ev) => ev !== 'webhook.test').map((ev) => (
-                <label key={ev} className="inline-flex cursor-pointer items-center gap-1.5">
-                  <input
-                    type="checkbox"
-                    checked={selectedEvents.includes(ev)}
-                    onChange={() => toggleEvent(ev)}
-                  />
-                  <span dir="ltr" className="font-mono">{ev}</span>
-                </label>
-              ))}
+            <div className="flex flex-wrap gap-2 text-xs">
+              {PAYMENT_LINK_EVENTS.filter((ev) => ev !== 'webhook.test').map((ev) => {
+                const checked = selectedEvents.includes(ev);
+                return (
+                  <label
+                    key={ev}
+                    className={cn(
+                      'inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-3 py-1.5 font-mono transition-all',
+                      checked
+                        ? 'border-primary/60 bg-primary/10 text-primary font-semibold'
+                        : 'border-border/80 bg-muted/30 text-muted-foreground hover:bg-muted/60',
+                    )}
+                  >
+                    <input
+                      type="checkbox"
+                      className="h-3.5 w-3.5 rounded accent-primary"
+                      checked={checked}
+                      onChange={() => toggleEvent(ev)}
+                    />
+                    <span>{ev}</span>
+                  </label>
+                );
+              })}
             </div>
             <Button type="submit" disabled={createMutation.isPending || selectedEvents.length === 0}>
               <Webhook className="h-4 w-4" aria-hidden="true" />

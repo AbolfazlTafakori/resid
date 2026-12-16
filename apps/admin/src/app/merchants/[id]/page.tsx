@@ -13,7 +13,7 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Input, Label } from '@/components/ui/input';
+import { Input, Label, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -180,16 +180,15 @@ export default function MerchantOverviewPage() {
               </div>
               <div className="space-y-1">
                 <Label htmlFor="invite-role">نقش</Label>
-                <select
+                <Select
                   id="invite-role"
-                  className="flex h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
                   value={role}
                   onChange={(e) => setRole(e.target.value as 'owner' | 'admin' | 'support')}
                 >
                   <option value="owner">مالک (owner)</option>
                   <option value="admin">مدیر (admin)</option>
                   <option value="support">پشتیبانی (support)</option>
-                </select>
+                </Select>
               </div>
               <div className="flex items-end">
                 <Button type="submit" className="w-full" disabled={inviteMutation.isPending}>
@@ -228,9 +227,9 @@ export default function MerchantOverviewPage() {
                       {u.email}
                     </TableCell>
                     <TableCell>
-                      <select
+                      <Select
                         aria-label={`نقش ${u.email}`}
-                        className="h-8 rounded border border-input bg-background px-2 text-xs"
+                        className="h-8 text-xs"
                         value={u.role}
                         onChange={(e) =>
                           updateRoleMutation.mutate({
@@ -242,7 +241,7 @@ export default function MerchantOverviewPage() {
                         <option value="owner">owner</option>
                         <option value="admin">admin</option>
                         <option value="support">support</option>
-                      </select>
+                      </Select>
                     </TableCell>
                     <TableCell>
                       <Badge variant={u.totp_enabled ? 'success' : 'secondary'}>
