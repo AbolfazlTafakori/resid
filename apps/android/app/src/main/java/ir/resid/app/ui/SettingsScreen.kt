@@ -1,10 +1,12 @@
 package ir.resid.app.ui
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -18,17 +20,15 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CloudQueue
+import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.LinkOff
 import androidx.compose.material.icons.rounded.PowerSettingsNew
-import androidx.compose.material.icons.rounded.SimCard
 import androidx.compose.material.icons.rounded.SystemUpdate
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
@@ -45,6 +45,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDirection
@@ -52,17 +53,16 @@ import androidx.compose.ui.unit.dp
 import ir.resid.app.BuildConfig
 import ir.resid.app.data.net.UrlPolicy
 
-@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     uiState: RelayUiState,
     onSaveSettings: (baseUrl: String, label: String, devOverrideEnabled: Boolean, devOverrideCode: String) -> Unit,
     onTestConnection: (baseUrl: String, devOverrideEnabled: Boolean, devOverrideCode: String) -> Unit,
-    onSetWatchedSimSlot: (Int) -> Unit,
     onCheckUpdates: () -> Unit,
     onStartService: () -> Unit,
     onUnpair: () -> Unit,
 ) {
+    val context = LocalContext.current
     val defaultUrl = if (BuildConfig.ALLOW_CLEARTEXT) "http://10.0.2.2:3001" else "https://"
     var serverUrl by remember { mutableStateOf(uiState.config?.baseUrl ?: defaultUrl) }
     var deviceLabel by remember { mutableStateOf(uiState.deviceLabel) }
@@ -113,7 +113,7 @@ fun SettingsScreen(
             horizontalArrangement = Arrangement.SpaceBetween,
         ) {
             Text(
-                text = "تنظیمات دستگاه و رله",
+                text = "تنظیمات سیستم و حساب دستگاه",
                 style = MaterialTheme.typography.headlineSmall,
                 color = MaterialTheme.colorScheme.onSurface,
             )
@@ -124,10 +124,11 @@ fun SettingsScreen(
             )
         }
 
+        // Category 1: Server Connection & Identity
         ResidSectionCard {
             ResidSectionHeader(
-                title = "اتصال و هویت سرور",
-                subtitle = "نشانی پنل مدیریت و نام نمایشی این گوشی",
+                title = "1. اتصال سرور و هویت دستگاه",
+                subtitle = "نشانی API پنل و برچسب نمایشی گوشی",
                 icon = Icons.Rounded.CloudQueue,
                 iconTone = ResidStatusTone.Info,
             )
@@ -136,6 +137,23 @@ fun SettingsScreen(
                 value = serverUrl,
                 onValueChange = { serverUrl = it },
                 label = { Text("نشانی سرور API") },
+                trailingIcon = {
+                    if (serverUrl.isNotBlank()) {
+                        IconButton(
+                            onClick = {
+                                val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+                                cm?.setPrimaryClip(ClipData.newPlainText("Resid API URL", serverUrl))
+                                Toast.makeText(context, "نشانی سرور کپی شد", Toast.LENGTH_SHORT).show()
+                            },
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.ContentCopy,
+                                contentDescription = "کپی نشانی سرور",
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                },
                 textStyle = ltrTextStyle,
                 shape = RoundedCornerShape(14.dp),
                 isError = releaseHttpsViolation,
@@ -167,6 +185,15 @@ fun SettingsScreen(
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
             )
+
+            if (uiState.config?.isPaired == true) {
+                ResidKeyValueRow(
+                    label = "شناسه دستگاه (Device ID)",
+                    value = uiState.config.deviceId ?: "—",
+                    isLtrValue = true,
+                    monospace = true,
+                )
+            }
 
             if (!BuildConfig.ALLOW_CLEARTEXT) {
                 Surface(
@@ -269,56 +296,13 @@ fun SettingsScreen(
             }
         }
 
-        // Dual-SIM Watch Filter Card (D6)
-        ResidSectionCard {
-            val watchedSlot = uiState.config?.watchedSimSlot ?: -1
-            ResidSectionHeader(
-                title = "فیلتر سیم‌کارت (پشتیبانی دو سیم‌کارت)",
-                subtitle = "تعداد شیار شناسایی‌شده: ${uiState.simCount} عدد",
-                icon = Icons.Rounded.SimCard,
-                iconTone = ResidStatusTone.Success,
-            )
-            Text(
-                text = "مشخص کنید پیامک‌های بانکی کدام سیم‌کارت پایش شوند. تمام فیلدهای Intent در لاگ رویداد ثبت می‌شوند.",
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
-            val chipColors = FilterChipDefaults.filterChipColors(
-                selectedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                selectedLabelColor = MaterialTheme.colorScheme.onPrimaryContainer,
-            )
-            FlowRow(
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                FilterChip(
-                    selected = watchedSlot == -1,
-                    onClick = { onSetWatchedSimSlot(-1) },
-                    colors = chipColors,
-                    label = { Text("همه سیم‌کارت‌ها") },
-                )
-                FilterChip(
-                    selected = watchedSlot == 0,
-                    onClick = { onSetWatchedSimSlot(0) },
-                    colors = chipColors,
-                    label = { Text("سیم 1") },
-                )
-                FilterChip(
-                    selected = watchedSlot == 1,
-                    onClick = { onSetWatchedSimSlot(1) },
-                    colors = chipColors,
-                    label = { Text("سیم 2") },
-                )
-            }
-        }
-
-        // App Version & Self-Update Check Card (A6/A7)
+        // Category 2: App Version, Self-Update & Background Service
         ResidSectionCard {
             ResidSectionHeader(
-                title = "نسخه برنامه و بروزرسانی خودکار",
-                subtitle = "دریافت مستقیم نسخه جدید از سرور",
+                title = "2. بروزرسانی و سرویس پس‌زمینه",
+                subtitle = "نسخه نصب‌شده و کنترل موتور همگام‌سازی",
                 icon = Icons.Rounded.SystemUpdate,
-                iconTone = ResidStatusTone.Info,
+                iconTone = ResidStatusTone.Success,
             )
             Column {
                 ResidKeyValueRow(
@@ -359,24 +343,6 @@ fun SettingsScreen(
                     )
                 }
             }
-        }
-
-        ResidSectionCard {
-            ResidSectionHeader(
-                title = "سرویس پس‌زمینه و نشست دستگاه",
-                subtitle = "مدیریت سرویس پایش و لغو جفت‌سازی",
-                icon = Icons.Rounded.PowerSettingsNew,
-                iconTone = ResidStatusTone.Neutral,
-            )
-            if (uiState.config?.isPaired == true) {
-                ResidKeyValueRow(
-                    label = "شناسه دستگاه",
-                    value = uiState.config.deviceId ?: "—",
-                    isLtrValue = true,
-                    monospace = true,
-                )
-            }
-
             OutlinedButton(
                 onClick = onStartService,
                 shape = RoundedCornerShape(12.dp),
@@ -384,10 +350,28 @@ fun SettingsScreen(
                     .fillMaxWidth()
                     .heightIn(min = 48.dp),
             ) {
+                Icon(
+                    imageVector = Icons.Rounded.PowerSettingsNew,
+                    contentDescription = null,
+                    modifier = Modifier.size(18.dp),
+                )
+                Spacer(Modifier.width(8.dp))
                 Text("شروع مجدد سرویس پس‌زمینه")
             }
+        }
 
-            if (uiState.config?.isPaired == true) {
+        // Category 3: Security & Unpairing
+        if (uiState.config?.isPaired == true) {
+            ResidSectionCard(
+                containerColor = ResidTheme.colors.dangerContainer.copy(alpha = 0.25f),
+                borderColor = ResidTheme.colors.dangerBorder,
+            ) {
+                ResidSectionHeader(
+                    title = "3. امنیت و لغو اتصال",
+                    subtitle = "پاک‌کردن کلید جفت‌سازی از این گوشی",
+                    icon = Icons.Rounded.LinkOff,
+                    iconTone = ResidStatusTone.Danger,
+                )
                 OutlinedButton(
                     onClick = { confirmUnpair = true },
                     shape = RoundedCornerShape(12.dp),
@@ -412,10 +396,8 @@ fun SettingsScreen(
     }
 
     if (confirmUnpair) {
-        AlertDialog(
+        ResidRtlDialog(
             onDismissRequest = { confirmUnpair = false },
-            shape = RoundedCornerShape(24.dp),
-            containerColor = MaterialTheme.colorScheme.surface,
             title = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     ResidStatusPill(text = "اقدام حساس", tone = ResidStatusTone.Danger)

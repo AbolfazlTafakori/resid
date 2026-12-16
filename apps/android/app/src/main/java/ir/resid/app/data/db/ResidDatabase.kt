@@ -8,14 +8,18 @@ import androidx.room.RoomDatabase
         PendingMessageEntity::class,
         DeviceConfigEntity::class,
         AllowedPackageEntity::class,
+        AllowedSmsSenderEntity::class,
+        SeenSmsSenderEntity::class,
         EventLogEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = false,
 )
 abstract class ResidDatabase : RoomDatabase() {
     abstract fun pendingMessageDao(): PendingMessageDao
     abstract fun deviceConfigDao(): DeviceConfigDao
     abstract fun allowedPackageDao(): AllowedPackageDao
+    abstract fun allowedSmsSenderDao(): AllowedSmsSenderDao
+    abstract fun seenSmsSenderDao(): SeenSmsSenderDao
     abstract fun eventLogDao(): EventLogDao
 }

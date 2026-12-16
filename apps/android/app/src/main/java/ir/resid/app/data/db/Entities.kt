@@ -81,6 +81,9 @@ data class DeviceConfigEntity(
 
     @ColumnInfo(name = "dev_override_code")
     val devOverrideCode: String? = null,
+
+    @ColumnInfo(name = "restrict_sms_to_selected")
+    val restrictSmsToSelected: Boolean = true,
 ) {
     val isPaired: Boolean
         get() = !deviceId.isNullOrBlank() && !deviceSecret.isNullOrBlank()
@@ -91,6 +94,35 @@ data class AllowedPackageEntity(
     @PrimaryKey
     @ColumnInfo(name = "package_name")
     val packageName: String,
+)
+
+@Entity(tableName = "allowed_sms_senders")
+data class AllowedSmsSenderEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "normalized_key")
+    val normalizedKey: String,
+
+    @ColumnInfo(name = "display_name")
+    val displayName: String,
+
+    @ColumnInfo(name = "sender_pattern")
+    val senderPattern: String,
+
+    @ColumnInfo(name = "added_at_ms")
+    val addedAtMs: Long = System.currentTimeMillis(),
+)
+
+@Entity(tableName = "seen_sms_senders")
+data class SeenSmsSenderEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "sender")
+    val sender: String,
+
+    @ColumnInfo(name = "last_seen_ms")
+    val lastSeenMs: Long = System.currentTimeMillis(),
+
+    @ColumnInfo(name = "blocked_count")
+    val blockedCount: Int = 0,
 )
 
 @Entity(tableName = "event_logs")

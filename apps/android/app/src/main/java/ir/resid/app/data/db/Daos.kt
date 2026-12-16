@@ -73,6 +73,9 @@ interface DeviceConfigDao {
     @Query("UPDATE device_config SET watched_sim_slot = :slot WHERE id = 1")
     suspend fun updateWatchedSimSlot(slot: Int)
 
+    @Query("UPDATE device_config SET restrict_sms_to_selected = :enabled WHERE id = 1")
+    suspend fun updateRestrictSmsToSelected(enabled: Boolean)
+
     @Query("DELETE FROM device_config")
     suspend fun clear()
 }
@@ -90,6 +93,42 @@ interface AllowedPackageDao {
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(items: List<AllowedPackageEntity>)
+}
+
+@Dao
+interface AllowedSmsSenderDao {
+    @Query("SELECT * FROM allowed_sms_senders ORDER BY added_at_ms DESC")
+    fun observeAll(): Flow<List<AllowedSmsSenderEntity>>
+
+    @Query("SELECT sender_pattern FROM allowed_sms_senders")
+    suspend fun getAllPatternsSync(): List<String>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: AllowedSmsSenderEntity)
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertAll(items: List<AllowedSmsSenderEntity>)
+
+    @Query("DELETE FROM allowed_sms_senders WHERE normalized_key = :normalizedKey")
+    suspend fun deleteByKey(normalizedKey: String)
+
+    @Query("DELETE FROM allowed_sms_senders")
+    suspend fun clearAll()
+}
+
+@Dao
+interface SeenSmsSenderDao {
+    @Query("SELECT * FROM seen_sms_senders ORDER BY last_seen_ms DESC LIMIT 30")
+    fun observeRecent(): Flow<List<SeenSmsSenderEntity>>
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(item: SeenSmsSenderEntity)
+
+    @Query("SELECT * FROM seen_sms_senders WHERE sender = :sender LIMIT 1")
+    suspend fun getBySender(sender: String): SeenSmsSenderEntity?
+
+    @Query("DELETE FROM seen_sms_senders")
+    suspend fun clearAll()
 }
 
 @Dao

@@ -10,10 +10,12 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import ir.resid.app.data.db.AllowedPackageDao
+import ir.resid.app.data.db.AllowedSmsSenderDao
 import ir.resid.app.data.db.DeviceConfigDao
 import ir.resid.app.data.db.EventLogDao
 import ir.resid.app.data.db.PendingMessageDao
 import ir.resid.app.data.db.ResidDatabase
+import ir.resid.app.data.db.SeenSmsSenderDao
 import javax.inject.Singleton
 
 private val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -41,6 +43,31 @@ private val MIGRATION_2_3 = object : Migration(2, 3) {
     }
 }
 
+private val MIGRATION_3_4 = object : Migration(3, 4) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL("ALTER TABLE device_config ADD COLUMN restrict_sms_to_selected INTEGER NOT NULL DEFAULT 1")
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS allowed_sms_senders (
+                normalized_key TEXT PRIMARY KEY NOT NULL,
+                display_name TEXT NOT NULL,
+                sender_pattern TEXT NOT NULL,
+                added_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS seen_sms_senders (
+                sender TEXT PRIMARY KEY NOT NULL,
+                last_seen_ms INTEGER NOT NULL,
+                blocked_count INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -52,7 +79,7 @@ object DatabaseModule {
             ResidDatabase::class.java,
             "resid_relay.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
             .build()
     }
 
@@ -64,6 +91,12 @@ object DatabaseModule {
 
     @Provides
     fun provideAllowedPackageDao(db: ResidDatabase): AllowedPackageDao = db.allowedPackageDao()
+
+    @Provides
+    fun provideAllowedSmsSenderDao(db: ResidDatabase): AllowedSmsSenderDao = db.allowedSmsSenderDao()
+
+    @Provides
+    fun provideSeenSmsSenderDao(db: ResidDatabase): SeenSmsSenderDao = db.seenSmsSenderDao()
 
     @Provides
     fun provideEventLogDao(db: ResidDatabase): EventLogDao = db.eventLogDao()

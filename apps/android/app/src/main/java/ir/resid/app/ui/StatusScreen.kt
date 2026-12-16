@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.CheckCircle
+import androidx.compose.material.icons.rounded.FilterAlt
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.MarkEmailRead
 import androidx.compose.material.icons.rounded.Refresh
@@ -61,6 +62,7 @@ fun StatusScreen(
     onRefreshAll: () -> Unit,
     onHeartbeatNow: () -> Unit,
     onRetryDeadLetters: () -> Unit,
+    onOpenChannels: () -> Unit,
     onOpenDiagnostics: () -> Unit,
 ) {
     val cfg = uiState.config
@@ -76,18 +78,22 @@ fun StatusScreen(
 
     val permissionsOk = diagnostics.receiveSmsGranted && diagnostics.notificationListenerEnabled
     val heartbeatHealthy = cfg?.lastHeartbeatOk != false
+    val restrictSms = cfg?.restrictSmsToSelected != false
+    val missingSenderSelection = restrictSms && uiState.allowedSmsSenders.isEmpty()
+
     val bannerTone = when {
         !heartbeatHealthy -> ResidStatusTone.Danger
-        !permissionsOk -> ResidStatusTone.Warning
+        !permissionsOk || missingSenderSelection -> ResidStatusTone.Warning
         else -> ResidStatusTone.Success
     }
     val bannerText = when {
         !permissionsOk -> "نیازمند تکمیل دسترسی پیامک یا اعلان بانکی"
         cfg?.lastHeartbeatOk == false -> "خطا در ارسال آخرین ضربان قلب به سرور"
+        missingSenderSelection -> "فیلتر گفتگو فعال است — لطفاً گفتگوی مجاز انتخاب کنید"
         else -> "متصل و آماده پایش لحظه‌ای پیامک‌ها"
     }
     val bannerPill = when {
-        !permissionsOk || !heartbeatHealthy -> "نیازمند بررسی"
+        !permissionsOk || !heartbeatHealthy || missingSenderSelection -> "نیازمند بررسی"
         else -> "عملیاتی"
     }
 
@@ -111,23 +117,38 @@ fun StatusScreen(
                     title = bannerText,
                     subtitle = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه \u2066${BuildConfig.VERSION_NAME}\u2069 (${BuildConfig.VERSION_CODE})",
                     tone = bannerTone,
-                    icon = if (permissionsOk && heartbeatHealthy) {
+                    icon = if (permissionsOk && heartbeatHealthy && !missingSenderSelection) {
                         Icons.Rounded.CheckCircle
                     } else {
                         Icons.Rounded.WarningAmber
                     },
                     semanticsText = "$cdBanner: $bannerText",
                     trailingPillText = bannerPill,
-                    footer = if (!permissionsOk) {
+                    footer = if (!permissionsOk || missingSenderSelection) {
                         {
-                            OutlinedButton(
-                                onClick = onOpenDiagnostics,
-                                shape = RoundedCornerShape(12.dp),
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .heightIn(min = 44.dp),
-                            ) {
-                                Text("بررسی و رفع دسترسی‌های ناقص")
+                            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (missingSenderSelection) {
+                                    Button(
+                                        onClick = onOpenChannels,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 44.dp),
+                                    ) {
+                                        Text("انتخاب گفتگوی پیامک یا سرشماره بانک")
+                                    }
+                                }
+                                if (!permissionsOk) {
+                                    OutlinedButton(
+                                        onClick = onOpenDiagnostics,
+                                        shape = RoundedCornerShape(12.dp),
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 44.dp),
+                                    ) {
+                                        Text("بررسی و رفع دسترسی‌های ناقص")
+                                    }
+                                }
                             }
                         }
                     } else {
@@ -190,6 +211,54 @@ fun StatusScreen(
                         helper = if (uiState.pendingCount > 0) "در انتظار ارسال" else "صف خالی است",
                         modifier = Modifier.weight(1f),
                     )
+                }
+            }
+
+            // Active Privacy Scope Card
+            item {
+                val watchedSlot = cfg?.watchedSimSlot ?: -1
+                ResidSectionCard(contentPadding = PaddingValues(14.dp)) {
+                    ResidSectionHeader(
+                        title = "محدوده حریم خصوصی و فیلتر پیامک",
+                        subtitle = if (restrictSms) {
+                            "فقط ${uiState.allowedSmsSenders.size} گفتگوی انتخاب‌شده پایش می‌شوند"
+                        } else {
+                            "همه پیامک‌های ورودی جدید پایش می‌شوند"
+                        },
+                        icon = Icons.Rounded.FilterAlt,
+                        iconTone = if (restrictSms && uiState.allowedSmsSenders.isNotEmpty()) {
+                            ResidStatusTone.Success
+                        } else {
+                            ResidStatusTone.Warning
+                        },
+                        trailing = {
+                            OutlinedButton(
+                                onClick = onOpenChannels,
+                                shape = RoundedCornerShape(10.dp),
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text("تنظیم")
+                            }
+                        },
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        ResidStatusPill(
+                            text = if (restrictSms) "انحصاری (${uiState.allowedSmsSenders.size} گفتگو)" else "همه پیامک‌ها",
+                            tone = if (restrictSms && uiState.allowedSmsSenders.isNotEmpty()) {
+                                ResidStatusTone.Success
+                            } else {
+                                ResidStatusTone.Warning
+                            },
+                        )
+                        ResidStatusPill(
+                            text = if (watchedSlot < 0) "همه سیم‌کارت‌ها" else "فقط سیم ${watchedSlot + 1}",
+                            tone = ResidStatusTone.Neutral,
+                            showDot = false,
+                        )
+                    }
                 }
             }
 
@@ -275,7 +344,7 @@ fun StatusScreen(
                     horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                     Text(
-                        text = "آخرین پیام‌های ثبت‌شده (متن خام)",
+                        text = "آخرین پیام‌های مجاز ثبت‌شده",
                         style = MaterialTheme.typography.titleSmall,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
@@ -312,7 +381,7 @@ fun StatusScreen(
                                 }
                             }
                             Text(
-                                text = "هنوز پیامکی دریافت نشده است؛ به محض رسیدن پیامک یا اعلان بانکی در اینجا نمایش داده می‌شود.",
+                                text = "هنوز پیامکی دریافت نشده است؛ به محض رسیدن پیامک یا اعلان از گفتگوهای مجاز در اینجا نمایش داده می‌شود.",
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                                 modifier = Modifier.weight(1f),

@@ -18,10 +18,10 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.HealthAndSafety
 import androidx.compose.material.icons.rounded.Home
+import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.compose.material.icons.rounded.Settings
-import androidx.compose.material3.AlertDialog
+import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material3.Button
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -52,17 +52,18 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dagger.hilt.android.AndroidEntryPoint
+import ir.resid.app.ui.ChannelsScreen
 import ir.resid.app.ui.DiagnosticsScreen
 import ir.resid.app.ui.PairingScreen
 import ir.resid.app.ui.RelayViewModel
 import ir.resid.app.ui.ResidBrandLogo
 import ir.resid.app.ui.ResidRelayTheme
+import ir.resid.app.ui.ResidRtlDialog
 import ir.resid.app.ui.ResidStatusPill
 import ir.resid.app.ui.ResidStatusTone
 import ir.resid.app.ui.ResidTheme
@@ -132,8 +133,9 @@ class MainActivity : ComponentActivity() {
 
                     val sectionSubtitle = when (selectedTab) {
                         0 -> if (showWizard) "راه‌اندازی دستگاه" else uiState.deviceLabel.ifBlank { "رله بانکی فعال" }
-                        1 -> "سلامت و مجوزهای سیستم"
-                        else -> "پیکربندی و سیم‌کارت"
+                        1 -> "فیلتر گفتگو و حریم خصوصی پیامک"
+                        2 -> "مجوزها، پایداری باتری و گزارش‌ها"
+                        else -> "اتصال سرور و تنظیمات دستگاه"
                     }
 
                     Scaffold(
@@ -207,39 +209,59 @@ class MainActivity : ComponentActivity() {
                                         icon = { Icon(Icons.Rounded.Home, contentDescription = null) },
                                         label = {
                                             Text(
-                                                if (showWizard) {
+                                                text = if (showWizard) {
                                                     stringResource(R.string.nav_pairing)
                                                 } else {
                                                     stringResource(R.string.nav_status)
                                                 },
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
                                             )
                                         },
                                     )
                                     NavigationBarItem(
                                         selected = selectedTab == 1,
-                                        onClick = {
-                                            vm.refreshDiagnostics()
-                                            selectedTab = 1
-                                        },
+                                        onClick = { selectedTab = 1 },
                                         colors = navColors,
-                                        icon = { Icon(Icons.Rounded.HealthAndSafety, contentDescription = null) },
+                                        icon = { Icon(Icons.Rounded.MarkChatRead, contentDescription = null) },
                                         label = {
                                             Text(
-                                                text = stringResource(R.string.nav_diagnostics),
+                                                text = stringResource(R.string.nav_channels),
+                                                maxLines = 1,
+                                                softWrap = false,
                                                 fontWeight = if (selectedTab == 1) FontWeight.Bold else FontWeight.Medium,
                                             )
                                         },
                                     )
                                     NavigationBarItem(
                                         selected = selectedTab == 2,
-                                        onClick = { selectedTab = 2 },
+                                        onClick = {
+                                            vm.refreshDiagnostics()
+                                            selectedTab = 2
+                                        },
+                                        colors = navColors,
+                                        icon = { Icon(Icons.Rounded.Shield, contentDescription = null) },
+                                        label = {
+                                            Text(
+                                                text = stringResource(R.string.nav_diagnostics),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Medium,
+                                            )
+                                        },
+                                    )
+                                    NavigationBarItem(
+                                        selected = selectedTab == 3,
+                                        onClick = { selectedTab = 3 },
                                         colors = navColors,
                                         icon = { Icon(Icons.Rounded.Settings, contentDescription = null) },
                                         label = {
                                             Text(
                                                 text = stringResource(R.string.nav_settings),
-                                                fontWeight = if (selectedTab == 2) FontWeight.Bold else FontWeight.Medium,
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                fontWeight = if (selectedTab == 3) FontWeight.Bold else FontWeight.Medium,
                                             )
                                         },
                                     )
@@ -258,9 +280,10 @@ class MainActivity : ComponentActivity() {
                                             onStepChange = vm::setOnboardingStep,
                                             onFinishOnboarding = vm::finishOnboarding,
                                             onRefreshDiagnostics = vm::refreshDiagnostics,
+                                            onOpenChannels = { selectedTab = 1 },
                                             onOpenDiagnostics = {
                                                 vm.refreshDiagnostics()
-                                                selectedTab = 1
+                                                selectedTab = 2
                                             },
                                         )
                                     } else {
@@ -270,19 +293,34 @@ class MainActivity : ComponentActivity() {
                                             onRefreshAll = vm::refreshAll,
                                             onHeartbeatNow = vm::triggerHeartbeat,
                                             onRetryDeadLetters = vm::retryAllDeadLetters,
+                                            onOpenChannels = { selectedTab = 1 },
                                             onOpenDiagnostics = {
                                                 vm.refreshDiagnostics()
-                                                selectedTab = 1
+                                                selectedTab = 2
                                             },
                                         )
                                     }
                                 }
 
-                                1 -> DiagnosticsScreen(
+                                1 -> ChannelsScreen(
+                                    uiState = uiState,
+                                    diagnostics = diagnostics,
+                                    onSetRestrictSms = vm::setRestrictSmsToSelected,
+                                    onAddSender = vm::addAllowedSmsSender,
+                                    onAddBankPreset = vm::addBankSmsPreset,
+                                    onRemoveSender = vm::removeAllowedSmsSender,
+                                    onClearSeenSenders = vm::clearSeenSmsSenders,
+                                    onSetWatchedSimSlot = vm::setWatchedSimSlot,
+                                    onOpenPermissions = {
+                                        vm.refreshDiagnostics()
+                                        selectedTab = 2
+                                    },
+                                )
+
+                                2 -> DiagnosticsScreen(
                                     diagnostics = diagnostics,
                                     oemGuidance = uiState.oemGuidance,
                                     eventLogs = uiState.eventLogs,
-                                    serverUrl = uiState.config?.baseUrl ?: "",
                                     devOverrideActive = uiState.config?.devOverrideEnabled == true,
                                     onRefresh = vm::refreshDiagnostics,
                                     onExportLogs = { filter ->
@@ -297,11 +335,10 @@ class MainActivity : ComponentActivity() {
                                     },
                                 )
 
-                                2 -> SettingsScreen(
+                                3 -> SettingsScreen(
                                     uiState = uiState,
                                     onSaveSettings = vm::updateSettings,
                                     onTestConnection = vm::testConnection,
-                                    onSetWatchedSimSlot = vm::setWatchedSimSlot,
                                     onCheckUpdates = { vm.checkForUpdates(manual = true) },
                                     onStartService = vm::startRelayService,
                                     onUnpair = vm::unpair,
@@ -333,14 +370,10 @@ private fun AppUpdateDialog(
 ) {
     when (state) {
         is UpdateUiState.Available -> {
-            AlertDialog(
+            ResidRtlDialog(
                 onDismissRequest = { if (!state.blocking) onDismiss() },
-                shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-                properties = DialogProperties(
-                    dismissOnBackPress = !state.blocking,
-                    dismissOnClickOutside = !state.blocking,
-                ),
+                dismissOnBackPress = !state.blocking,
+                dismissOnClickOutside = !state.blocking,
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ResidStatusPill(
@@ -408,11 +441,10 @@ private fun AppUpdateDialog(
         }
 
         is UpdateUiState.Downloading -> {
-            AlertDialog(
+            ResidRtlDialog(
                 onDismissRequest = {},
-                shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-                properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false),
+                dismissOnBackPress = false,
+                dismissOnClickOutside = false,
                 title = { Text("در حال دریافت بروزرسانی...") },
                 text = {
                     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -432,14 +464,10 @@ private fun AppUpdateDialog(
         }
 
         is UpdateUiState.NeedsInstallPermission -> {
-            AlertDialog(
+            ResidRtlDialog(
                 onDismissRequest = { if (!state.blocking) onDismiss() },
-                shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-                properties = DialogProperties(
-                    dismissOnBackPress = !state.blocking,
-                    dismissOnClickOutside = !state.blocking,
-                ),
+                dismissOnBackPress = !state.blocking,
+                dismissOnClickOutside = !state.blocking,
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ResidStatusPill(text = "نیازمند مجوز سیستم", tone = ResidStatusTone.Warning)
@@ -472,14 +500,10 @@ private fun AppUpdateDialog(
         }
 
         is UpdateUiState.Error -> {
-            AlertDialog(
+            ResidRtlDialog(
                 onDismissRequest = { if (!state.blocking) onDismiss() },
-                shape = RoundedCornerShape(24.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-                properties = DialogProperties(
-                    dismissOnBackPress = !state.blocking,
-                    dismissOnClickOutside = !state.blocking,
-                ),
+                dismissOnBackPress = !state.blocking,
+                dismissOnClickOutside = !state.blocking,
                 title = {
                     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         ResidStatusPill(text = "خطای بروزرسانی", tone = ResidStatusTone.Danger)

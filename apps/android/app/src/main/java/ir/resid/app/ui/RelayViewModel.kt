@@ -17,6 +17,8 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import ir.resid.app.BuildConfig
 import ir.resid.app.data.db.AllowedPackageDao
 import ir.resid.app.data.db.AllowedPackageEntity
+import ir.resid.app.data.db.AllowedSmsSenderDao
+import ir.resid.app.data.db.AllowedSmsSenderEntity
 import ir.resid.app.data.db.DeviceConfigDao
 import ir.resid.app.data.db.DeviceConfigEntity
 import ir.resid.app.data.db.EventLogDao
@@ -24,12 +26,16 @@ import ir.resid.app.data.db.EventLogEntity
 import ir.resid.app.data.db.EventLogger
 import ir.resid.app.data.db.PendingMessageDao
 import ir.resid.app.data.db.PendingMessageEntity
+import ir.resid.app.data.db.SeenSmsSenderDao
+import ir.resid.app.data.db.SeenSmsSenderEntity
 import ir.resid.app.data.net.AppLatestResponse
 import ir.resid.app.data.net.CryptoUtils
 import ir.resid.app.data.net.PairDeviceRequest
 import ir.resid.app.data.net.PairingErrorMapper
 import ir.resid.app.data.net.ResidApiService
 import ir.resid.app.data.net.UrlPolicy
+import ir.resid.app.data.sms.BankSmsPreset
+import ir.resid.app.data.sms.SmsSenderMatcher
 import ir.resid.app.oem.OemGuidance
 import ir.resid.app.oem.OemHelper
 import ir.resid.app.service.RelayForegroundService
@@ -101,6 +107,8 @@ data class RelayUiState(
     val lastCaptureMs: Long? = null,
     val recentMessages: List<PendingMessageEntity> = emptyList(),
     val allowedPackages: List<String> = emptyList(),
+    val allowedSmsSenders: List<AllowedSmsSenderEntity> = emptyList(),
+    val seenSmsSenders: List<SeenSmsSenderEntity> = emptyList(),
     val eventLogs: List<EventLogEntity> = emptyList(),
     val isPairing: Boolean = false,
     val pairingError: String? = null,
@@ -121,6 +129,8 @@ class RelayViewModel @Inject constructor(
     private val deviceConfigDao: DeviceConfigDao,
     private val pendingMessageDao: PendingMessageDao,
     private val allowedPackageDao: AllowedPackageDao,
+    private val allowedSmsSenderDao: AllowedSmsSenderDao,
+    private val seenSmsSenderDao: SeenSmsSenderDao,
     private val eventLogDao: EventLogDao,
     private val eventLogger: EventLogger,
     private val appUpdateManager: AppUpdateManager,
@@ -151,46 +161,94 @@ class RelayViewModel @Inject constructor(
         }
     }
 
-    private val baseDataFlow = combine(
+    private val filterFlows = combine(
+        allowedPackageDao.observeAll(),
+        allowedSmsSenderDao.observeAll(),
+        seenSmsSenderDao.observeRecent(),
+        eventLogDao.observeRecent(500),
+    ) { packages, senders, seen, logs ->
+        FilterDbSnapshot(
+            allowedPackages = packages,
+            allowedSmsSenders = senders,
+            seenSmsSenders = seen,
+            eventLogs = logs,
+        )
+    }
+
+    private val pendingStatsFlow = combine(
         deviceConfigDao.observe(),
         pendingMessageDao.observePendingCount(),
         pendingMessageDao.observeDeadLetterCount(),
         pendingMessageDao.observeCountSince(tehranStartOfDayMs()),
-        pendingMessageDao.observeLastCaptureMs(),
-        pendingMessageDao.observeRecent(20),
-        allowedPackageDao.observeAll(),
-        eventLogDao.observeRecent(500),
-    ) { values ->
-        @Suppress("UNCHECKED_CAST")
-        BaseDbSnapshot(
-            config = values[0] as DeviceConfigEntity?,
-            pendingCount = values[1] as Int,
-            deadLetterCount = values[2] as Int,
-            todayRelayedCount = values[3] as Int,
-            lastCaptureMs = values[4] as Long?,
-            recentMessages = values[5] as List<PendingMessageEntity>,
-            allowedPackages = values[6] as List<String>,
-            eventLogs = values[7] as List<EventLogEntity>,
+    ) { config, pendingCount, deadLetterCount, todayRelayedCount ->
+        PendingStatsSnapshot(
+            config = config,
+            pendingCount = pendingCount,
+            deadLetterCount = deadLetterCount,
+            todayRelayedCount = todayRelayedCount,
         )
     }
 
-    private val metaUiFlow = combine(
+    private val recentMessagesFlow = combine(
+        pendingMessageDao.observeLastCaptureMs(),
+        pendingMessageDao.observeRecent(20),
+    ) { lastCaptureMs, recentMessages ->
+        lastCaptureMs to recentMessages
+    }
+
+    private val baseDataFlow = combine(
+        pendingStatsFlow,
+        recentMessagesFlow,
+        filterFlows,
+    ) { stats, recentPair, filters ->
+        BaseDbSnapshot(
+            config = stats.config,
+            pendingCount = stats.pendingCount,
+            deadLetterCount = stats.deadLetterCount,
+            todayRelayedCount = stats.todayRelayedCount,
+            lastCaptureMs = recentPair.first,
+            recentMessages = recentPair.second,
+            allowedPackages = filters.allowedPackages,
+            allowedSmsSenders = filters.allowedSmsSenders,
+            seenSmsSenders = filters.seenSmsSenders,
+            eventLogs = filters.eventLogs,
+        )
+    }
+
+    private val metaPairFlow = combine(
         pairingProgress,
         pairingError,
         deviceLabelState,
         onboardingWizardStepState,
+    ) { isPairing, error, label, step ->
+        PairingCoreSnapshot(
+            isPairing = isPairing,
+            pairingError = error,
+            deviceLabel = label,
+            onboardingWizardStep = step,
+        )
+    }
+
+    private val metaExtraFlow = combine(
         onboardingActiveState,
         connectionTestState,
         updateState,
-    ) { values ->
+    ) { active, connTest, updState ->
+        Triple(active, connTest, updState)
+    }
+
+    private val metaUiFlow = combine(
+        metaPairFlow,
+        metaExtraFlow,
+    ) { core, extra ->
         MetaUiSnapshot(
-            isPairing = values[0] as Boolean,
-            pairingError = values[1] as String?,
-            deviceLabel = values[2] as String,
-            onboardingWizardStep = values[3] as Int,
-            onboardingActive = values[4] as Boolean,
-            connectionTest = values[5] as ConnectionTestStatus,
-            updateUiState = values[6] as UpdateUiState,
+            isPairing = core.isPairing,
+            pairingError = core.pairingError,
+            deviceLabel = core.deviceLabel,
+            onboardingWizardStep = core.onboardingWizardStep,
+            onboardingActive = extra.first,
+            connectionTest = extra.second,
+            updateUiState = extra.third,
         )
     }
 
@@ -206,6 +264,8 @@ class RelayViewModel @Inject constructor(
             lastCaptureMs = db.lastCaptureMs,
             recentMessages = db.recentMessages,
             allowedPackages = db.allowedPackages,
+            allowedSmsSenders = db.allowedSmsSenders,
+            seenSmsSenders = db.seenSmsSenders,
             eventLogs = db.eventLogs,
             isPairing = ui.isPairing,
             pairingError = ui.pairingError,
@@ -248,7 +308,7 @@ class RelayViewModel @Inject constructor(
     ) {
         val cleanCode = CryptoUtils.normalizeInputDigits(rawCode).filter { it.isDigit() }
         if (cleanCode.length != 8) {
-            pairingError.value = "کد جفت‌سازی باید دقیقاً ۸ رقم باشد"
+            pairingError.value = "کد جفت‌سازی باید دقیقاً 8 رقم باشد"
             return
         }
 
@@ -407,6 +467,71 @@ class RelayViewModel @Inject constructor(
         }
     }
 
+    fun setRestrictSmsToSelected(enabled: Boolean) {
+        viewModelScope.launch {
+            deviceConfigDao.updateRestrictSmsToSelected(enabled)
+            eventLogger.info(
+                "PRIVACY",
+                if (enabled) "فیلتر انحصاری گفتگوهای انتخاب‌شده فعال شد" else "فیلتر همه پیامک‌های ورودی جدید فعال شد",
+                "restrictSmsToSelected=$enabled",
+            )
+        }
+    }
+
+    fun addAllowedSmsSender(rawPattern: String, rawDisplayName: String = "") {
+        val pattern = rawPattern.trim()
+        val key = SmsSenderMatcher.buildStorageKey(pattern)
+        if (key.length < 3) return
+        val label = rawDisplayName.trim().ifEmpty { pattern }
+        viewModelScope.launch {
+            allowedSmsSenderDao.upsert(
+                AllowedSmsSenderEntity(
+                    normalizedKey = key,
+                    displayName = label,
+                    senderPattern = pattern,
+                ),
+            )
+            deviceConfigDao.updateRestrictSmsToSelected(true)
+            eventLogger.info("PRIVACY", "گفتگوی مجاز جدید افزوده شد", "label=$label pattern=$pattern")
+        }
+    }
+
+    fun addBankSmsPreset(preset: BankSmsPreset) {
+        viewModelScope.launch {
+            val now = System.currentTimeMillis()
+            val entities = preset.patterns.mapNotNull { pat ->
+                val key = SmsSenderMatcher.buildStorageKey(pat)
+                if (key.length < 3) null
+                else {
+                    AllowedSmsSenderEntity(
+                        normalizedKey = key,
+                        displayName = "${preset.titleFa} ($pat)",
+                        senderPattern = pat,
+                        addedAtMs = now,
+                    )
+                }
+            }
+            if (entities.isNotEmpty()) {
+                allowedSmsSenderDao.upsertAll(entities)
+                deviceConfigDao.updateRestrictSmsToSelected(true)
+                eventLogger.info("PRIVACY", "الگوهای فرستنده بانکی افزوده شد", "bank=${preset.id} count=${entities.size}")
+            }
+        }
+    }
+
+    fun removeAllowedSmsSender(normalizedKey: String) {
+        viewModelScope.launch {
+            allowedSmsSenderDao.deleteByKey(normalizedKey)
+            eventLogger.info("PRIVACY", "فرستنده از فهرست گفتگوهای مجاز حذف شد", "key=$normalizedKey")
+        }
+    }
+
+    fun clearSeenSmsSenders() {
+        viewModelScope.launch {
+            seenSmsSenderDao.clearAll()
+        }
+    }
+
     fun testConnection(
         overrideBaseUrl: String? = null,
         devOverrideEnabled: Boolean = false,
@@ -444,13 +569,13 @@ class RelayViewModel @Inject constructor(
                     connectionTestState.value = ConnectionTestStatus(
                         testing = false,
                         ok = true,
-                        message = "ارتباط برقرار است (${CryptoUtils.toPersianDigits(latency.toString())} میلی‌ثانیه)",
+                        message = "ارتباط برقرار است ($latency میلی‌ثانیه)",
                     )
                 } else {
                     connectionTestState.value = ConnectionTestStatus(
                         testing = false,
                         ok = false,
-                        message = "پاسخ ناموفق سرور (کد ${CryptoUtils.toPersianDigits(res.code().toString())})",
+                        message = "پاسخ ناموفق سرور (کد ${res.code()})",
                     )
                 }
             } catch (e: Exception) {
@@ -620,6 +745,7 @@ class RelayViewModel @Inject constructor(
         viewModelScope.launch {
             deviceConfigDao.clear()
             allowedPackageDao.deleteAll()
+            seenSmsSenderDao.clearAll()
             eventLogger.warn("PAIRING", "اتصال دستگاه توسط کاربر لغو شد")
             onboardingActiveState.value = false
             onboardingWizardStepState.value = 1
@@ -675,6 +801,27 @@ class RelayViewModel @Inject constructor(
     }
 }
 
+private data class PendingStatsSnapshot(
+    val config: DeviceConfigEntity?,
+    val pendingCount: Int,
+    val deadLetterCount: Int,
+    val todayRelayedCount: Int,
+)
+
+private data class PairingCoreSnapshot(
+    val isPairing: Boolean,
+    val pairingError: String?,
+    val deviceLabel: String,
+    val onboardingWizardStep: Int,
+)
+
+private data class FilterDbSnapshot(
+    val allowedPackages: List<String>,
+    val allowedSmsSenders: List<AllowedSmsSenderEntity>,
+    val seenSmsSenders: List<SeenSmsSenderEntity>,
+    val eventLogs: List<EventLogEntity>,
+)
+
 private data class BaseDbSnapshot(
     val config: DeviceConfigEntity?,
     val pendingCount: Int,
@@ -683,6 +830,8 @@ private data class BaseDbSnapshot(
     val lastCaptureMs: Long?,
     val recentMessages: List<PendingMessageEntity>,
     val allowedPackages: List<String>,
+    val allowedSmsSenders: List<AllowedSmsSenderEntity>,
+    val seenSmsSenders: List<SeenSmsSenderEntity>,
     val eventLogs: List<EventLogEntity>,
 )
 

@@ -5,11 +5,15 @@ import android.content.Context
 import android.content.Intent
 import android.provider.Telephony
 import dagger.hilt.android.AndroidEntryPoint
+import ir.resid.app.data.db.AllowedSmsSenderDao
 import ir.resid.app.data.db.DeviceConfigDao
 import ir.resid.app.data.db.EventLogger
 import ir.resid.app.data.db.PendingMessageDao
 import ir.resid.app.data.db.PendingMessageEntity
+import ir.resid.app.data.db.SeenSmsSenderDao
+import ir.resid.app.data.db.SeenSmsSenderEntity
 import ir.resid.app.data.net.CryptoUtils
+import ir.resid.app.data.sms.SmsSenderMatcher
 import ir.resid.app.sync.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -19,7 +23,7 @@ import javax.inject.Inject
 
 /**
  * Captures incoming SMS via RECEIVE_SMS broadcast only (no READ_SMS permission).
- * Forwards raw message text untouched to Room queue + WorkManager; never parses SMS on device.
+ * Enforces the user's selected sender/conversation allowlist locally before queueing any message.
  */
 @AndroidEntryPoint
 class SmsReceiver : BroadcastReceiver() {
@@ -28,6 +32,12 @@ class SmsReceiver : BroadcastReceiver() {
 
     @Inject
     lateinit var deviceConfigDao: DeviceConfigDao
+
+    @Inject
+    lateinit var allowedSmsSenderDao: AllowedSmsSenderDao
+
+    @Inject
+    lateinit var seenSmsSenderDao: SeenSmsSenderDao
 
     @Inject
     lateinit var eventLogger: EventLogger
@@ -51,6 +61,7 @@ class SmsReceiver : BroadcastReceiver() {
                 val config = deviceConfigDao.get()
                 val deviceUuid = config?.deviceUuid ?: "unpaired"
                 val watchedSlot = config?.watchedSimSlot ?: -1
+                val restrictToSelected = config?.restrictSmsToSelected != false
 
                 // Group multipart SMS segments from the same originating address
                 val grouped = linkedMapOf<String, MutableList<Pair<Long, String>>>()
@@ -71,7 +82,39 @@ class SmsReceiver : BroadcastReceiver() {
                     return@launch
                 }
 
+                val allowedPatterns = if (restrictToSelected) {
+                    allowedSmsSenderDao.getAllPatternsSync()
+                } else {
+                    emptyList()
+                }
+
+                val nowMs = System.currentTimeMillis()
+                var enqueuedAny = false
+
                 for ((sender, parts) in grouped) {
+                    val isAllowed = !restrictToSelected || SmsSenderMatcher.matchesAny(sender, allowedPatterns)
+                    val existingSeen = seenSmsSenderDao.getBySender(sender)
+                    seenSmsSenderDao.upsert(
+                        SeenSmsSenderEntity(
+                            sender = sender,
+                            lastSeenMs = nowMs,
+                            blockedCount = if (isAllowed) {
+                                existingSeen?.blockedCount ?: 0
+                            } else {
+                                (existingSeen?.blockedCount ?: 0) + 1
+                            },
+                        ),
+                    )
+
+                    if (!isAllowed) {
+                        eventLogger.info(
+                            "SMS",
+                            "پیامک فرستنده غیرمجاز در دستگاه فیلتر شد",
+                            "sender=$sender slot=$simSlot mode=selected_only",
+                        )
+                        continue
+                    }
+
                     val fullBody = parts.joinToString(separator = "") { it.second }
                     val bankTsMs = parts.first().first
                     val bankTsIso = CryptoUtils.formatUtcIsoMillis(bankTsMs)
@@ -93,6 +136,7 @@ class SmsReceiver : BroadcastReceiver() {
                             simSlot = simSlot,
                         ),
                     )
+                    enqueuedAny = true
                     eventLogger.info(
                         "SMS",
                         "پیامک در صف همگام‌سازی ثبت شد",
@@ -100,7 +144,9 @@ class SmsReceiver : BroadcastReceiver() {
                     )
                 }
 
-                WorkScheduler.enqueueSync(context.applicationContext)
+                if (enqueuedAny) {
+                    WorkScheduler.enqueueSync(context.applicationContext)
+                }
             } finally {
                 pendingResult.finish()
             }

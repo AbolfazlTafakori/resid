@@ -73,6 +73,7 @@ fun PairingScreen(
     onStepChange: (Int) -> Unit,
     onFinishOnboarding: () -> Unit,
     onRefreshDiagnostics: () -> Unit,
+    onOpenChannels: () -> Unit = {},
     onOpenDiagnostics: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -343,7 +344,7 @@ fun PairingScreen(
                     )
 
                     Text(
-                        text = "برای تایید سریع پرداخت‌های کارت‌به‌کارت، برنامه فقط پیامک‌های جدید بانکی هنگام دریافت (RECEIVE_SMS) و اعلان اپلیکیشن‌های بانکی مجاز را به سرور ارسال می‌کند و هرگز به آرشیو پیامک‌ها دسترسی ندارد.",
+                        text = "برنامه هرگز به آرشیو پیامک‌های قدیمی (READ_SMS) یا مخاطبین گوشی دسترسی ندارد. پس از فعال‌سازی RECEIVE_SMS، در تب «فیلتر پیامک» فقط گفتگوها و فرستنده‌های بانکی دلخواه را انتخاب می‌کنید تا از این به بعد تنها همان پیامک‌های جدید خوانده و ارسال شوند.",
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -450,20 +451,34 @@ fun PairingScreen(
 
             else -> {
                 ResidHeroBanner(
-                    title = "دستگاه آماده پایش و ارسال پیامک‌ها است",
-                    subtitle = "سرویس پس‌زمینه رله با موفقیت فعال شد. تمام پیامک‌ها و اعلان‌های بانکی بدون پردازش محلی، به‌صورت رمزنگاری‌شده برای سرور ارسال می‌شوند.",
+                    title = "دستگاه آماده پایش هوشمند است",
+                    subtitle = "سرویس پس‌زمینه رله فعال شد. برای حفاظت از حریم خصوصی، در حالت پیش‌فرض فقط پیامک‌های جدید گفتگوهای انتخاب‌شده در تب «فیلتر پیامک» به سرور ارسال می‌شوند.",
                     tone = ResidStatusTone.Success,
                     icon = Icons.Rounded.CheckCircle,
                     trailingPillText = "راه‌اندازی تکمیل",
                     footer = {
-                        Button(
-                            onClick = onFinishOnboarding,
-                            shape = RoundedCornerShape(14.dp),
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .heightIn(min = 50.dp),
-                        ) {
-                            Text("ورود به صفحه وضعیت")
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Button(
+                                onClick = {
+                                    onFinishOnboarding()
+                                    onOpenChannels()
+                                },
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 50.dp),
+                            ) {
+                                Text("انتخاب گفتگوهای مجاز پیامک")
+                            }
+                            OutlinedButton(
+                                onClick = onFinishOnboarding,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(min = 46.dp),
+                            ) {
+                                Text("ورود به صفحه وضعیت")
+                            }
                         }
                     },
                 )
@@ -477,7 +492,7 @@ fun PairingScreen(
                 .fillMaxWidth()
                 .heightIn(min = 48.dp),
         ) {
-            Text("مشاهده چک‌لیست کامل عیب‌یابی")
+            Text("مشاهده چک‌لیست دسترسی‌ها و عیب‌یابی")
         }
 
         Spacer(modifier = Modifier.height(8.dp))
