@@ -267,12 +267,11 @@ function LoginFormInner({
 
                 <div className="space-y-1.5">
                   <Label htmlFor="password">رمز عبور</Label>
-                  <div className="relative">
+                  <div className="relative" dir="ltr">
                     <Input
                       id="password"
                       type={showPassword ? 'text' : 'password'}
                       autoComplete="current-password"
-                      dir="ltr"
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
