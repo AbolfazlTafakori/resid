@@ -72,6 +72,9 @@ android {
             manifestPlaceholders["usesCleartext"] = "true"
         }
         release {
+            // Installed phones already use this id. Changing it would install a second app and
+            // lose the pairing and permissions, so updates must keep it (and its signing key).
+            applicationIdSuffix = ".debug"
             isMinifyEnabled = true
             isShrinkResources = true
             buildConfigField("boolean", "ALLOW_CLEARTEXT", "false")
