@@ -265,6 +265,12 @@ cd apps/android
 ./gradlew assembleDebug assembleRelease testDebugUnitTest
 ```
 
+**How releases are built now:** phones in the field run the id `ir.resid.app.debug`, signed with the owner's `resid-installed-app.keystore` (not `resid-release.jks`). Every update must keep both, otherwise it cannot install over the current app.
+
+1. Raise `VERSION_CODE` and `VERSION_NAME` in `apps/android/version.properties` and push. The **Android** GitHub workflow runs the tests and builds an unsigned APK.
+2. Download the `resid-unsigned` artifact, run `zipalign`, then sign it with `apksigner` and that keystore.
+3. Publish it with the same version code the APK contains. A higher number makes the app ask for the update forever.
+
 ### Phase 3 Operations & Field Guides
 - [PRODUCTION-DEPLOY.md](file:///d:/Project%20File/Cart/PRODUCTION-DEPLOY.md) — Production `docker-compose.prod.yml` stack, `Caddyfile` HTTPS/LAN proxy, first-setup 2FA, and `pg_dump` backups
 - [BANK-COVERAGE.md](file:///d:/Project%20File/Cart/BANK-COVERAGE.md) — 21 Iranian bank SMS parsers, `TODO_VERIFY` sender table, and Android bank-app package whitelist
