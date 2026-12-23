@@ -12,7 +12,7 @@ import androidx.room.RoomDatabase
         SeenSmsSenderEntity::class,
         EventLogEntity::class,
     ],
-    version = 4,
+    version = 5,
     exportSchema = false,
 )
 abstract class ResidDatabase : RoomDatabase() {

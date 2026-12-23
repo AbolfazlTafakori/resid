@@ -262,7 +262,7 @@ fun ChannelsScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 46.dp),
+                            .heightIn(min = 48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Add,
@@ -293,7 +293,7 @@ fun ChannelsScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .weight(1f)
-                            .heightIn(min = 46.dp),
+                            .heightIn(min = 48.dp),
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Contacts,
@@ -310,7 +310,7 @@ fun ChannelsScreen(
                     shape = RoundedCornerShape(12.dp),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .heightIn(min = 44.dp),
+                        .heightIn(min = 48.dp),
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Sms,
@@ -445,7 +445,7 @@ fun ChannelsScreen(
                         shape = RoundedCornerShape(12.dp),
                         modifier = Modifier
                             .fillMaxWidth()
-                            .heightIn(min = 44.dp),
+                            .heightIn(min = 48.dp),
                     ) {
                         Text("فعال‌سازی دسترسی اعلان در تب دسترسی‌ها")
                     }
@@ -517,6 +517,9 @@ fun ChannelsScreen(
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    if (SmsSenderMatcher.isPersonalMobileSender(customPattern)) {
+                        PersonalMobileWarning()
+                    }
                     OutlinedTextField(
                         value = customLabel,
                         onValueChange = { customLabel = it },
@@ -644,42 +647,58 @@ private fun AllowedSenderRow(
         border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
         modifier = Modifier.fillMaxWidth(),
     ) {
-        Row(
+        Column(
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(2.dp),
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-                Text(
-                    text = item.displayName,
-                    style = MaterialTheme.typography.titleSmall,
-                    color = MaterialTheme.colorScheme.onSurface,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
                     Text(
-                        text = item.senderPattern,
-                        style = MaterialTheme.typography.labelSmall,
-                        fontFamily = FontFamily.Monospace,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = item.displayName,
+                        style = MaterialTheme.typography.titleSmall,
+                        color = MaterialTheme.colorScheme.onSurface,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
+                    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                        Text(
+                            text = item.senderPattern,
+                            style = MaterialTheme.typography.labelSmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
+                IconButton(onClick = onDelete) {
+                    Icon(
+                        imageVector = Icons.Rounded.DeleteOutline,
+                        contentDescription = "حذف گفتگو",
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
-            IconButton(onClick = onDelete) {
-                Icon(
-                    imageVector = Icons.Rounded.DeleteOutline,
-                    contentDescription = "حذف گفتگو",
-                    tint = MaterialTheme.colorScheme.error,
-                )
+            if (SmsSenderMatcher.isPersonalMobileSender(item.senderPattern)) {
+                PersonalMobileWarning()
             }
         }
     }
+}
+
+@Composable
+private fun PersonalMobileWarning() {
+    ResidToneNote(
+        title = "شماره موبایل شخصی است، نه بانک",
+        detail = "سرور واریز پیامک‌های این فرستنده را خودکار تأیید نمی‌کند؛ هر مورد باید دستی بررسی شود.",
+        tone = ResidStatusTone.Warning,
+    )
 }
 
 @Composable

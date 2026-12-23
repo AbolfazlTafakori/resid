@@ -8,8 +8,13 @@ import androidx.work.ExistingWorkPolicy
 import androidx.work.NetworkType
 import androidx.work.OneTimeWorkRequestBuilder
 import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkInfo
 import androidx.work.WorkManager
+import kotlinx.coroutines.flow.first
 import java.util.concurrent.TimeUnit
+
+/** A queued sync may be hours into its backoff; a running one must not be cancelled. */
+fun shouldRestartSync(unsentCount: Int, isRunning: Boolean): Boolean = unsentCount > 0 && !isRunning
 
 object WorkScheduler {
     private const val SYNC_WORK_NAME = "resid_sync_work"
@@ -24,7 +29,30 @@ object WorkScheduler {
         .setRequiredNetworkType(NetworkType.CONNECTED)
         .build()
 
-    fun enqueueSync(context: Context) {
+    /**
+     * For a new message or a user action: sends now. Replacing matters because a pending retry may be
+     * hours into its backoff, and the server drops any message that gets uploaded twice.
+     */
+    fun enqueueSync(context: Context) = scheduleSync(context, ExistingWorkPolicy.REPLACE)
+
+    /**
+     * For the foreground service ticker: while something is unsent, restarts a sync that is waiting
+     * out its backoff, so delivery resumes within one tick. An upload in flight is left alone.
+     */
+    suspend fun nudgeSync(context: Context, unsentCount: Int) {
+        val isRunning = WorkManager.getInstance(context)
+            .getWorkInfosForUniqueWorkFlow(SYNC_WORK_NAME)
+            .first()
+            .any { it.state == WorkInfo.State.RUNNING }
+        val policy = if (shouldRestartSync(unsentCount, isRunning)) {
+            ExistingWorkPolicy.REPLACE
+        } else {
+            ExistingWorkPolicy.KEEP
+        }
+        scheduleSync(context, policy)
+    }
+
+    private fun scheduleSync(context: Context, policy: ExistingWorkPolicy) {
         val request = OneTimeWorkRequestBuilder<SyncWorker>()
             .setConstraints(networkConstraints)
             .setBackoffCriteria(BackoffPolicy.EXPONENTIAL, 15, TimeUnit.SECONDS)
@@ -32,7 +60,7 @@ object WorkScheduler {
 
         WorkManager.getInstance(context).enqueueUniqueWork(
             SYNC_WORK_NAME,
-            ExistingWorkPolicy.APPEND_OR_REPLACE,
+            policy,
             request,
         )
     }

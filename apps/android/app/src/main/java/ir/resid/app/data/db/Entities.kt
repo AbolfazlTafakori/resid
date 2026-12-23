@@ -39,6 +39,15 @@ data class PendingMessageEntity(
 
     @ColumnInfo(name = "created_at_ms")
     val createdAtMs: Long = System.currentTimeMillis(),
+
+    @ColumnInfo(name = "match_status")
+    val matchStatus: String? = null,
+
+    @ColumnInfo(name = "failure_reason")
+    val failureReason: String? = null,
+
+    @ColumnInfo(name = "transaction_kind")
+    val transactionKind: String? = null,
 )
 
 @Entity(tableName = "device_config")

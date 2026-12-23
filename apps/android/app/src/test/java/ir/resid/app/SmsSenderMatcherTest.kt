@@ -39,4 +39,15 @@ class SmsSenderMatcherTest {
         assertEquals("9123456789", SmsSenderMatcher.buildStorageKey("09123456789"))
         assertEquals("bankmelli", SmsSenderMatcher.buildStorageKey("Bank Melli"))
     }
+
+    @Test
+    fun flagsPersonalMobileSendersButNotBankLines() {
+        val mobiles = listOf("09123456789", "+989123456789", "00989123456789", "98 912 345 6789", "9123456789", "۰۹۱۲۳۴۵۶۷۸۹")
+        for (sender in mobiles) {
+            assertTrue(sender, SmsSenderMatcher.isPersonalMobileSender(sender))
+        }
+        for (sender in listOf("9830009417", "+9830009417", "30001234", "BankMellat", "0912345678", "")) {
+            assertFalse(sender, SmsSenderMatcher.isPersonalMobileSender(sender))
+        }
+    }
 }

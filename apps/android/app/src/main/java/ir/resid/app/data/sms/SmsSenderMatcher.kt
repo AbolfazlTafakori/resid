@@ -12,6 +12,9 @@ object SmsSenderMatcher {
     private val INVISIBLE_BIDI_REGEX = Regex("[\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
     private val SEPARATORS_REGEX = Regex("[\\s\\-_.()]+")
     private val PHONE_CHARS_REGEX = Regex("^\\+?\\d+$")
+    private val MOBILE_FORMATTING_REGEX =
+        Regex("[\\s\\u00A0\\-_.()\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]")
+    private val PERSONAL_MOBILE_REGEX = Regex("^(?:\\+98|0098|98|0)?9(?!8)\\d{9}$")
 
     val PRESET_BANKS: List<BankSmsPreset> = listOf(
         BankSmsPreset("melli", "بانک ملی (Bank Melli)", listOf("BankMelli", "BANKMELLI", "BMI", "982000")),
@@ -28,6 +31,12 @@ object SmsSenderMatcher {
         BankSmsPreset("sina", "بانک سینا (Sina)", listOf("Sina", "SinaBank")),
         BankSmsPreset("ayandeh", "بانک آینده (Ayandeh)", listOf("Ayandeh", "BankAyandeh")),
     )
+
+    /** Same rule as isPersonalMobileSender on the server, which never auto-confirms such senders. */
+    fun isPersonalMobileSender(sender: String): Boolean =
+        PERSONAL_MOBILE_REGEX.matches(
+            CryptoUtils.normalizeInputDigits(sender).replace(MOBILE_FORMATTING_REGEX, ""),
+        )
 
     fun normalizePattern(raw: String): String {
         val cleaned = CryptoUtils.normalizeInputDigits(raw)

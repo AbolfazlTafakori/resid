@@ -15,6 +15,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import ir.resid.app.MainActivity
 import ir.resid.app.R
 import ir.resid.app.data.db.EventLogger
+import ir.resid.app.data.db.PendingMessageDao
 import ir.resid.app.sync.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -30,6 +31,9 @@ import javax.inject.Inject
 class RelayForegroundService : Service() {
     @Inject
     lateinit var eventLogger: EventLogger
+
+    @Inject
+    lateinit var pendingMessageDao: PendingMessageDao
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
     private var tickerJob: Job? = null
@@ -55,7 +59,7 @@ class RelayForegroundService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        WorkScheduler.enqueueSync(applicationContext)
+        scope.launch { nudgeSync() }
         if (tickerJob?.isActive != true) {
             startHeartbeatTicker()
         }
@@ -86,10 +90,14 @@ class RelayForegroundService : Service() {
         tickerJob = scope.launch {
             while (isActive) {
                 WorkScheduler.enqueueHeartbeat(applicationContext)
-                WorkScheduler.enqueueSync(applicationContext)
+                nudgeSync()
                 delay(90_000L)
             }
         }
+    }
+
+    private suspend fun nudgeSync() {
+        WorkScheduler.nudgeSync(applicationContext, pendingMessageDao.getPendingCount())
     }
 
     private fun ensureChannel() {

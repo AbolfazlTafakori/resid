@@ -7,11 +7,7 @@ import android.service.notification.NotificationListenerService
 import android.service.notification.StatusBarNotification
 import dagger.hilt.android.AndroidEntryPoint
 import ir.resid.app.data.db.AllowedPackageDao
-import ir.resid.app.data.db.DeviceConfigDao
 import ir.resid.app.data.db.EventLogger
-import ir.resid.app.data.db.PendingMessageDao
-import ir.resid.app.data.db.PendingMessageEntity
-import ir.resid.app.data.net.CryptoUtils
 import ir.resid.app.sync.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -22,7 +18,7 @@ import javax.inject.Inject
 
 /**
  * Captures bank-app push notifications filtered strictly by server-configured allowed package list.
- * Reads EXTRA_BIG_TEXT, then EXTRA_TEXT, then EXTRA_MESSAGES fallback, skips ongoing and group-summary
+ * Reads the longer of EXTRA_BIG_TEXT and EXTRA_TEXT (EXTRA_MESSAGES as fallback), skips ongoing and group-summary
  * notifications, and forwards raw text only (never parses amounts locally).
  */
 @AndroidEntryPoint
@@ -31,10 +27,7 @@ class BankNotificationListener : NotificationListenerService() {
     lateinit var allowedPackageDao: AllowedPackageDao
 
     @Inject
-    lateinit var pendingMessageDao: PendingMessageDao
-
-    @Inject
-    lateinit var deviceConfigDao: DeviceConfigDao
+    lateinit var messageEnqueuer: MessageEnqueuer
 
     @Inject
     lateinit var eventLogger: EventLogger
@@ -72,49 +65,25 @@ class BankNotificationListener : NotificationListenerService() {
         val messagesText = extractMessagingStyleText(extras)
         val title = extras.getCharSequence(Notification.EXTRA_TITLE)?.toString()?.trim()
 
-        val mainContent = when {
-            !bigText.isNullOrEmpty() -> bigText
-            !normalText.isNullOrEmpty() -> normalText
-            !messagesText.isNullOrEmpty() -> messagesText
-            else -> null
-        } ?: return
+        val fullBody = NotificationTextSelector.select(title, bigText, normalText, messagesText) ?: return
 
-        val fullBody = if (!title.isNullOrEmpty() && !mainContent.contains(title)) {
-            "$title\n$mainContent"
-        } else {
-            mainContent
-        }
-
-        val notifKey = sbn.key ?: pkg
-        val postTimeMs = sbn.postTime
+        val captured = CapturedMessage(
+            source = SOURCE_NOTIFICATION,
+            sender = sbn.key ?: pkg,
+            body = fullBody,
+            bankTsMs = sbn.postTime,
+            packageName = pkg,
+        )
 
         scope.launch {
             val allowed = allowedPackageDao.getAllSync()
             if (allowed.isEmpty() || !allowed.contains(pkg)) {
                 return@launch
             }
-
-            val config = deviceConfigDao.get()
-            val deviceUuid = config?.deviceUuid ?: "unpaired"
-            val bankTsIso = CryptoUtils.formatUtcIsoMillis(postTimeMs)
-            val sender = notifKey
-            val dedupeHash = CryptoUtils.computeDedupeHash(
-                deviceUuid = deviceUuid,
-                sender = sender,
-                bankTsIso = bankTsIso,
-                body = fullBody,
-            )
-
-            pendingMessageDao.insertIgnore(
-                PendingMessageEntity(
-                    dedupeHash = dedupeHash,
-                    source = "notification",
-                    sender = sender,
-                    packageName = pkg,
-                    body = fullBody,
-                    bankTsIso = bankTsIso,
-                ),
-            )
+            if (!messageEnqueuer.enqueue(captured)) {
+                eventLogger.info("LISTENER", "اعلان تکراری نادیده گرفته شد", "package=$pkg")
+                return@launch
+            }
             eventLogger.info(
                 "LISTENER",
                 "اعلان بانکی در صف همگام‌سازی ثبت شد",

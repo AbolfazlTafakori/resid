@@ -3,17 +3,18 @@ package ir.resid.app.service
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.os.Build
 import android.provider.Telephony
+import android.telephony.SubscriptionManager
 import dagger.hilt.android.AndroidEntryPoint
 import ir.resid.app.data.db.AllowedSmsSenderDao
 import ir.resid.app.data.db.DeviceConfigDao
 import ir.resid.app.data.db.EventLogger
-import ir.resid.app.data.db.PendingMessageDao
-import ir.resid.app.data.db.PendingMessageEntity
 import ir.resid.app.data.db.SeenSmsSenderDao
 import ir.resid.app.data.db.SeenSmsSenderEntity
-import ir.resid.app.data.net.CryptoUtils
+import ir.resid.app.data.sms.SimSlotResolver
 import ir.resid.app.data.sms.SmsSenderMatcher
+import ir.resid.app.data.sms.describeSmsExtras
 import ir.resid.app.sync.WorkScheduler
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -28,7 +29,7 @@ import javax.inject.Inject
 @AndroidEntryPoint
 class SmsReceiver : BroadcastReceiver() {
     @Inject
-    lateinit var pendingMessageDao: PendingMessageDao
+    lateinit var messageEnqueuer: MessageEnqueuer
 
     @Inject
     lateinit var deviceConfigDao: DeviceConfigDao
@@ -53,13 +54,17 @@ class SmsReceiver : BroadcastReceiver() {
             return
         }
 
-        val (simSlot, extrasDebug) = extractSimSlotAndDebugExtras(intent)
+        val extras = intent.extras
+        // Vendor extras have no fixed type, so only the untyped getter never logs a cast warning.
+        @Suppress("DEPRECATION")
+        val extra: (String) -> Any? = { key -> extras?.get(key) }
+        val simSlot = SimSlotResolver(::slotOfSubscription).resolve(extra)
+        val extrasDebug = describeSmsExtras(extras?.keySet().orEmpty(), extra)
         val pendingResult = goAsync()
 
         scope.launch {
             try {
                 val config = deviceConfigDao.get()
-                val deviceUuid = config?.deviceUuid ?: "unpaired"
                 val watchedSlot = config?.watchedSimSlot ?: -1
                 val restrictToSelected = config?.restrictSmsToSelected != false
 
@@ -116,26 +121,16 @@ class SmsReceiver : BroadcastReceiver() {
                     }
 
                     val fullBody = parts.joinToString(separator = "") { it.second }
-                    val bankTsMs = parts.first().first
-                    val bankTsIso = CryptoUtils.formatUtcIsoMillis(bankTsMs)
-                    val dedupeHash = CryptoUtils.computeDedupeHash(
-                        deviceUuid = deviceUuid,
-                        sender = sender,
-                        bankTsIso = bankTsIso,
-                        body = fullBody,
-                    )
-
-                    pendingMessageDao.insertIgnore(
-                        PendingMessageEntity(
-                            dedupeHash = dedupeHash,
-                            source = "sms",
+                    val queued = messageEnqueuer.enqueue(
+                        CapturedMessage(
+                            source = SOURCE_SMS,
                             sender = sender,
-                            packageName = null,
                             body = fullBody,
-                            bankTsIso = bankTsIso,
+                            bankTsMs = parts.first().first,
                             simSlot = simSlot,
                         ),
                     )
+                    if (!queued) continue
                     enqueuedAny = true
                     eventLogger.info(
                         "SMS",
@@ -153,37 +148,10 @@ class SmsReceiver : BroadcastReceiver() {
         }
     }
 
-    private fun extractSimSlotAndDebugExtras(intent: Intent): Pair<Int, String> {
-        val extras = intent.extras
-        val simRelated = mutableListOf<String>()
-        if (extras != null) {
-            for (key in extras.keySet()) {
-                if (key == "pdus" || key == "format") continue
-                val intVal = extras.getInt(key, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
-                val value = intVal ?: extras.getString(key) ?: "<bundle>"
-                simRelated.add("$key=$value")
-            }
+    private fun slotOfSubscription(subscriptionId: Int): Int =
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            SubscriptionManager.getSlotIndex(subscriptionId)
+        } else {
+            -1
         }
-        val slotKeys = listOf(
-            "slot",
-            "simSlot",
-            "android.telephony.extra.SLOT_INDEX",
-            "slotIdx",
-            "phone",
-            "sim_id",
-            "com.android.phone.extra.slot",
-            "subscription",
-            "android.telephony.extra.SUBSCRIPTION_INDEX",
-            "subId",
-        )
-        var resolved = -1
-        for (key in slotKeys) {
-            val value = intent.getIntExtra(key, -1)
-            if (value >= 0) {
-                resolved = value
-                break
-            }
-        }
-        return resolved to simRelated.joinToString(";").take(300)
-    }
 }

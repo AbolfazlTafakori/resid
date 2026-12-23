@@ -82,18 +82,19 @@ fun StatusScreen(
     val missingSenderSelection = restrictSms && uiState.allowedSmsSenders.isEmpty()
 
     val bannerTone = when {
-        !heartbeatHealthy -> ResidStatusTone.Danger
+        uiState.deviceRejected || !heartbeatHealthy -> ResidStatusTone.Danger
         !permissionsOk || missingSenderSelection -> ResidStatusTone.Warning
         else -> ResidStatusTone.Success
     }
     val bannerText = when {
+        uiState.deviceRejected -> "سرور این دستگاه را نمی‌پذیرد"
         !permissionsOk -> "نیازمند تکمیل دسترسی پیامک یا اعلان بانکی"
         cfg?.lastHeartbeatOk == false -> "خطا در ارسال آخرین ضربان قلب به سرور"
         missingSenderSelection -> "فیلتر گفتگو فعال است — لطفاً گفتگوی مجاز انتخاب کنید"
         else -> "متصل و آماده پایش لحظه‌ای پیامک‌ها"
     }
     val bannerPill = when {
-        !permissionsOk || !heartbeatHealthy || missingSenderSelection -> "نیازمند بررسی"
+        bannerTone != ResidStatusTone.Success -> "نیازمند بررسی"
         else -> "عملیاتی"
     }
 
@@ -117,7 +118,7 @@ fun StatusScreen(
                     title = bannerText,
                     subtitle = "${uiState.deviceLabel.ifEmpty { "گوشی صندوق" }} • نسخه \u2066${BuildConfig.VERSION_NAME}\u2069 (${BuildConfig.VERSION_CODE})",
                     tone = bannerTone,
-                    icon = if (permissionsOk && heartbeatHealthy && !missingSenderSelection) {
+                    icon = if (bannerTone == ResidStatusTone.Success) {
                         Icons.Rounded.CheckCircle
                     } else {
                         Icons.Rounded.WarningAmber
@@ -133,7 +134,7 @@ fun StatusScreen(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 44.dp),
+                                            .heightIn(min = 48.dp),
                                     ) {
                                         Text("انتخاب گفتگوی پیامک یا سرشماره بانک")
                                     }
@@ -144,7 +145,7 @@ fun StatusScreen(
                                         shape = RoundedCornerShape(12.dp),
                                         modifier = Modifier
                                             .fillMaxWidth()
-                                            .heightIn(min = 44.dp),
+                                            .heightIn(min = 48.dp),
                                     ) {
                                         Text("بررسی و رفع دسترسی‌های ناقص")
                                     }
@@ -157,11 +158,21 @@ fun StatusScreen(
                 )
             }
 
+            if (uiState.deviceRejected) {
+                item {
+                    ResidToneNote(
+                        title = "واریزها در صف مانده‌اند و تا پذیرش دستگاه تأیید نمی‌شوند",
+                        detail = "در پنل ادمین فعال بودن دستگاه و فروشگاه را بررسی کنید، ساعت گوشی را روی خودکار بگذارید و در صورت نیاز دوباره جفت‌سازی کنید.",
+                        tone = ResidStatusTone.Danger,
+                    )
+                }
+            }
+
             if (uiState.deadLetterCount > 0) {
                 item {
                     ResidHeroBanner(
                         title = "${uiState.deadLetterCount} پیام ارسال‌نشده (پس از $MAX_SYNC_ATTEMPTS بار تلاش ناموفق)",
-                        subtitle = "این پیام‌ها به‌دلیل خطای مکرر یا عدم تطابق از صف خودکار خارج شده‌اند. پس از اطمینان از اتصال، برای ارسال مجدد ضربه بزنید.",
+                        subtitle = "سرور این پیام‌ها را نپذیرفته و از صف خودکار خارج شده‌اند. گردش حساب را بررسی کنید و در صورت نیاز دوباره ارسال کنید.",
                         tone = ResidStatusTone.Danger,
                         icon = Icons.Rounded.WarningAmber,
                         trailingPillText = "صف متوقف",
@@ -175,7 +186,7 @@ fun StatusScreen(
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .heightIn(min = 46.dp),
+                                    .heightIn(min = 48.dp),
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
@@ -312,7 +323,7 @@ fun StatusScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 46.dp),
+                                .heightIn(min = 48.dp),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Sync,
@@ -327,7 +338,7 @@ fun StatusScreen(
                             shape = RoundedCornerShape(12.dp),
                             modifier = Modifier
                                 .weight(1f)
-                                .heightIn(min = 46.dp),
+                                .heightIn(min = 48.dp),
                         ) {
                             Text("ارسال ضربان")
                         }
@@ -400,15 +411,7 @@ fun StatusScreen(
 
 @Composable
 private fun RecentMessageCard(msg: PendingMessageEntity) {
-    val (statusText, statusTone) = when {
-        msg.synced -> "ارسال موفق" to ResidStatusTone.Success
-        msg.attempts >= MAX_SYNC_ATTEMPTS -> {
-            "متوقف (${msg.attempts} تلاش)" to ResidStatusTone.Danger
-        }
-        else -> {
-            "در صف (${msg.attempts})" to ResidStatusTone.Warning
-        }
-    }
+    val result = MessageResultPresenter.present(msg)
     val channelLabel = if (msg.source == "sms") "پیامک" else "اعلان"
 
     ResidSectionCard(contentPadding = PaddingValues(14.dp)) {
@@ -435,7 +438,8 @@ private fun RecentMessageCard(msg: PendingMessageEntity) {
                     )
                 }
                 Text(
-                    text = msg.sender,
+                    // Isolated as left-to-right so a leading "+" stays in front of the number.
+                    text = "\u2066${msg.packageName ?: msg.sender}\u2069",
                     style = MaterialTheme.typography.titleSmall,
                     fontWeight = FontWeight.SemiBold,
                     color = MaterialTheme.colorScheme.onSurface,
@@ -443,13 +447,9 @@ private fun RecentMessageCard(msg: PendingMessageEntity) {
                     overflow = TextOverflow.Ellipsis,
                 )
             }
-            Spacer(Modifier.width(8.dp))
-            ResidStatusPill(
-                text = statusText,
-                tone = statusTone,
-                showDot = true,
-            )
         }
+
+        ResidToneNote(title = result.title, detail = result.detail, tone = result.tone)
 
         Surface(
             shape = RoundedCornerShape(12.dp),
@@ -477,20 +477,8 @@ private fun RecentMessageCard(msg: PendingMessageEntity) {
             )
         }
 
-        if (!msg.lastError.isNullOrBlank()) {
-            Surface(
-                shape = RoundedCornerShape(10.dp),
-                color = ResidTheme.colors.dangerContainer,
-                border = BorderStroke(1.dp, ResidTheme.colors.dangerBorder),
-                modifier = Modifier.fillMaxWidth(),
-            ) {
-                Text(
-                    text = "خطا: ${msg.lastError}",
-                    color = ResidTheme.colors.onDangerContainer,
-                    style = MaterialTheme.typography.labelSmall,
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                )
-            }
+        if (!msg.synced && !msg.lastError.isNullOrBlank()) {
+            ResidToneNote(title = "خطا: ${msg.lastError}", tone = ResidStatusTone.Danger)
         }
     }
 }

@@ -90,6 +90,8 @@ data class IngestResponse(
     @SerialName("inbound_id") val inboundId: String,
     @SerialName("match_status") val matchStatus: String,
     @SerialName("order_id") val orderId: String? = null,
+    @SerialName("failure_reason") val failureReason: String? = null,
+    @SerialName("transaction_kind") val transactionKind: String? = null,
 )
 
 @Serializable

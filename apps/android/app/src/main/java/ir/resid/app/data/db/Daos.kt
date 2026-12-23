@@ -46,11 +46,28 @@ interface PendingMessageDao {
     @Query("SELECT MAX(bank_ts_iso) FROM pending_messages")
     suspend fun getLastBankTsIso(): String?
 
-    @Query("UPDATE pending_messages SET synced = 1, last_error = NULL WHERE dedupe_hash = :dedupeHash")
-    suspend fun markSynced(dedupeHash: String)
+    @Query(
+        "UPDATE pending_messages SET synced = 1, last_error = NULL, match_status = :matchStatus, " +
+            "failure_reason = :failureReason, transaction_kind = :transactionKind WHERE dedupe_hash = :dedupeHash",
+    )
+    suspend fun markSynced(
+        dedupeHash: String,
+        matchStatus: String,
+        failureReason: String?,
+        transactionKind: String?,
+    )
 
     @Query("UPDATE pending_messages SET attempts = attempts + 1, last_error = :error WHERE dedupe_hash = :dedupeHash")
-    suspend fun recordFailure(dedupeHash: String, error: String)
+    suspend fun recordRejection(dedupeHash: String, error: String)
+
+    @Query("UPDATE pending_messages SET last_error = :error WHERE dedupe_hash = :dedupeHash")
+    suspend fun recordTransientFailure(dedupeHash: String, error: String)
+
+    @Query("SELECT COUNT(*) FROM pending_messages WHERE synced = 0 AND last_error IN ('HTTP 401', 'HTTP 403')")
+    fun observeDeviceRejectedCount(): Flow<Int>
+
+    @Query("SELECT MAX(created_at_ms) FROM pending_messages WHERE package_name = :packageName AND body = :body")
+    suspend fun getLastEnqueuedMs(packageName: String, body: String): Long?
 }
 
 @Dao

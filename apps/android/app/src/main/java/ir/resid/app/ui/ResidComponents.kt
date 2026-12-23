@@ -196,6 +196,41 @@ fun ResidStatusPill(
     }
 }
 
+/** A wrapping, tinted note for text that must never be clipped. */
+@Composable
+fun ResidToneNote(
+    title: String,
+    tone: ResidStatusTone,
+    modifier: Modifier = Modifier,
+    detail: String? = null,
+) {
+    val (bg, fg, border) = tonePalette(tone)
+    Surface(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        color = bg,
+        border = BorderStroke(1.dp, border),
+    ) {
+        Column(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Text(
+                text = title,
+                style = MaterialTheme.typography.labelLarge,
+                color = fg,
+            )
+            if (!detail.isNullOrBlank()) {
+                Text(
+                    text = detail,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = fg,
+                )
+            }
+        }
+    }
+}
+
 @Composable
 fun ResidSectionCard(
     modifier: Modifier = Modifier,

@@ -103,6 +103,7 @@ data class RelayUiState(
     val onboardingActive: Boolean = false,
     val pendingCount: Int = 0,
     val deadLetterCount: Int = 0,
+    val deviceRejected: Boolean = false,
     val todayRelayedCount: Int = 0,
     val lastCaptureMs: Long? = null,
     val recentMessages: List<PendingMessageEntity> = emptyList(),
@@ -192,22 +193,24 @@ class RelayViewModel @Inject constructor(
     private val recentMessagesFlow = combine(
         pendingMessageDao.observeLastCaptureMs(),
         pendingMessageDao.observeRecent(20),
-    ) { lastCaptureMs, recentMessages ->
-        lastCaptureMs to recentMessages
+        pendingMessageDao.observeDeviceRejectedCount(),
+    ) { lastCaptureMs, recentMessages, deviceRejectedCount ->
+        Triple(lastCaptureMs, recentMessages, deviceRejectedCount > 0)
     }
 
     private val baseDataFlow = combine(
         pendingStatsFlow,
         recentMessagesFlow,
         filterFlows,
-    ) { stats, recentPair, filters ->
+    ) { stats, recent, filters ->
         BaseDbSnapshot(
             config = stats.config,
             pendingCount = stats.pendingCount,
             deadLetterCount = stats.deadLetterCount,
             todayRelayedCount = stats.todayRelayedCount,
-            lastCaptureMs = recentPair.first,
-            recentMessages = recentPair.second,
+            lastCaptureMs = recent.first,
+            recentMessages = recent.second,
+            deviceRejected = recent.third,
             allowedPackages = filters.allowedPackages,
             allowedSmsSenders = filters.allowedSmsSenders,
             seenSmsSenders = filters.seenSmsSenders,
@@ -260,6 +263,7 @@ class RelayViewModel @Inject constructor(
             onboardingActive = ui.onboardingActive,
             pendingCount = db.pendingCount,
             deadLetterCount = db.deadLetterCount,
+            deviceRejected = db.deviceRejected,
             todayRelayedCount = db.todayRelayedCount,
             lastCaptureMs = db.lastCaptureMs,
             recentMessages = db.recentMessages,
@@ -829,6 +833,7 @@ private data class BaseDbSnapshot(
     val todayRelayedCount: Int,
     val lastCaptureMs: Long?,
     val recentMessages: List<PendingMessageEntity>,
+    val deviceRejected: Boolean,
     val allowedPackages: List<String>,
     val allowedSmsSenders: List<AllowedSmsSenderEntity>,
     val seenSmsSenders: List<SeenSmsSenderEntity>,
