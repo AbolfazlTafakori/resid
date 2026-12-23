@@ -7,18 +7,17 @@ import okio.Buffer
 import java.util.UUID
 import javax.inject.Inject
 
+private val unsignedPaths = listOf("/v1/device/pair", "/healthz", "/v1/app/download/", "/v1/app/reports/", "/dl/")
+
+/** Only relay calls carry the device signature; sales are read with each shop's own token. */
+internal fun isDeviceSigned(path: String): Boolean = unsignedPaths.none { it in path }
+
 class HmacInterceptor @Inject constructor(
     private val configDao: DeviceConfigDao,
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val request = chain.request()
-        if (
-            request.url.encodedPath.endsWith("/v1/device/pair") ||
-            request.url.encodedPath.endsWith("/healthz") ||
-            request.url.encodedPath.contains("/v1/app/download/")
-        ) {
-            return chain.proceed(request)
-        }
+        if (!isDeviceSigned(request.url.encodedPath)) return chain.proceed(request)
 
         val cfg = configDao.getSync()
         val deviceId = cfg?.deviceId

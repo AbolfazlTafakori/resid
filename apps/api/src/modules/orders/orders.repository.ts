@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import {
   bankSenders,
   cards,
+  cardShares,
   devices,
   inboundMessages,
   merchants,
@@ -35,17 +36,14 @@ import { combineConditions, executePaginatedQuery } from '../../common/db/pagina
 import { createEmptyOrderSummary, fetchAndBuildOrderSummary } from './orders-summary.helper';
 
 /**
- * A total is held while its order is open, and for a while after money for it arrived, so that a
- * late second report of that deposit cannot pay a newer order. `pending`/`cooling` are listed here
+ * A total is held on its card while an order for it is open, whichever shop the order belongs to,
+ * and for a while after it closed. That includes cancelled orders: money sent just before the cancel
+ * may arrive later and must not confirm somebody else's order. `pending`/`cooling` are listed here
  * too: a reservation racing a match still sees the old status and must stay blocked.
  */
-/**
- * A total stays taken for a while after its order closed. That includes cancelled orders: money sent
- * just before the cancel may arrive later and must not confirm somebody else's order.
- */
-function heldTotalCondition(params: { merchantId: string; cardId: string; reuseWindowMs: number }) {
+function heldTotalCondition(params: { cardId: string; reuseWindowMs: number }) {
   const heldSince = new Date(Date.now() - params.reuseWindowMs).toISOString();
-  return sql`${orders.merchantId} = ${params.merchantId} AND ${orders.cardId} = ${params.cardId} AND (
+  return sql`${orders.cardId} = ${params.cardId} AND (
     ${orders.status} IN ('pending', 'cooling') OR (
       ${orders.status} IN ('paid', 'paid_review', 'reversed', 'cancelled')
       AND coalesce(${orders.paidAt}, ${orders.updatedAt}) > ${heldSince}::timestamptz
@@ -76,20 +74,33 @@ export class OrdersRepository {
     return rows[0] ?? null;
   }
 
-  async findActiveCard(merchantId: string, cardId?: string) {
-    const conditions: SQL[] = [
-      eq(cards.merchantId, merchantId),
+  /** An active card that is the merchant's own or is shared with it. */
+  private isUsableBy(merchantId: string): SQL | undefined {
+    const sharedWithMerchant = this.drizzle.db
+      .select({ cardId: cardShares.cardId })
+      .from(cardShares)
+      // A suspended owner's phone is turned away, so nobody would confirm payments on its cards.
+      .innerJoin(merchants, eq(merchants.id, cards.merchantId))
+      .where(
+        and(
+          eq(cardShares.cardId, cards.id),
+          eq(cardShares.merchantId, merchantId),
+          eq(merchants.status, 'active'),
+          isNull(merchants.deletedAt),
+        ),
+      );
+    return and(
+      or(eq(cards.merchantId, merchantId), exists(sharedWithMerchant)),
       eq(cards.status, 'active'),
       isNull(cards.deletedAt),
-    ];
-    if (cardId) {
-      conditions.push(eq(cards.id, cardId));
-    }
+    );
+  }
+
+  async findActiveCard(merchantId: string, cardId: string) {
     const rows = await this.drizzle.db
       .select()
       .from(cards)
-      .where(and(...conditions))
-      .orderBy(asc(cards.createdAt))
+      .where(and(this.isUsableBy(merchantId), eq(cards.id, cardId)))
       .limit(1);
     return rows[0] ?? null;
   }
@@ -138,9 +149,7 @@ export class OrdersRepository {
     const rows = await this.drizzle.db
       .select({ card: cards, watched: sql<boolean>`${this.isWatchedByOnlinePhone()}` })
       .from(cards)
-      .where(
-        and(eq(cards.merchantId, merchantId), eq(cards.status, 'active'), isNull(cards.deletedAt)),
-      )
+      .where(this.isUsableBy(merchantId))
       .orderBy(asc(cards.createdAt), asc(cards.id));
     const watched = rows.filter((row) => row.watched);
     return (watched.length > 0 ? watched : rows).map((row) => row.card);
@@ -190,7 +199,7 @@ export class OrdersRepository {
         WHERE ${heldTotalCondition(params)}
           AND ${orders.totalAmountRial} = ${params.totalAmountRial.toString()}::bigint
       )
-      ON CONFLICT (merchant_id, card_id, total_amount_rial) WHERE status IN ('pending', 'cooling')
+      ON CONFLICT (card_id, total_amount_rial) WHERE status IN ('pending', 'cooling')
       DO NOTHING
       RETURNING id
     `);
@@ -202,7 +211,6 @@ export class OrdersRepository {
   }
 
   async findHeldTotals(params: {
-    merchantId: string;
     cardId: string;
     minTotalRial: bigint;
     maxTotalRial: bigint;

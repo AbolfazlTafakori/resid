@@ -14,6 +14,7 @@ import ir.resid.app.data.db.AllowedSmsSenderDao
 import ir.resid.app.data.db.DeviceConfigDao
 import ir.resid.app.data.db.EventLogDao
 import ir.resid.app.data.db.PendingMessageDao
+import ir.resid.app.data.db.ReportShopDao
 import ir.resid.app.data.db.ResidDatabase
 import ir.resid.app.data.db.SeenSmsSenderDao
 import javax.inject.Singleton
@@ -76,6 +77,22 @@ private val MIGRATION_4_5 = object : Migration(4, 5) {
     }
 }
 
+private val MIGRATION_5_6 = object : Migration(5, 6) {
+    override fun migrate(db: SupportSQLiteDatabase) {
+        db.execSQL(
+            """
+            CREATE TABLE IF NOT EXISTS report_shops (
+                merchant_id TEXT PRIMARY KEY NOT NULL,
+                name TEXT NOT NULL,
+                base_url TEXT NOT NULL,
+                token TEXT NOT NULL,
+                added_at_ms INTEGER NOT NULL
+            )
+            """.trimIndent(),
+        )
+    }
+}
+
 @Module
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
@@ -87,7 +104,7 @@ object DatabaseModule {
             ResidDatabase::class.java,
             "resid_relay.db",
         )
-            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5)
+            .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4, MIGRATION_4_5, MIGRATION_5_6)
             .build()
     }
 
@@ -108,4 +125,7 @@ object DatabaseModule {
 
     @Provides
     fun provideEventLogDao(db: ResidDatabase): EventLogDao = db.eventLogDao()
+
+    @Provides
+    fun provideReportShopDao(db: ResidDatabase): ReportShopDao = db.reportShopDao()
 }

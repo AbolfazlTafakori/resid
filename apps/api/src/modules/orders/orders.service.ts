@@ -154,8 +154,10 @@ export class OrdersService {
   private async rotateCards(merchantId: string): Promise<ReservationCard[]> {
     const payable = await this.repo.findPayableCards(merchantId);
     if (payable.length < 2) return payable;
+    // Shops that share the same cards also share their turns.
+    const cardSet = sha256Hex(payable.map((card) => card.id).join());
     const turn = await this.redis
-      .nextCardTurn(merchantId)
+      .nextCardTurn(cardSet)
       .catch(() => crypto.randomInt(payable.length));
     const start = turn % payable.length;
     return [...payable.slice(start), ...payable.slice(0, start)];
@@ -226,7 +228,6 @@ export class OrdersService {
   private async reserveFromFreeCodes(request: ReservationRequest, now: Date) {
     const codes = tomanAlignedCodes(request.baseBig);
     const held = await this.repo.findHeldTotals({
-      merchantId: request.merchantId,
       cardId: request.cardId,
       minTotalRial: request.baseBig,
       maxTotalRial: request.baseBig + BigInt(computeCodeMax(request.baseBig)),

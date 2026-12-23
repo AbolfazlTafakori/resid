@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
+  BarChart3,
   CreditCard,
   KeyRound,
   LayoutDashboard,
@@ -17,6 +18,7 @@ export function MerchantTabs({ merchantId }: { merchantId: string }) {
   const pathname = usePathname();
   const tabs = [
     { href: `/merchants/${merchantId}`, label: 'نمای کلی', icon: LayoutDashboard, exact: true },
+    { href: `/merchants/${merchantId}/sales`, label: 'فروش و حسابداری', icon: BarChart3, exact: false },
     { href: `/merchants/${merchantId}/users`, label: 'کاربران پذیرنده', icon: Users, exact: false },
     { href: `/merchants/${merchantId}/cards`, label: 'کارت‌های بانکی', icon: CreditCard, exact: false },
     { href: `/merchants/${merchantId}/devices`, label: 'دستگاه‌ها', icon: Smartphone, exact: false },

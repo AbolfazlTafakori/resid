@@ -104,7 +104,7 @@ export class PaymentLinksAdminService {
       });
     }
 
-    const active = await this.repo.findActiveDeviceForCard(row.link.merchantId, row.link.cardId);
+    const active = await this.repo.findActiveDeviceForCard(row.link.cardId);
     if (!active) {
       throw new AppProblemException({
         status: HttpStatus.CONFLICT,

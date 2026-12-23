@@ -6,6 +6,13 @@ import { useParams } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/admin-shell';
+import {
+  type CardSharing,
+  cardErrorFa,
+  ShareCardButton,
+  SharedInNote,
+  SharedWithNote,
+} from '@/components/card-sharing';
 import { MerchantTabs } from '@/components/merchant-tabs';
 import { PaginationControls } from '@/components/pagination-controls';
 import {
@@ -23,7 +30,7 @@ import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import { BANK_LABELS_FA, normalizeInputDigits, toPersianDigits } from '@/lib/format';
 
-interface CardItem {
+interface CardItem extends CardSharing {
   id: string;
   bank_code: string;
   card_number_masked: string;
@@ -83,7 +90,7 @@ export default function MerchantCardsPage() {
       setOwnerName('');
       void qc.invalidateQueries({ queryKey: ['merchant-cards', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(cardErrorFa(err)),
   });
 
   const accountMutation = useMutation({
@@ -96,7 +103,7 @@ export default function MerchantCardsPage() {
       toast.success('شماره حساب ذخیره شد');
       void qc.invalidateQueries({ queryKey: ['merchant-cards', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(cardErrorFa(err)),
   });
 
   const toggleMutation = useMutation({
@@ -109,7 +116,7 @@ export default function MerchantCardsPage() {
       toast.success('وضعیت کارت بروزرسانی شد');
       void qc.invalidateQueries({ queryKey: ['merchant-cards', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(cardErrorFa(err)),
   });
 
   const deleteMutation = useMutation({
@@ -120,7 +127,7 @@ export default function MerchantCardsPage() {
       setDeleteTarget(null);
       void qc.invalidateQueries({ queryKey: ['merchant-cards', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(cardErrorFa(err)),
   });
 
   const items = cardsQuery.data?.items ?? [];
@@ -285,15 +292,23 @@ export default function MerchantCardsPage() {
                   status={c.status}
                   createdAt={c.created_at}
                   details={
-                    <AccountNumberRow
-                      accountNumber={c.account_number}
-                      onSave={(value) =>
-                        accountMutation.mutateAsync({ id: c.id, accountNumber: value })
-                      }
-                    />
+                    c.is_shared_in ? (
+                      <SharedInNote />
+                    ) : (
+                      <>
+                        <AccountNumberRow
+                          accountNumber={c.account_number}
+                          onSave={(value) =>
+                            accountMutation.mutateAsync({ id: c.id, accountNumber: value })
+                          }
+                        />
+                        <SharedWithNote sharing={c} />
+                      </>
+                    )
                   }
-                  actions={
+                  actions={c.is_shared_in ? undefined : (
                     <>
+                      <ShareCardButton merchantId={id} card={c} />
                       <Button
                         type="button"
                         variant="outline"
@@ -314,7 +329,7 @@ export default function MerchantCardsPage() {
                         <span>حذف</span>
                       </Button>
                     </>
-                  }
+                  )}
                 />
               ))}
             </div>

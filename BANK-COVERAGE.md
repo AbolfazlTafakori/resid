@@ -60,7 +60,7 @@ Notice that `bank_senders` and `bank_packages` are marked conservatively with **
 ## 3. Multi-Card Disambiguation Behavior
 
 When a merchant has multiple active cards linked (`cards` table):
-1. Each pending/cooling order has unique `(merchant_id, card_id, total_amount_rial)`.
+1. Each pending/cooling order has unique `(card_id, total_amount_rial)`.
 2. When `POST /v1/ingest` parses an incoming message and extracts `cardLast4` (4 digits), [`lockCandidateOrders`](file:///d:/Project%20File/Cart/apps/api/src/modules/ingest/ingest.repository.ts) searches pending orders matching `total_amount_rial` across the merchant's active cards whose masked PAN ends in `cardLast4`.
 3. If `cardLast4` is omitted by the bank SMS or matches no alternate card, matching falls back to the relaying Android device's bound `device.cardId`.
 

@@ -6,6 +6,7 @@ import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.Header
 import retrofit2.http.POST
+import retrofit2.http.Query
 
 interface ResidApiService {
     @GET("healthz")
@@ -34,4 +35,22 @@ interface ResidApiService {
 
     @GET("v1/app/latest")
     suspend fun getLatestRelease(): Response<AppLatestResponse>
+
+    @GET("dl/latest.json")
+    suspend fun getPublicRelease(
+        @Header("X-Override-Base-Url") baseUrl: String,
+    ): Response<PublicReleaseResponse>
+
+    @POST("v1/app/reports/connect")
+    suspend fun connectReport(
+        @Header("X-Override-Base-Url") baseUrl: String,
+        @Body body: ReportConnectRequest,
+    ): Response<ReportConnectResponse>
+
+    @GET("v1/app/reports/sales")
+    suspend fun shopSales(
+        @Header("X-Override-Base-Url") baseUrl: String,
+        @Header("Authorization") bearer: String,
+        @Query("days") days: Int,
+    ): Response<SalesReportResponse>
 }

@@ -23,6 +23,7 @@ import {
   or,
   type SQL,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { DrizzleService } from '../../common/db/drizzle.service';
 import { combineConditions, executePaginatedQuery } from '../../common/db/pagination.util';
 
@@ -211,29 +212,18 @@ export class PaymentLinksRepository {
     return rows[0] ?? null;
   }
 
-  async findActiveDeviceForCard(merchantId: string, cardId: string) {
+  /** The phone paired with the card, or else another phone of the shop that owns the card. */
+  async findActiveDeviceForCard(cardId: string) {
+    const target = alias(cards, 'target_card');
     const rows = await this.drizzle.db
       .select({ device: devices, card: cards, merchant: merchants })
-      .from(devices)
+      .from(target)
+      .innerJoin(devices, eq(devices.merchantId, target.merchantId))
       .innerJoin(cards, eq(devices.cardId, cards.id))
       .innerJoin(merchants, eq(devices.merchantId, merchants.id))
-      .where(
-        and(
-          eq(devices.merchantId, merchantId),
-          eq(devices.status, 'active'),
-          eq(devices.cardId, cardId),
-        ),
-      )
+      .where(and(eq(target.id, cardId), eq(devices.status, 'active')))
+      .orderBy(desc(eq(devices.cardId, target.id)))
       .limit(1);
-    if (rows[0]) return rows[0];
-
-    const fallbackRows = await this.drizzle.db
-      .select({ device: devices, card: cards, merchant: merchants })
-      .from(devices)
-      .innerJoin(cards, eq(devices.cardId, cards.id))
-      .innerJoin(merchants, eq(devices.merchantId, merchants.id))
-      .where(and(eq(devices.merchantId, merchantId), eq(devices.status, 'active')))
-      .limit(1);
-    return fallbackRows[0] ?? null;
+    return rows[0] ?? null;
   }
 }

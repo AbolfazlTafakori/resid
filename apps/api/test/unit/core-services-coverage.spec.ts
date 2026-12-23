@@ -342,7 +342,8 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
       createWebhookDelivery: vi.fn(async () => ({ id: 'del-9' })),
       findPaginated: vi.fn(async () => ({ items: [inboundRow], total: 1 })),
       findById: vi.fn(async (id: string) => (id === 'missing' ? null : inboundRow)),
-      findPendingOrdersForMerchant: vi.fn(async () => [
+      findDeviceMerchantId: vi.fn(async () => 'merch-1'),
+      findPendingOrdersOnCardsOf: vi.fn(async () => [
         { order: makeOrderEntity(), cardMasked: '6037-99**-****-1234', bankCode: 'melli' },
       ]),
     } as unknown as IngestRepository;
@@ -709,6 +710,8 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
         {
           id: 'ord-u1',
           merchantId: 'merch-1',
+          merchantName: 'Shop',
+          cardOwnerId: 'merch-1',
           merchantOrderRef: 'ORD-U1',
           totalAmountRial: 100042n,
           cardId: 'card-1',
@@ -718,7 +721,7 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
       ]),
       runInTransaction: vi.fn(async (cb: (tx: unknown) => Promise<unknown>) => cb({})),
       lockInbound: vi.fn(async () => lockedInbound),
-      lockOrderForMerchant: vi.fn(async () => lockedOrder),
+      lockOrderOnCardOf: vi.fn(async () => lockedOrder),
       markConfirmed: vi.fn(async () => markConfirmedOk),
       findMerchantWebhookUrl: vi.fn(async () => 'https://shop.test/hook'),
       insertWebhookDelivery: vi.fn(async () => ({ id: 'del-u1' })),

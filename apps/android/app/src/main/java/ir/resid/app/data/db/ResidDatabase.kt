@@ -11,8 +11,9 @@ import androidx.room.RoomDatabase
         AllowedSmsSenderEntity::class,
         SeenSmsSenderEntity::class,
         EventLogEntity::class,
+        ReportShopEntity::class,
     ],
-    version = 5,
+    version = 6,
     exportSchema = false,
 )
 abstract class ResidDatabase : RoomDatabase() {
@@ -22,4 +23,5 @@ abstract class ResidDatabase : RoomDatabase() {
     abstract fun allowedSmsSenderDao(): AllowedSmsSenderDao
     abstract fun seenSmsSenderDao(): SeenSmsSenderDao
     abstract fun eventLogDao(): EventLogDao
+    abstract fun reportShopDao(): ReportShopDao
 }

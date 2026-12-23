@@ -1,5 +1,12 @@
 import { Injectable } from '@nestjs/common';
-import { inboundMessages, merchants, orders, type ResidDatabase, webhookDeliveries } from '@resid/db';
+import {
+  cards,
+  inboundMessages,
+  merchants,
+  orders,
+  type ResidDatabase,
+  webhookDeliveries,
+} from '@resid/db';
 import { and, count, desc, eq, gte, inArray, notInArray, or, sql, type SQL } from 'drizzle-orm';
 import { DrizzleService } from '../../common/db/drizzle.service';
 import { executePaginatedQuery } from '../../common/db/pagination.util';
@@ -64,14 +71,16 @@ export class UnmatchedRepository {
     return rows[0] ?? null;
   }
 
-  async lockOrderForMerchant(tx: UnmatchedTx, orderId: string, merchantId: string) {
+  /** The order may belong to another shop that shares one of the merchant's cards. */
+  async lockOrderOnCardOf(tx: UnmatchedTx, orderId: string, merchantId: string) {
     const rows = await tx
-      .select()
+      .select({ order: orders })
       .from(orders)
-      .where(and(eq(orders.id, orderId), eq(orders.merchantId, merchantId)))
-      .for('update')
+      .innerJoin(cards, eq(orders.cardId, cards.id))
+      .where(and(eq(orders.id, orderId), eq(cards.merchantId, merchantId)))
+      .for('update', { of: orders })
       .limit(1);
-    return rows[0] ?? null;
+    return rows[0]?.order ?? null;
   }
 
   async markConfirmed(
@@ -104,6 +113,7 @@ export class UnmatchedRepository {
       .set({
         matchStatus: 'matched',
         matchedOrderId: params.orderId,
+        merchantId: params.merchantId,
         failureReason: null,
         updatedAt: params.paidAt,
       })
@@ -153,14 +163,24 @@ export class UnmatchedRepository {
   }
 
   /** Orders an unmatched amount could belong to: open ones, recently closed ones, and rounded pays. */
-  async findCandidateOrders(merchantIds: string[], amounts: bigint[], closedSince: Date) {
-    if (merchantIds.length === 0 || amounts.length === 0) {
+  async findCandidateOrders(params: {
+    /** Shops whose cards received the money. */
+    cardOwnerIds: string[];
+    /** Shops the reader may see. */
+    allowedMerchantIds: string[];
+    amounts: bigint[];
+    closedSince: Date;
+  }) {
+    const { cardOwnerIds, allowedMerchantIds, amounts, closedSince } = params;
+    if (cardOwnerIds.length === 0 || allowedMerchantIds.length === 0 || amounts.length === 0) {
       return [];
     }
     return this.drizzle.db
       .select({
         id: orders.id,
         merchantId: orders.merchantId,
+        merchantName: merchants.name,
+        cardOwnerId: cards.merchantId,
         cardId: orders.cardId,
         merchantOrderRef: orders.merchantOrderRef,
         status: orders.status,
@@ -172,9 +192,12 @@ export class UnmatchedRepository {
         updatedAt: orders.updatedAt,
       })
       .from(orders)
+      .innerJoin(cards, eq(orders.cardId, cards.id))
+      .innerJoin(merchants, eq(orders.merchantId, merchants.id))
       .where(
         and(
-          inArray(orders.merchantId, merchantIds),
+          inArray(cards.merchantId, cardOwnerIds),
+          inArray(orders.merchantId, allowedMerchantIds),
           or(
             and(eq(orders.status, 'pending'), inArray(orders.totalAmountRial, amounts)),
             and(eq(orders.status, 'pending'), inArray(orders.baseAmountRial, amounts)),

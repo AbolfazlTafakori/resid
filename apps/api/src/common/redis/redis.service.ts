@@ -114,9 +114,12 @@ export class RedisService implements OnModuleDestroy {
   }
 
   /** Counts up by one per order, so orders placed at the same moment still get different cards. */
-  async nextCardTurn(merchantId: string): Promise<number> {
+  async nextCardTurn(cardSet: string, ttlSeconds = 86_400): Promise<number> {
     await this.ensureConnected();
-    return this.client.incr(`resid:card-turn:${merchantId}`);
+    const key = `resid:card-turn:${cardSet}`;
+    const turn = await this.client.incr(key);
+    await this.client.expire(key, ttlSeconds);
+    return turn;
   }
 
   async getIdempotency(merchantId: string, key: string): Promise<string | null> {

@@ -53,7 +53,7 @@ function makeIngestService(overrides: {
   findById?: IngestRepository['findById'];
   lockInboundById?: IngestRepository['lockInboundById'];
   findCardBankCode?: IngestRepository['findCardBankCode'];
-  findPendingOrdersForMerchant?: IngestRepository['findPendingOrdersForMerchant'];
+  findPendingOrdersOnCardsOf?: IngestRepository['findPendingOrdersOnCardsOf'];
   lockReversiblePaidOrder?: IngestRepository['lockReversiblePaidOrder'];
   markOrderReversed?: IngestRepository['markOrderReversed'];
   reverseLinkedPaymentLinkInTx?: IngestRepository['reverseLinkedPaymentLinkInTx'];
@@ -91,7 +91,8 @@ function makeIngestService(overrides: {
     findById: overrides.findById ?? vi.fn().mockResolvedValue(null),
     lockInboundById: overrides.lockInboundById ?? vi.fn().mockResolvedValue(null),
     findCardBankCode: overrides.findCardBankCode ?? vi.fn().mockResolvedValue('melli'),
-    findPendingOrdersForMerchant: overrides.findPendingOrdersForMerchant ?? vi.fn().mockResolvedValue([]),
+    findDeviceMerchantId: vi.fn().mockResolvedValue('merch-1'),
+    findPendingOrdersOnCardsOf: overrides.findPendingOrdersOnCardsOf ?? vi.fn().mockResolvedValue([]),
     lockReversiblePaidOrder: overrides.lockReversiblePaidOrder ?? vi.fn().mockResolvedValue(null),
     markOrderReversed:
       overrides.markOrderReversed ?? vi.fn().mockResolvedValue({ id: 'ord-1', status: 'reversed' }),
@@ -685,7 +686,7 @@ describe('matching decision helpers', () => {
   });
 
   it('compares only deposits of the same card, or card-less reports of the same phone', () => {
-    const prior = { ...sms, orderId: 'o', cardId: 'card-2', deviceId: 'dev-1' };
+    const prior = { ...sms, orderId: 'o', merchantId: 'merch-1', cardId: 'card-2', deviceId: 'dev-1' };
     const incoming = { cardId: 'card-1', deviceId: 'dev-1', namesCard: true };
     expect(isOnSameCard(prior, incoming)).toBe(false);
     expect(isOnSameCard(prior, { ...incoming, namesCard: false })).toBe(true);

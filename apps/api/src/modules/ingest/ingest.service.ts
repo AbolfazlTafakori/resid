@@ -284,6 +284,7 @@ export class IngestService {
       parsed: params.parsed,
       matchedOrderId: params.order.id,
       cardId: params.order.cardId,
+      merchantId: params.merchantId,
       failureReason: null,
     });
     patchRequestContext({ orderId: params.order.id });
@@ -336,7 +337,6 @@ export class IngestService {
     cardIds: string[],
   ): Promise<FailureReason> {
     const orders = await this.repo.findOrdersForExplanation(credit.tx, {
-      merchantId: credit.merchantId,
       cardIds,
       amountRial,
       since: new Date(credit.paymentTime.getTime() - EXPLAIN_LOOKBACK_MS),
@@ -352,6 +352,7 @@ export class IngestService {
     credit: CreditToMatch,
     receiving: ReceivingCards,
     outcome: Omit<UnsettledCredit, 'matched'>,
+    merchantId?: string,
   ): Promise<UnsettledCredit> {
     await this.repo.updateInboundStatus(credit.tx, {
       inboundId: credit.inboundId,
@@ -359,6 +360,7 @@ export class IngestService {
       parsed: credit.parsed,
       matchedOrderId: outcome.orderId,
       ...(receiving.identified ? { cardId: onlyCard(receiving) } : {}),
+      merchantId,
       failureReason: outcome.failureReason,
     });
     return { matched: false, ...outcome };
@@ -373,12 +375,13 @@ export class IngestService {
     const report = { source: credit.source, body: credit.body, reference: credit.parsed.reference };
     const original = deposits.find((deposit) => isSameDeposit(report, deposit));
     if (original) {
-      return this.closeWithoutOrder(credit, receiving, {
-        matchStatus: 'ignored',
-        failureReason: 'DUPLICATE_NOTIFICATION',
+      const repeat = {
+        matchStatus: 'ignored' as const,
+        failureReason: 'DUPLICATE_NOTIFICATION' as const,
         orderId: original.orderId,
         candidatesCount: 0,
-      });
+      };
+      return this.closeWithoutOrder(credit, receiving, repeat, original.merchantId);
     }
 
     const unmatched = { matchStatus: 'unmatched' as const, orderId: null };
@@ -391,8 +394,8 @@ export class IngestService {
       });
     }
 
+    // The card decides, not the shop: every shop that shares it waits for money on the same account.
     const lockedOrders = await this.repo.lockCandidateOrders(credit.tx, {
-      merchantId: credit.merchantId,
       cardIds: receiving.cardIds,
       totalAmountRial: amountRial,
       paymentTimeIso: credit.paymentTime.toISOString(),
@@ -427,7 +430,7 @@ export class IngestService {
     const effects = await this.recordMatchedOrderInTx({
       tx: credit.tx,
       inboundId: credit.inboundId,
-      merchantId: credit.merchantId,
+      merchantId: order.merchantId,
       inboundSource: credit.source,
       parsed: credit.parsed,
       order,
@@ -701,7 +704,6 @@ export class IngestService {
     if (!cardId) return this.recordOrphanReversal(tx, inboundId, device.merchantId, totalAmountRial);
     const windowStart = new Date(Date.now() - this.config.env.REVERSAL_WINDOW_HOURS * 3_600_000);
     const paidOrder = await this.repo.lockReversiblePaidOrder(tx, {
-      merchantId: device.merchantId,
       cardId,
       totalAmountRial,
       windowStart,
@@ -710,7 +712,7 @@ export class IngestService {
     if (!paidOrder) {
       return this.recordOrphanReversal(tx, inboundId, device.merchantId, totalAmountRial);
     }
-    return this.reversePaidOrder(tx, inboundId, device.merchantId, input.source, paidOrder);
+    return this.reversePaidOrder(tx, inboundId, input.source, paidOrder);
   }
 
   private async recordOrphanReversal(
@@ -754,10 +756,10 @@ export class IngestService {
   private async reversePaidOrder(
     tx: DbTx,
     inboundId: string,
-    merchantId: string,
     source: 'sms' | 'notification',
     paidOrder: NonNullable<Awaited<ReturnType<IngestRepository['lockReversiblePaidOrder']>>>,
   ): Promise<IngestTxResult> {
+    const { merchantId } = paidOrder;
     const now = new Date();
     const reversed = await this.repo.markOrderReversed(tx, {
       orderId: paidOrder.id,
@@ -792,6 +794,7 @@ export class IngestService {
       matchStatus: 'reversed',
       parsed: null,
       matchedOrderId: paidOrder.id,
+      merchantId,
       failureReason: null,
     });
     await this.repo.insertReversalAlertInTx(tx, {
@@ -1037,15 +1040,13 @@ export class IngestService {
       });
     }
 
-    await this.tenancy.resolveMerchantScope(
-      row.merchantId,
-      admin.memberships.map((m) => m.merchantId),
-    );
+    const allowedMerchantIds = admin.memberships.map((m) => m.merchantId);
+    await this.tenancy.resolveMerchantScope(row.merchantId, allowedMerchantIds);
 
     const detectedBank = this.bankPatterns.detectBankHintFromBody(row.body);
     const [candidatePatterns, pendingOrders] = await Promise.all([
       this.bankPatterns.findPatternsForBank(detectedBank?.bank_code),
-      this.repo.findPendingOrdersForMerchant(row.merchantId, 15),
+      this.repo.findPendingOrdersOnCardsOf(row.merchantId, allowedMerchantIds, 15),
     ]);
     const parsedAmountRial = row.parsed?.amountRial ?? null;
 
@@ -1137,10 +1138,11 @@ export class IngestService {
       );
     }
 
+    const phoneMerchantId = await this.repo.findDeviceMerchantId(tx, existing.deviceId);
     const matchOutcome = await this.applyCandidatesInTx({
       tx,
       inboundId: existing.id,
-      merchantId: existing.merchantId,
+      merchantId: phoneMerchantId ?? existing.merchantId,
       deviceId: existing.deviceId,
       cardId: existing.cardId,
       source: existing.source,

@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.Home
 import androidx.compose.material.icons.rounded.MarkChatRead
 import androidx.compose.material.icons.rounded.Settings
@@ -57,6 +58,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dagger.hilt.android.AndroidEntryPoint
+import ir.resid.app.sales.SalesScreen
+import ir.resid.app.sales.SalesViewModel
 import ir.resid.app.ui.ChannelsScreen
 import ir.resid.app.ui.DiagnosticsScreen
 import ir.resid.app.ui.PairingScreen
@@ -71,6 +74,8 @@ import ir.resid.app.ui.SettingsScreen
 import ir.resid.app.ui.StatusScreen
 import ir.resid.app.ui.UpdateUiState
 import kotlinx.coroutines.launch
+
+private const val SALES_TAB = 4
 
 @AndroidEntryPoint
 class MainActivity : ComponentActivity() {
@@ -105,6 +110,8 @@ class MainActivity : ComponentActivity() {
                     val vm: RelayViewModel = hiltViewModel()
                     val uiState by vm.uiState.collectAsState()
                     val diagnostics by vm.diagnostics.collectAsState()
+                    val salesVm: SalesViewModel = hiltViewModel()
+                    val sales by salesVm.state.collectAsState()
                     val scope = rememberCoroutineScope()
                     val context = LocalContext.current
                     val lifecycleOwner = LocalLifecycleOwner.current
@@ -115,13 +122,17 @@ class MainActivity : ComponentActivity() {
                             if (event == Lifecycle.Event.ON_RESUME) {
                                 vm.refreshDiagnostics()
                                 vm.retryInstallIfPermitted()
+                                salesVm.refresh()
                             }
                         }
                         lifecycleOwner.lifecycle.addObserver(observer)
                         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
                     }
 
-                    val showWizard = uiState.config?.isPaired != true || uiState.onboardingActive
+                    val isPaired = uiState.config?.isPaired == true
+                    val showWizard = !isPaired || uiState.onboardingActive
+                    val accountantOnly = sales.accountantOnly && !isPaired
+                    val currentTab = if (accountantOnly) SALES_TAB else selectedTab
 
                     val navColors = NavigationBarItemDefaults.colors(
                         selectedIconColor = if (isDarkTheme) ResidTheme.colors.success else MaterialTheme.colorScheme.primary,
@@ -131,7 +142,8 @@ class MainActivity : ComponentActivity() {
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    val sectionSubtitle = when (selectedTab) {
+                    val sectionSubtitle = when (currentTab) {
+                        SALES_TAB -> if (accountantOnly) "حالت حسابداری" else "فروش هر فروشگاه، جدا از بقیه"
                         0 -> if (showWizard) "راه‌اندازی دستگاه" else uiState.deviceLabel.ifBlank { "رله بانکی فعال" }
                         1 -> "فیلتر گفتگو و حریم خصوصی پیامک"
                         2 -> "مجوزها، پایداری باتری و گزارش‌ها"
@@ -176,14 +188,12 @@ class MainActivity : ComponentActivity() {
                                                 )
                                             }
                                         }
-                                        ResidStatusPill(
-                                            text = if (uiState.config?.isPaired == true) "متصل" else "در انتظار اتصال",
-                                            tone = if (uiState.config?.isPaired == true) {
-                                                ResidStatusTone.Success
-                                            } else {
-                                                ResidStatusTone.Warning
-                                            },
-                                        )
+                                        if (!accountantOnly) {
+                                            ResidStatusPill(
+                                                text = if (isPaired) "متصل" else "در انتظار اتصال",
+                                                tone = if (isPaired) ResidStatusTone.Success else ResidStatusTone.Warning,
+                                            )
+                                        }
                                     }
                                     HorizontalDivider(
                                         thickness = 0.75.dp,
@@ -193,7 +203,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar = {
-                            Column {
+                            if (!accountantOnly) Column {
                                 HorizontalDivider(
                                     thickness = 0.75.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant,
@@ -217,6 +227,20 @@ class MainActivity : ComponentActivity() {
                                                 maxLines = 1,
                                                 softWrap = false,
                                                 fontWeight = if (selectedTab == 0) FontWeight.Bold else FontWeight.Medium,
+                                            )
+                                        },
+                                    )
+                                    NavigationBarItem(
+                                        selected = selectedTab == SALES_TAB,
+                                        onClick = { selectedTab = SALES_TAB },
+                                        colors = navColors,
+                                        icon = { Icon(Icons.Rounded.BarChart, contentDescription = null) },
+                                        label = {
+                                            Text(
+                                                text = stringResource(R.string.nav_sales),
+                                                maxLines = 1,
+                                                softWrap = false,
+                                                fontWeight = if (selectedTab == SALES_TAB) FontWeight.Bold else FontWeight.Medium,
                                             )
                                         },
                                     )
@@ -270,7 +294,24 @@ class MainActivity : ComponentActivity() {
                         },
                     ) { innerPadding ->
                         Box(modifier = Modifier.padding(innerPadding)) {
-                            when (selectedTab) {
+                            when (currentTab) {
+                                SALES_TAB -> SalesScreen(
+                                    state = sales,
+                                    onSelectDays = salesVm::selectDays,
+                                    onRefresh = salesVm::refresh,
+                                    onConnect = salesVm::connect,
+                                    onClearConnectError = salesVm::clearConnectError,
+                                    onRemove = salesVm::remove,
+                                    onStartRelaySetup = if (accountantOnly) {
+                                        {
+                                            salesVm.setAccountantOnly(false)
+                                            selectedTab = 0
+                                        }
+                                    } else {
+                                        null
+                                    },
+                                )
+
                                 0 -> {
                                     if (showWizard) {
                                         PairingScreen(
@@ -285,6 +326,7 @@ class MainActivity : ComponentActivity() {
                                                 vm.refreshDiagnostics()
                                                 selectedTab = 2
                                             },
+                                            onAccountantOnly = { salesVm.setAccountantOnly(true) },
                                         )
                                     } else {
                                         StatusScreen(

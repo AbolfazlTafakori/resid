@@ -10,6 +10,7 @@ import {
 export interface CandidateOrder {
   id: string;
   merchant_order_ref: string;
+  merchant_name?: string;
   total_amount_rial: number;
   status?: string;
   amount_diff_rial?: number | null;
@@ -25,6 +26,7 @@ export function CandidateOrderPicker({
   onSelect: (orderId: string) => void;
 }) {
   if (!candidates?.length) return null;
+  const severalShops = new Set(candidates.map((candidate) => candidate.merchant_name)).size > 1;
   return (
     <div className="rounded-lg border border-primary/30 bg-accent/30 p-3.5">
       <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-primary">
@@ -52,6 +54,7 @@ export function CandidateOrderPicker({
                 {candidate.merchant_order_ref}
               </span>
               <span className="tabular-nums">({formatToman(candidate.total_amount_rial)})</span>
+              {severalShops && <span className="text-[10px]">{candidate.merchant_name}</span>}
               {candidate.status && (
                 <span className="rounded border border-current px-1.5 text-[10px]">
                   {ORDER_STATUS_FA[candidate.status] ?? candidate.status}

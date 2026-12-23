@@ -154,6 +154,48 @@ export const cards = pgTable('cards', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+/** Other shops of the same owner that also take payments on a card. */
+export const cardShares = pgTable(
+  'card_shares',
+  {
+    cardId: uuid('card_id')
+      .notNull()
+      .references(() => cards.id, { onDelete: 'cascade' }),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.cardId, t.merchantId] }),
+    index('idx_card_shares_merchant').on(t.merchantId),
+  ],
+);
+
+/** A phone that may only read one shop's sales. */
+export const reportViewers = pgTable(
+  'report_viewers',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    label: text('label').notNull(),
+    codeHash: text('code_hash'),
+    codeExpiresAt: timestamp('code_expires_at', { withTimezone: true }),
+    tokenHash: text('token_hash').unique(),
+    lastSeenAt: timestamp('last_seen_at', { withTimezone: true }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    createdBy: uuid('created_by').references(() => users.id, { onDelete: 'set null' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    index('idx_report_viewers_merchant').on(t.merchantId),
+    uniqueIndex('uniq_report_viewer_code').on(t.codeHash),
+  ],
+);
+
 export const devices = pgTable('devices', {
   id: uuid('id').defaultRandom().primaryKey(),
   merchantId: uuid('merchant_id')
@@ -218,12 +260,12 @@ export const orders = pgTable(
   },
   (t) => [
     unique('orders_merchant_id_merchant_order_ref_key').on(t.merchantId, t.merchantOrderRef),
-    uniqueIndex('uniq_open_amount')
-      .on(t.merchantId, t.cardId, t.totalAmountRial)
+    // Per card, not per shop: several shops can take payments on one card.
+    uniqueIndex('uniq_open_card_amount')
+      .on(t.cardId, t.totalAmountRial)
       .where(sql`${t.status} IN ('pending', 'cooling')`),
-    index('idx_orders_pending')
-      .on(t.merchantId, t.cardId, t.totalAmountRial)
-      .where(sql`${t.status} = 'pending'`),
+    index('idx_orders_card_amount').on(t.cardId, t.totalAmountRial),
+    index('idx_orders_merchant_paid').on(t.merchantId, t.paidAt),
   ],
 );
 

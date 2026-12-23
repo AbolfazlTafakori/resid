@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   ChevronLeft,
   ChevronsLeft,
   ChevronsRight,
@@ -65,6 +66,7 @@ const MERCHANT_NAV_GROUPS: Array<{ title: string; items: MerchantNavItem[] }> = 
     title: 'عملکرد و تراکنش‌ها',
     items: [
       { href: '/panel', label: 'داشبورد', icon: LayoutDashboard, exact: true },
+      { href: '/panel/sales', label: 'فروش و حسابداری', icon: BarChart3, exact: false },
       { href: '/panel/orders', label: 'سفارش‌ها', icon: ShoppingBag, exact: false },
       { href: '/panel/inbound', label: 'پیامک‌ها و اعلان‌ها', icon: MessageSquare, exact: false },
       {
@@ -103,6 +105,7 @@ const MERCHANT_NAV_GROUPS: Array<{ title: string; items: MerchantNavItem[] }> = 
 
 const PANEL_SEGMENT_LABELS: Record<string, string> = {
   panel: 'پنل پذیرنده',
+  sales: 'فروش',
   orders: 'سفارش‌ها',
   inbound: 'پیامک‌ها',
   unmatched: 'مغایرت‌ها',

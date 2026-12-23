@@ -9,6 +9,8 @@ export interface DepositReport {
 /** A deposit already matched to an order, as a candidate for "the same money reported again". */
 export interface MatchedDeposit extends DepositReport {
   orderId: string;
+  /** The shop the order belongs to; it can differ from the phone's shop on a shared card. */
+  merchantId: string;
   cardId: string | null;
   deviceId: string;
 }

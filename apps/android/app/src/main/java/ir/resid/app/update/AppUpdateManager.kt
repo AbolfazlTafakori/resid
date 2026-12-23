@@ -10,6 +10,7 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import ir.resid.app.BuildConfig
 import ir.resid.app.data.db.DeviceConfigDao
 import ir.resid.app.data.db.EventLogger
+import ir.resid.app.data.db.ReportShopDao
 import ir.resid.app.data.net.AppLatestResponse
 import ir.resid.app.data.net.ResidApiService
 import ir.resid.app.data.net.UrlPolicy
@@ -17,6 +18,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import okhttp3.OkHttpClient
 import okhttp3.Request
+import retrofit2.Response
 import java.io.File
 import java.io.FileOutputStream
 import java.util.concurrent.TimeUnit
@@ -28,6 +30,7 @@ class AppUpdateManager @Inject constructor(
     @ApplicationContext private val context: Context,
     private val apiService: ResidApiService,
     private val deviceConfigDao: DeviceConfigDao,
+    private val reportShopDao: ReportShopDao,
     private val eventLogger: EventLogger,
 ) {
     private val downloadClient = OkHttpClient.Builder()
@@ -36,17 +39,13 @@ class AppUpdateManager @Inject constructor(
         .build()
 
     suspend fun checkForUpdates(): UpdateDecision {
-        val cfg = deviceConfigDao.get()
-        if (cfg == null || !cfg.isPaired) {
-            return UpdateDecision.UpToDate
-        }
         return try {
-            val res = apiService.getLatestRelease()
-            if (!res.isSuccessful || res.body() == null) {
+            val res = fetchLatest() ?: return UpdateDecision.UpToDate
+            val latest = res.body()
+            if (!res.isSuccessful || latest == null) {
                 eventLogger.warn("UPDATE", "خطا در بررسی نسخه جدید", "HTTP ${res.code()}")
                 return UpdateDecision.UpToDate
             }
-            val latest = res.body()!!
             val decision = UpdatePolicy.evaluate(BuildConfig.VERSION_CODE, latest)
             if (decision is UpdateDecision.UpdateAvailable) {
                 eventLogger.info(
@@ -60,6 +59,15 @@ class AppUpdateManager @Inject constructor(
             eventLogger.warn("UPDATE", "عدم دسترسی به بررسی بروزرسانی", e.message)
             UpdateDecision.UpToDate
         }
+    }
+
+    /** A phone that only shows sales has no device to sign with, so it reads the public description. */
+    private suspend fun fetchLatest(): Response<AppLatestResponse>? {
+        if (deviceConfigDao.get()?.isPaired == true) return apiService.getLatestRelease()
+        val shop = reportShopDao.first() ?: return null
+        val res = apiService.getPublicRelease(shop.baseUrl)
+        val release = res.body() ?: return null
+        return Response.success(release.toLatest())
     }
 
     fun canRequestPackageInstalls(): Boolean {
@@ -81,6 +89,7 @@ class AppUpdateManager @Inject constructor(
         withContext(Dispatchers.IO) {
             try {
                 val cfg = deviceConfigDao.get()
+                val baseUrl = cfg?.takeIf { it.isPaired }?.baseUrl ?: reportShopDao.first()?.baseUrl
                     ?: return@withContext Result.failure(IllegalStateException("دستگاه متصل نیست"))
                 val rawUrl = latest.apkUrl
                     ?: return@withContext Result.failure(IllegalStateException("نشانی فایل APK موجود نیست"))
@@ -90,14 +99,14 @@ class AppUpdateManager @Inject constructor(
                 val fullUrl = if (rawUrl.startsWith("http://") || rawUrl.startsWith("https://")) {
                     rawUrl
                 } else {
-                    "${cfg.baseUrl.trimEnd('/')}/${rawUrl.trimStart('/')}"
+                    "${baseUrl.trimEnd('/')}/${rawUrl.trimStart('/')}"
                 }
 
                 UrlPolicy.assertAllowedOrThrow(
                     rawUrl = fullUrl,
                     allowCleartextBuild = BuildConfig.ALLOW_CLEARTEXT,
-                    devOverrideEnabled = cfg.devOverrideEnabled,
-                    devOverrideCode = cfg.devOverrideCode,
+                    devOverrideEnabled = cfg?.devOverrideEnabled == true,
+                    devOverrideCode = cfg?.devOverrideCode,
                 )
 
                 val updatesDir = File(context.filesDir, "updates").apply { mkdirs() }

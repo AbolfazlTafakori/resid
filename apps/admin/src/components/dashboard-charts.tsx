@@ -74,7 +74,7 @@ function UnmatchedTooltip({
   );
 }
 
-function useContainerWidth(defaultWidth: number) {
+export function useContainerWidth(defaultWidth: number) {
   const ref = React.useRef<HTMLDivElement>(null);
   const [width, setWidth] = React.useState(defaultWidth);
 

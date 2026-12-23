@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
-import { cards } from '@resid/db';
-import { and, count, desc, eq, isNull, type SQL } from 'drizzle-orm';
+import { cards, cardShares, merchants } from '@resid/db';
+import { and, count, desc, eq, inArray, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
 import { DrizzleService } from '../../common/db/drizzle.service';
 
 @Injectable()
@@ -14,7 +14,14 @@ export class CardsRepository {
     limit: number;
     exportAll?: boolean;
   }) {
-    const conditions: SQL[] = [eq(cards.merchantId, params.merchantId), isNull(cards.deletedAt)];
+    const sharedWithMerchant = this.drizzle.db
+      .select({ cardId: cardShares.cardId })
+      .from(cardShares)
+      .where(eq(cardShares.merchantId, params.merchantId));
+    const conditions: Array<SQL | undefined> = [
+      or(eq(cards.merchantId, params.merchantId), inArray(cards.id, sharedWithMerchant)),
+      isNull(cards.deletedAt),
+    ];
     if (params.status) {
       conditions.push(eq(cards.status, params.status));
     }
@@ -37,6 +44,60 @@ export class CardsRepository {
       : await query.limit(params.limit).offset((params.page - 1) * params.limit);
 
     return { items, total };
+  }
+
+  /** The shops each card is shared with. */
+  async findShares(cardIds: string[]) {
+    if (cardIds.length === 0) return [];
+    return this.drizzle.db
+      .select({
+        cardId: cardShares.cardId,
+        merchantId: cardShares.merchantId,
+        merchantName: merchants.name,
+      })
+      .from(cardShares)
+      .innerJoin(merchants, eq(cardShares.merchantId, merchants.id))
+      .where(and(inArray(cardShares.cardId, cardIds), isNull(merchants.deletedAt)));
+  }
+
+  /** Changes the card's shares among `editable` shops and leaves every other share alone. */
+  async replaceShares(cardId: string, merchantIds: string[], editable: string[]) {
+    await this.drizzle.db.transaction(async (tx) => {
+      if (editable.length > 0) {
+        await tx
+          .delete(cardShares)
+          .where(and(eq(cardShares.cardId, cardId), inArray(cardShares.merchantId, editable)));
+      }
+      if (merchantIds.length > 0) {
+        await tx
+          .insert(cardShares)
+          .values(merchantIds.map((merchantId) => ({ cardId, merchantId })))
+          .onConflictDoNothing();
+      }
+    });
+  }
+
+  /** Whether another shop has registered the same bank account as its own card. */
+  async isAccountRegisteredElsewhere(params: {
+    merchantId: string;
+    bankCode: string;
+    accountNumber: string;
+  }): Promise<boolean> {
+    const rows = await this.drizzle.db
+      .select({ id: cards.id })
+      .from(cards)
+      .innerJoin(merchants, eq(cards.merchantId, merchants.id))
+      .where(
+        and(
+          ne(cards.merchantId, params.merchantId),
+          eq(cards.bankCode, params.bankCode),
+          sql`ltrim(${cards.accountNumber}, '0') = ltrim(${params.accountNumber}, '0')`,
+          isNull(cards.deletedAt),
+          isNull(merchants.deletedAt),
+        ),
+      )
+      .limit(1);
+    return rows.length > 0;
   }
 
   async findById(merchantId: string, id: string) {

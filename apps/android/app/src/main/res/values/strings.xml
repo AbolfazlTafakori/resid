@@ -7,6 +7,7 @@
     <string name="foreground_notification_body">در حال پایش بی‌صدا و ایمن پیامک و اعلان‌های بانکی</string>
     <string name="nav_status">وضعیت</string>
     <string name="nav_pairing">راه‌اندازی</string>
+    <string name="nav_sales">فروش</string>
     <string name="nav_channels">فیلتر پیامک</string>
     <string name="nav_diagnostics">دسترسی‌ها</string>
     <string name="nav_settings">تنظیمات</string>

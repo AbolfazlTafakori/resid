@@ -973,7 +973,7 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     };
 
     // Create a second active pending order on Card 2 with the IDENTICAL total_amount_rial
-    // (valid under uniq_open_amount (merchant_id, card_id, total_amount_rial)).
+    // (valid under uniq_open_card_amount (card_id, total_amount_rial)).
     const now = new Date();
     const [o2Row] = await drizzle.db
       .insert(orders)

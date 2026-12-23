@@ -24,6 +24,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.BarChart
 import androidx.compose.material.icons.rounded.BatteryChargingFull
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.NotificationsActive
@@ -75,6 +76,7 @@ fun PairingScreen(
     onRefreshDiagnostics: () -> Unit,
     onOpenChannels: () -> Unit = {},
     onOpenDiagnostics: () -> Unit,
+    onAccountantOnly: () -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -326,6 +328,24 @@ fun PairingScreen(
                         } else {
                             Text("اتصال و ادامه")
                         }
+                    }
+                }
+
+                ResidSectionCard {
+                    ResidSectionHeader(
+                        title = "فقط می‌خواهید فروش را ببینید؟",
+                        subtitle = "این گوشی پیامکی نمی‌خواند و هیچ دسترسی‌ای نمی‌خواهد",
+                        icon = Icons.Rounded.BarChart,
+                        iconTone = ResidStatusTone.Info,
+                    )
+                    OutlinedButton(
+                        onClick = onAccountantOnly,
+                        shape = RoundedCornerShape(14.dp),
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = 48.dp),
+                    ) {
+                        Text("حالت حسابداری")
                     }
                 }
             }

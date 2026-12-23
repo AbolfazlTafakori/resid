@@ -49,8 +49,14 @@ interface DeviceItem {
 
 interface CardOption {
   id: string;
+  is_shared_in: boolean;
   card_number_masked: string;
   bank_code: string;
+}
+
+/** A shared card gets its messages from the phone of the shop that owns it. */
+function ownCards({ items }: { items: CardOption[] }) {
+  return { items: items.filter((card) => !card.is_shared_in) };
 }
 
 export default function MerchantDevicesPage() {
@@ -65,6 +71,7 @@ export default function MerchantDevicesPage() {
   const cardsQuery = useQuery({
     queryKey: ['merchant-portal', 'cards-select'],
     queryFn: () => merchantBffFetch<{ items: CardOption[] }>('cards?page=1&limit=100'),
+    select: ownCards,
   });
 
   const devicesQuery = useQuery({

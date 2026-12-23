@@ -5,6 +5,7 @@ import type { MerchantCard } from './receiving-cards';
 import {
   alerts,
   cards,
+  devices,
   inboundMessages,
   merchants,
   orders,
@@ -93,7 +94,6 @@ export class IngestRepository {
   async lockCandidateOrders(
     tx: DbTx,
     params: {
-      merchantId: string;
       cardIds: string[];
       totalAmountRial: bigint;
       /** Already clamped to the receipt time, so it is never in the future. */
@@ -109,7 +109,6 @@ export class IngestRepository {
     const openStatus = inArray(orders.status, ['pending', 'cooling']);
     const reservedBeforePayment = sql`${params.paymentTimeIso}::timestamptz >= ${orders.reservedAt} - (${graceMinutes} * interval '1 minute')`;
     const conditions: SQL[] = [
-      eq(orders.merchantId, params.merchantId),
       eq(orders.totalAmountRial, params.totalAmountRial),
       inArray(orders.cardId, params.cardIds),
       openStatus,
@@ -161,6 +160,7 @@ export class IngestRepository {
     const rows = await tx
       .select({
         orderId: orders.id,
+        merchantId: orders.merchantId,
         cardId: orders.cardId,
         deviceId: inboundMessages.deviceId,
         source: inboundMessages.source,
@@ -169,9 +169,11 @@ export class IngestRepository {
       })
       .from(inboundMessages)
       .innerJoin(orders, eq(inboundMessages.matchedOrderId, orders.id))
+      // A matched message moves to the order's shop; its phone still tells whose account it was.
+      .innerJoin(devices, eq(inboundMessages.deviceId, devices.id))
       .where(
         and(
-          eq(inboundMessages.merchantId, params.merchantId),
+          eq(devices.merchantId, params.merchantId),
           eq(inboundMessages.matchStatus, 'matched'),
           ne(inboundMessages.id, params.excludeInboundId),
           // A hand-confirmed message may carry no parsed amount; the order total stands in for it.
@@ -185,10 +187,9 @@ export class IngestRepository {
   /** Orders on one card that can explain why an amount found no open order to pay. */
   async findOrdersForExplanation(
     tx: DbTx,
-    params: { merchantId: string; cardIds: string[]; amountRial: bigint; since: Date },
+    params: { cardIds: string[]; amountRial: bigint; since: Date },
   ): Promise<ExplainableOrder[]> {
     const conditions: Array<SQL | undefined> = [
-      eq(orders.merchantId, params.merchantId),
       inArray(orders.cardId, params.cardIds),
       or(
         and(
@@ -253,22 +254,14 @@ export class IngestRepository {
    */
   async lockReversiblePaidOrder(
     tx: DbTx,
-    params: {
-      merchantId: string;
-      cardId?: string | null;
-      totalAmountRial: bigint;
-      windowStart: Date;
-    },
+    params: { cardId: string; totalAmountRial: bigint; windowStart: Date },
   ) {
     const conditions: SQL[] = [
-      eq(orders.merchantId, params.merchantId),
+      eq(orders.cardId, params.cardId),
       eq(orders.totalAmountRial, params.totalAmountRial),
       inArray(orders.status, ['paid', 'paid_review']),
       gte(orders.paidAt, params.windowStart),
     ];
-    if (params.cardId) {
-      conditions.push(eq(orders.cardId, params.cardId));
-    }
     const rows = await tx
       .select()
       .from(orders)
@@ -384,6 +377,8 @@ export class IngestRepository {
       parsed: ParsedInboundData | null;
       matchedOrderId: string | null;
       cardId?: string | null;
+      /** The shop whose order the message is about, when that is not the phone's own shop. */
+      merchantId?: string;
       failureReason: string | null;
     },
   ) {
@@ -394,6 +389,7 @@ export class IngestRepository {
         parsed: params.parsed,
         matchedOrderId: params.matchedOrderId,
         ...(params.cardId !== undefined ? { cardId: params.cardId } : {}),
+        ...(params.merchantId !== undefined ? { merchantId: params.merchantId } : {}),
         failureReason: params.failureReason,
         updatedAt: new Date(),
       })
@@ -428,6 +424,15 @@ export class IngestRepository {
     return rows[0] ?? null;
   }
 
+  async findDeviceMerchantId(tx: DbTx, deviceId: string) {
+    const rows = await tx
+      .select({ merchantId: devices.merchantId })
+      .from(devices)
+      .where(eq(devices.id, deviceId))
+      .limit(1);
+    return rows[0]?.merchantId ?? null;
+  }
+
   async findCardBankCode(cardId: string | null) {
     if (!cardId) return null;
     const rows = await this.drizzle.db
@@ -438,7 +443,12 @@ export class IngestRepository {
     return rows[0]?.bankCode ?? null;
   }
 
-  async findPendingOrdersForMerchant(merchantId: string, limit = 15) {
+  /** Open orders waiting on the merchant's cards, from every shop the reader may see. */
+  async findPendingOrdersOnCardsOf(
+    merchantId: string,
+    allowedMerchantIds: string[],
+    limit = 15,
+  ) {
     return this.drizzle.db
       .select({
         order: orders,
@@ -447,7 +457,13 @@ export class IngestRepository {
       })
       .from(orders)
       .innerJoin(cards, eq(orders.cardId, cards.id))
-      .where(and(eq(orders.merchantId, merchantId), eq(orders.status, 'pending')))
+      .where(
+        and(
+          eq(cards.merchantId, merchantId),
+          inArray(orders.merchantId, allowedMerchantIds),
+          eq(orders.status, 'pending'),
+        ),
+      )
       .orderBy(desc(orders.reservedAt))
       .limit(limit);
   }

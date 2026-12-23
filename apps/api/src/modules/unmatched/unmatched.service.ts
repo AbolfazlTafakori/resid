@@ -28,7 +28,7 @@ type CandidateOrder = Awaited<ReturnType<UnmatchedRepository['findCandidateOrder
 
 /** Open orders with the exact total on any card, plus the explanations available on the device's card. */
 function isCandidateFor(item: UnmatchedItem, order: CandidateOrder, amountRial: bigint): boolean {
-  if (order.merchantId !== item.merchantId) return false;
+  if (order.cardOwnerId !== item.merchantId) return false;
   if (order.status === 'pending' && order.totalAmountRial === amountRial) return true;
   if (item.cardId && order.cardId !== item.cardId) return false;
   const reason = explainOrder(order, {
@@ -44,6 +44,7 @@ function serializeCandidate(order: CandidateOrder, amountRial: number) {
   return {
     id: order.id,
     merchant_order_ref: order.merchantOrderRef,
+    merchant_name: order.merchantName,
     total_amount_rial: totalRial,
     card_id: order.cardId,
     expires_at: order.expiresAt.toISOString(),
@@ -62,17 +63,21 @@ export class UnmatchedService {
     @Optional() private readonly redis?: RedisService,
   ) {}
 
-  private async loadCandidateOrders(items: UnmatchedItem[]): Promise<CandidateOrder[]> {
+  private async loadCandidateOrders(
+    items: UnmatchedItem[],
+    allowedMerchantIds: string[],
+  ): Promise<CandidateOrder[]> {
     const priced = items.filter((item) => extractParsedAmountRial(item.parsed) !== null);
     if (priced.length === 0) return [];
     const oldest = Math.min(
       ...priced.map((item) => effectiveBankTime(item.bankTs, item.receivedAt).getTime()),
     );
-    return this.repo.findCandidateOrders(
-      [...new Set(priced.map((item) => item.merchantId))],
-      [...new Set(priced.map((item) => BigInt(extractParsedAmountRial(item.parsed) ?? 0)))],
-      new Date(oldest - EXPLAIN_LOOKBACK_MS),
-    );
+    return this.repo.findCandidateOrders({
+      cardOwnerIds: [...new Set(priced.map((item) => item.merchantId))],
+      allowedMerchantIds,
+      amounts: [...new Set(priced.map((item) => BigInt(extractParsedAmountRial(item.parsed) ?? 0)))],
+      closedSince: new Date(oldest - EXPLAIN_LOOKBACK_MS),
+    });
   }
 
   private candidatesFor(item: UnmatchedItem, orders: CandidateOrder[]) {
@@ -99,7 +104,7 @@ export class UnmatchedService {
       exportAll: query.export === 'csv',
     });
 
-    const candidateOrders = await this.loadCandidateOrders(result.items);
+    const candidateOrders = await this.loadCandidateOrders(result.items, allowedMerchantIds);
 
     return {
       items: result.items.map((m) => ({
@@ -149,7 +154,7 @@ export class UnmatchedService {
       });
     }
 
-    const order = await this.repo.lockOrderForMerchant(tx, orderId, inbound.merchantId);
+    const order = await this.repo.lockOrderOnCardOf(tx, orderId, inbound.merchantId);
     if (!order) {
       throw new AppProblemException({
         status: HttpStatus.NOT_FOUND,
@@ -158,6 +163,7 @@ export class UnmatchedService {
         detail: 'Target order does not exist for this merchant',
       });
     }
+    await this.tenancy.resolveMerchantScope(order.merchantId, allowedMerchantIds);
     // The money has arrived, so an order that ran out of time can still be settled by hand.
     if (order.status !== 'pending' && order.status !== 'cooling' && order.status !== 'expired') {
       throw new AppProblemException({
@@ -235,7 +241,7 @@ export class UnmatchedService {
     const confirmed = await this.repo.markConfirmed(tx, {
       inboundId: inbound.id,
       orderId: order.id,
-      merchantId: inbound.merchantId,
+      merchantId: order.merchantId,
       paidAt,
     });
     if (!confirmed) {
@@ -249,10 +255,10 @@ export class UnmatchedService {
 
     const linkOutcome = await this.confirmLinkedPaymentLinkInTx({ tx, order, paidAt });
 
-    const webhookUrl = await this.repo.findMerchantWebhookUrl(tx, inbound.merchantId);
+    const webhookUrl = await this.repo.findMerchantWebhookUrl(tx, order.merchantId);
     const delivery = webhookUrl
       ? await this.repo.insertWebhookDelivery(tx, {
-          merchantId: inbound.merchantId,
+          merchantId: order.merchantId,
           orderId: order.id,
           event: 'order.paid',
           payload: buildOrderPaidWebhookPayload({
@@ -266,7 +272,7 @@ export class UnmatchedService {
 
     return {
       inboundId: inbound.id,
-      merchantId: inbound.merchantId,
+      merchantId: order.merchantId,
       beforeInboundStatus: inbound.matchStatus,
       beforeOrderStatus: order.status,
       orderId: order.id,

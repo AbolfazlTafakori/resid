@@ -16,6 +16,7 @@ import { MerchantsModule } from './modules/merchants/merchants.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentLinksModule } from './modules/payment-links/payment-links.module';
 import { PlansModule } from './modules/plans/plans.module';
+import { ReportsModule } from './modules/reports/reports.module';
 import { SenderProposalsModule } from './modules/sender-proposals/sender-proposals.module';
 import { UnmatchedModule } from './modules/unmatched/unmatched.module';
 import { UsersModule } from './modules/users/users.module';
@@ -45,6 +46,7 @@ import { WorkerModule } from './worker/worker.module';
     BrandsModule,
     SenderProposalsModule,
     MerchantPortalModule,
+    ReportsModule,
     HealthModule,
   ],
 })

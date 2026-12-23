@@ -30,7 +30,7 @@ describe('UnmatchedService manual confirm invariants (B4)', () => {
           merchantId: 'merch-1',
           matchStatus: 'unmatched',
         }),
-        lockOrderForMerchant: vi.fn().mockResolvedValue({
+        lockOrderOnCardOf: vi.fn().mockResolvedValue({
           id: 'ord-1',
           merchantId: 'merch-1',
           status: orderStatus,
@@ -90,7 +90,7 @@ describe('UnmatchedService manual confirm invariants (B4)', () => {
           matchStatus: 'unmatched',
           parsed: { amountRial: 10000 },
         }),
-        lockOrderForMerchant: vi
+        lockOrderOnCardOf: vi
           .fn()
           .mockResolvedValue({ id: 'ord-1', status, totalAmountRial: 10040n }),
         markConfirmed,
@@ -130,6 +130,8 @@ describe('UnmatchedService manual confirm invariants (B4)', () => {
     const at = new Date('2026-12-06T12:00:00Z');
     const order = {
       merchantId: 'merch-1',
+      merchantName: 'Shop',
+      cardOwnerId: 'merch-1',
       cardId: 'card-1',
       merchantOrderRef: 'R',
       baseAmountRial: 9000n,

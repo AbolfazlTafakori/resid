@@ -284,6 +284,12 @@ export const updateCardSchema = z.object({
 });
 export type UpdateCardInput = z.infer<typeof updateCardSchema>;
 
+/** The other shops that may take payments on the card; replaces the previous list. */
+export const updateCardSharesSchema = z.object({
+  merchant_ids: z.array(uuidSchema).max(50),
+});
+export type UpdateCardSharesInput = z.infer<typeof updateCardSharesSchema>;
+
 // Admin Devices
 export const createDevicePairingSchema = z.object({
   card_id: uuidSchema,

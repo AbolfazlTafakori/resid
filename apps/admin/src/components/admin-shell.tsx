@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Activity,
   AlertTriangle,
+  BarChart3,
   Bell,
   CheckCheck,
   ChevronLeft,
@@ -121,6 +122,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
   {
     title: 'فروشندگان و مالی',
     items: [
+      { href: '/sales', label: 'فروش فروشگاه‌ها', icon: BarChart3 },
       { href: '/merchants', label: 'فروشندگان', icon: Store },
       { href: '/plans', label: 'پلن‌ها و تعرفه', icon: Layers },
       { href: '/settlement', label: 'گزارش تسویه', icon: Receipt },
@@ -130,6 +132,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
 ];
 
 const SEGMENT_LABELS: Record<string, string> = {
+  sales: 'فروش',
   dashboard: 'داشبورد',
   orders: 'سفارش‌ها',
   'payment-links': 'لینک‌های پرداخت',

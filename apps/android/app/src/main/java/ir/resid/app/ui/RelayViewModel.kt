@@ -157,8 +157,8 @@ class RelayViewModel @Inject constructor(
             val cfg = deviceConfigDao.get()
             if (cfg != null && cfg.isPaired) {
                 WorkScheduler.ensurePeriodicSafetyNet(context)
-                checkForUpdates(manual = false)
             }
+            checkForUpdates(manual = false)
         }
     }
 

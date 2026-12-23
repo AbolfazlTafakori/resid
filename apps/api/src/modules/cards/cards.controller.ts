@@ -7,12 +7,18 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Put,
   Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import { createCardSchema, updateCardSchema } from '@resid/shared';
+import {
+  createCardSchema,
+  updateCardSchema,
+  type UpdateCardSharesInput,
+  updateCardSharesSchema,
+} from '@resid/shared';
 import type { Response } from 'express';
 import { ClientIp, CurrentAdmin, Roles } from '../../common/decorators/auth.decorators';
 import { AdminJwtGuard } from '../../common/guards/admin-jwt.guard';
@@ -84,6 +90,19 @@ export class CardsController {
     @ClientIp() ip: string,
   ) {
     return this.cardsService.update(admin, merchantId, id, body, ip);
+  }
+
+  @Put(':id/shares')
+  @Roles('owner', 'admin')
+  @ApiOperation({ summary: 'Choose the other shops that take payments on this card' })
+  async updateShares(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('merchantId', ParseUUIDPipe) merchantId: string,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body(new ZodValidationPipe(updateCardSharesSchema)) body: UpdateCardSharesInput,
+    @ClientIp() ip: string,
+  ) {
+    return this.cardsService.updateShares(admin, merchantId, id, body, ip);
   }
 
   @Delete(':id')
