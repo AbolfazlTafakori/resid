@@ -232,7 +232,10 @@ class MainActivity : ComponentActivity() {
                                     )
                                     NavigationBarItem(
                                         selected = selectedTab == SALES_TAB,
-                                        onClick = { selectedTab = SALES_TAB },
+                                        onClick = {
+                                            selectedTab = SALES_TAB
+                                            salesVm.refresh()
+                                        },
                                         colors = navColors,
                                         icon = { Icon(Icons.Rounded.BarChart, contentDescription = null) },
                                         label = {
