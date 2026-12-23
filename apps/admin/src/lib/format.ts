@@ -1,6 +1,11 @@
 import { clsx, type ClassValue } from 'clsx';
 import { twMerge } from 'tailwind-merge';
-import { rialToTomanDisplay } from '@resid/shared';
+import {
+  type ConfirmationPolicy,
+  findFailureReason,
+  isPersonalMobileSender,
+  rialToTomanDisplay,
+} from '@resid/shared';
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -266,18 +271,73 @@ export const BANK_LABELS_FA: Record<string, string> = {
   keshavarzi: 'بانک کشاورزی',
 };
 
-export const FAILURE_REASON_FA: Record<string, string> = {
-  NO_MATCHING_PENDING_ORDER: 'سفارش در انتظار هم‌مبلغی یافت نشد',
-  UNSUPPORTED_SENDER: 'سرشماره یا پکیج در فهرست سفید بانک نیست',
-  AMOUNT_PARSE_FAILED: 'مبلغ قابل استخراج از متن پیامک پیدا نشد',
-  DEBIT_MESSAGE: 'پیام برداشت از حساب (واریز نیست)',
-  MULTIPLE_CANDIDATES: 'چند سفارش هم‌مبلغ همزمان یافت شد',
-  AMOUNT_MISMATCH: 'مبلغ واریزی با سفارش‌های باز مطابقت ندارد',
-  CARD_NOT_FOUND: 'کارت مقصد متناظر پیدا نشد',
-  MERCHANT_SUSPENDED: 'فروشنده در وضعیت تعلیق قرار دارد',
-};
-
 export function formatFailureReasonFa(reason: string | null | undefined): string {
   if (!reason) return '—';
-  return FAILURE_REASON_FA[reason] ?? reason;
+  const known = findFailureReason(reason);
+  if (known) return known.labelFa;
+  // Older ignored messages hold the operator's note here instead of a code.
+  return /^[A-Z0-9_]+$/.test(reason) ? `نامشخص (${reason})` : reason;
+}
+
+export function formatFailureHintFa(reason: string | null | undefined): string | null {
+  return findFailureReason(reason)?.hintFa ?? null;
+}
+
+export function isSpoofRiskReason(reason: string | null | undefined): boolean {
+  return reason === 'UNTRUSTED_SENDER';
+}
+
+/** A personal number is risky even when its message was rejected for some other reason. */
+export function confirmRiskReason(
+  message: { sender: string; failure_reason: string | null } | null | undefined,
+): string | null {
+  if (!message) return null;
+  return isPersonalMobileSender(message.sender) ? 'UNTRUSTED_SENDER' : message.failure_reason;
+}
+
+export function buildConfirmDescriptionFa(
+  question: string,
+  reason: string | null | undefined,
+): string {
+  if (!isSpoofRiskReason(reason)) return question;
+  return `هشدار: فرستنده این پیام یک شماره شخصی است، نه بانک، و ممکن است پیامک جعلی باشد. تا واریز را در گردش حساب ندیده‌اید تأیید نکنید. ${question}`;
+}
+
+export const TRANSACTION_POLICY_FA: Record<ConfirmationPolicy, string> = {
+  auto: 'تأیید خودکار',
+  manual: 'بررسی دستی',
+  never: 'تأیید نمی‌شود',
+};
+
+export const TRANSACTION_POLICY_BADGE: Record<
+  ConfirmationPolicy,
+  'success' | 'warning' | 'secondary'
+> = {
+  auto: 'success',
+  manual: 'warning',
+  never: 'secondary',
+};
+
+const CONFIRMABLE_ORDER_STATUSES = new Set(['pending', 'cooling', 'expired']);
+
+/** Without a status the API only suggests open orders, so the candidate stays confirmable. */
+export function isConfirmableOrderStatus(status: string | undefined): boolean {
+  return status === undefined || CONFIRMABLE_ORDER_STATUSES.has(status);
+}
+
+/** Preselects only the single exact match; any doubt is left for the operator to decide. */
+export function preselectedOrderId(
+  candidates:
+    | ReadonlyArray<{ id: string; status?: string; amount_diff_rial?: number | null }>
+    | undefined,
+): string {
+  const exact =
+    candidates?.filter((c) => isConfirmableOrderStatus(c.status) && !c.amount_diff_rial) ?? [];
+  return exact.length === 1 && exact[0] ? exact[0].id : '';
+}
+
+export function formatAmountDiffFa(diffRial: number | null | undefined): string | null {
+  if (!diffRial) return null;
+  const sign = diffRial > 0 ? '+' : '-';
+  return `اختلاف: ${sign}${formatRial(Math.abs(diffRial))}`;
 }

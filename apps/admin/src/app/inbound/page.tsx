@@ -18,9 +18,12 @@ import { toast } from 'sonner';
 import { AdminShell } from '@/components/admin-shell';
 import { useMerchantScope } from '@/components/merchant-scope';
 import { PaginationControls } from '@/components/pagination-controls';
+import { FailureNotice, FailureReasonText } from '@/components/transaction-failure';
+import { TransactionKindBadge } from '@/components/transaction-kind-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import {
   Dialog,
@@ -43,13 +46,24 @@ import {
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   BANK_LABELS_FA,
+  buildConfirmDescriptionFa,
   formatFailureReasonFa,
   formatJalaliDateTime,
   formatRial,
   formatToman,
   INBOUND_STATUS_FA,
+  confirmRiskReason,
+  isSpoofRiskReason,
   toPersianDigits,
 } from '@/lib/format';
+
+interface ParsedMessage {
+  amountRial?: number;
+  bankCode?: string;
+  cardLast4?: string;
+  reference?: string;
+  transactionKind?: string;
+}
 
 interface InboundItem {
   id: string;
@@ -59,7 +73,7 @@ interface InboundItem {
   body: string;
   bank_ts: string;
   received_at: string;
-  parsed: { amountRial?: number; bankCode?: string; cardLast4?: string; reference?: string } | null;
+  parsed: ParsedMessage | null;
   match_status: string;
   matched_order_id: string | null;
   failure_reason: string | null;
@@ -73,7 +87,7 @@ interface FixContextResponse {
   body: string;
   match_status: string;
   failure_reason: string | null;
-  parsed: { amountRial?: number; bankCode?: string; cardLast4?: string; reference?: string } | null;
+  parsed: ParsedMessage | null;
   detected_bank: { bank_code: string; bank_name_fa: string } | null;
   bank_catalog: Array<{ bank_code: string; bank_name_fa: string }>;
   candidate_patterns: Array<{
@@ -114,6 +128,7 @@ const STATUS_BADGE: Record<string, 'success' | 'warning' | 'destructive' | 'seco
   unmatched: 'warning',
   invalid: 'destructive',
   ignored: 'secondary',
+  reversed: 'destructive',
   new: 'info',
 };
 
@@ -128,6 +143,7 @@ export default function InboundPage() {
   const [selectedBankCode, setSelectedBankCode] = React.useState('');
   const [selectedPatternId, setSelectedPatternId] = React.useState('');
   const [rawRecord, setRawRecord] = React.useState<RawInboundResponse | null>(null);
+  const [spoofRiskAction, setSpoofRiskAction] = React.useState<{ run: () => void } | null>(null);
 
   const fixContextQuery = useQuery({
     queryKey: ['inbound-fix-context', fixInboundId],
@@ -168,7 +184,7 @@ export default function InboundPage() {
         toast.success(`تطبیق موفق! سفارش ${res.order_id ?? ''} تایید و وب‌هوک ارسال شد`);
         setFixInboundId(null);
       } else {
-        toast.warning(`وضعیت پس از بازپخش: ${INBOUND_STATUS_FA[res.match_status] ?? res.match_status} (${res.failure_reason ?? '—'})`);
+        toast.warning(`وضعیت پس از بازپخش: ${INBOUND_STATUS_FA[res.match_status] ?? res.match_status} (${formatFailureReasonFa(res.failure_reason)})`);
       }
     },
     onError: (err) => toast.error(err.message),
@@ -223,6 +239,15 @@ export default function InboundPage() {
     },
     onError: (err) => toast.error(err.message),
   });
+
+  /** Actions that can end in a paid order ask again when the sender looks spoofed. */
+  const runGuarded = (run: () => void) => {
+    if (isSpoofRiskReason(confirmRiskReason(fixContextQuery.data))) {
+      setSpoofRiskAction({ run });
+      return;
+    }
+    run();
+  };
 
   const handleOpenRawAudit = async (id: string) => {
     try {
@@ -297,6 +322,7 @@ export default function InboundPage() {
                 <option value="unmatched">تطبیق‌نشده</option>
                 <option value="invalid">نامعتبر</option>
                 <option value="ignored">نادیده‌گرفته</option>
+                <option value="reversed">برگشت واریز</option>
               </Select>
             </div>
             <div className="w-44">
@@ -394,6 +420,7 @@ export default function InboundPage() {
                       <Badge dot variant={STATUS_BADGE[item.match_status] ?? 'secondary'}>
                         {INBOUND_STATUS_FA[item.match_status] ?? item.match_status}
                       </Badge>
+                      <TransactionKindBadge kind={item.parsed?.transactionKind} className="ms-1.5" />
                       {item.matched_order_id && (
                         <div className="mt-1.5">
                           <Link
@@ -405,11 +432,7 @@ export default function InboundPage() {
                           </Link>
                         </div>
                       )}
-                      {item.failure_reason && (
-                        <p className="mt-1.5 text-[11px] leading-snug text-muted-foreground">
-                          {formatFailureReasonFa(item.failure_reason)}
-                        </p>
-                      )}
+                      <FailureReasonText reason={item.failure_reason} />
                     </TableCell>
                     <TableCell className="align-top text-xs text-muted-foreground tabular-nums">
                       {formatJalaliDateTime(item.received_at)}
@@ -491,6 +514,7 @@ export default function InboundPage() {
                         بانک تشخیص‌داده‌شده: {fixContextQuery.data.detected_bank.bank_name_fa}
                       </Badge>
                     )}
+                    <TransactionKindBadge kind={fixContextQuery.data.parsed?.transactionKind} />
                     <Badge variant={STATUS_BADGE[fixContextQuery.data.match_status] ?? 'secondary'}>
                       {INBOUND_STATUS_FA[fixContextQuery.data.match_status] ?? fixContextQuery.data.match_status}
                     </Badge>
@@ -499,11 +523,7 @@ export default function InboundPage() {
                 <pre className="whitespace-pre-wrap rounded border bg-background p-2.5 font-sans leading-relaxed">
                   {fixContextQuery.data.body}
                 </pre>
-                {fixContextQuery.data.failure_reason && (
-                  <p dir="ltr" className="font-mono text-[11px] text-destructive">
-                    Reason: {fixContextQuery.data.failure_reason}
-                  </p>
-                )}
+                <FailureNotice reason={fixContextQuery.data.failure_reason} />
               </div>
 
               {/* Section 1: Add unknown sender -> bank & replay */}
@@ -526,13 +546,14 @@ export default function InboundPage() {
                     type="button"
                     size="sm"
                     disabled={addSenderAndReplayMutation.isPending || !selectedBankCode}
-                    onClick={() =>
-                      void addSenderAndReplayMutation.mutateAsync({
+                    onClick={() => {
+                      const params = {
                         inboundId: fixContextQuery.data.inbound_id,
                         bankCode: selectedBankCode,
                         sender: fixContextQuery.data.sender,
-                      })
-                    }
+                      };
+                      runGuarded(() => addSenderAndReplayMutation.mutate(params));
+                    }}
                   >
                     <Plus className="h-3.5 w-3.5" aria-hidden="true" />
                     <span>افزودن فرستنده «{fixContextQuery.data.sender}» به بانک و بازپخش</span>
@@ -595,12 +616,13 @@ export default function InboundPage() {
                               size="sm"
                               variant={exactDiff ? 'default' : 'outline'}
                               disabled={manualConfirmMutation.isPending}
-                              onClick={() =>
-                                void manualConfirmMutation.mutateAsync({
+                              onClick={() => {
+                                const params = {
                                   inboundId: fixContextQuery.data.inbound_id,
                                   orderId: ord.id,
-                                })
-                              }
+                                };
+                                runGuarded(() => manualConfirmMutation.mutate(params));
+                              }}
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
                               <span>تایید دستی با این سفارش</span>
@@ -658,6 +680,23 @@ export default function InboundPage() {
           ) : null}
         </DialogContent>
       </Dialog>
+
+      <ConfirmDialog
+        open={Boolean(spoofRiskAction)}
+        onOpenChange={(open) => {
+          if (!open) setSpoofRiskAction(null);
+        }}
+        title="تأیید پیام با فرستنده مشکوک"
+        description={buildConfirmDescriptionFa(
+          'آیا مطمئن هستید که ادامه می‌دهید؟',
+          confirmRiskReason(fixContextQuery.data),
+        )}
+        confirmLabel="بله، ادامه بده"
+        onConfirm={() => {
+          spoofRiskAction?.run();
+          setSpoofRiskAction(null);
+        }}
+      />
 
       {/* Raw Dispute Export Modal (Workstream E2 - Audited, Read-Only) */}
       <Dialog

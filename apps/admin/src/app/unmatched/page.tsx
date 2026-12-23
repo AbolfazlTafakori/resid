@@ -1,20 +1,15 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  AlertTriangle,
-  Ban,
-  CheckCircle2,
-  Inbox,
-  Keyboard,
-  MessageSquare,
-  Sparkles,
-} from 'lucide-react';
+import { Ban, CheckCircle2, Inbox, Keyboard, MessageSquare } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/admin-shell';
 import { useMerchantScope } from '@/components/merchant-scope';
 import { PaginationControls } from '@/components/pagination-controls';
+import { type CandidateOrder, CandidateOrderPicker } from '@/components/transaction-candidates';
+import { FailureNotice, FailureReasonText } from '@/components/transaction-failure';
+import { TransactionKindBadge } from '@/components/transaction-kind-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -26,25 +21,21 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { VirtualListContainer } from '@/components/ui/virtual-table-wrapper';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
+  buildConfirmDescriptionFa,
   cn,
-  formatFailureReasonFa,
+  preselectedOrderId,
   formatJalaliDateTime,
   formatRelativeTimeFa,
   formatRial,
   formatToman,
   formatTomanParts,
   INBOUND_STATUS_FA,
+  isConfirmableOrderStatus,
+  confirmRiskReason,
+  isSpoofRiskReason,
   normalizeInputDigits,
   toPersianDigits,
 } from '@/lib/format';
-
-interface CandidateOrder {
-  id: string;
-  merchant_order_ref: string;
-  total_amount_rial: number;
-  card_id: string;
-  expires_at: string;
-}
 
 interface UnmatchedItem {
   id: string;
@@ -54,7 +45,13 @@ interface UnmatchedItem {
   body: string;
   bank_ts: string;
   received_at: string;
-  parsed: { amountRial?: number; bankCode?: string; cardLast4?: string; reference?: string } | null;
+  parsed: {
+    amountRial?: number;
+    bankCode?: string;
+    cardLast4?: string;
+    reference?: string;
+    transactionKind?: string;
+  } | null;
   match_status: string;
   failure_reason: string | null;
   candidate_orders?: CandidateOrder[];
@@ -94,12 +91,14 @@ export default function UnmatchedPage() {
       const first = items[0];
       if (first) {
         setSelectedId(first.id);
-        setOrderIdInput(first.candidate_orders?.[0]?.id ?? '');
+        setOrderIdInput(preselectedOrderId(first.candidate_orders));
       }
     }
   }, [items, selectedId]);
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
+  const targetOrder = selected?.candidate_orders?.find((c) => c.id === orderIdInput.trim());
+  const canConfirm = Boolean(orderIdInput.trim()) && isConfirmableOrderStatus(targetOrder?.status);
 
   React.useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
@@ -112,7 +111,7 @@ export default function UnmatchedPage() {
         const next = items[Math.min(items.length - 1, idx < 0 ? 0 : idx + 1)];
         if (next) {
           setSelectedId(next.id);
-          setOrderIdInput(next.candidate_orders?.[0]?.id ?? '');
+          setOrderIdInput(preselectedOrderId(next.candidate_orders));
           setIgnoreReason('');
         }
       } else if (e.key === 'ArrowUp') {
@@ -120,10 +119,10 @@ export default function UnmatchedPage() {
         const prev = items[Math.max(0, idx <= 0 ? 0 : idx - 1)];
         if (prev) {
           setSelectedId(prev.id);
-          setOrderIdInput(prev.candidate_orders?.[0]?.id ?? '');
+          setOrderIdInput(preselectedOrderId(prev.candidate_orders));
           setIgnoreReason('');
         }
-      } else if (e.key === 'Enter' && selected && orderIdInput.trim()) {
+      } else if (e.key === 'Enter' && selected && canConfirm) {
         e.preventDefault();
         setConfirmOpen(true);
       }
@@ -131,7 +130,7 @@ export default function UnmatchedPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [items, selectedId, selected, orderIdInput]);
+  }, [items, selectedId, selected, canConfirm]);
 
   const confirmMutation = useMutation({
     mutationFn: () =>
@@ -288,7 +287,7 @@ export default function UnmatchedPage() {
                       type="button"
                       onClick={() => {
                         setSelectedId(item.id);
-                        setOrderIdInput(item.candidate_orders?.[0]?.id ?? '');
+                        setOrderIdInput(preselectedOrderId(item.candidate_orders));
                         setIgnoreReason('');
                       }}
                       className={cn(
@@ -312,6 +311,10 @@ export default function UnmatchedPage() {
                         </span>
                       </div>
                       <p className="mt-2 line-clamp-2 text-xs text-foreground">{item.body}</p>
+                      <TransactionKindBadge kind={item.parsed?.transactionKind} className="mt-2" />
+                      {isSpoofRiskReason(item.failure_reason) && (
+                        <FailureReasonText reason={item.failure_reason} />
+                      )}
                       <div className="mt-2 flex items-center justify-between text-[11px]">
                         <span className="font-semibold text-primary tabular-nums">
                           {item.parsed?.amountRial ? formatToman(item.parsed.amountRial) : 'مبلغ استخراج نشد'}
@@ -348,6 +351,7 @@ export default function UnmatchedPage() {
                     <div className="flex items-center gap-2">
                       <MessageSquare className="h-4 w-4 text-primary" aria-hidden="true" />
                       <CardTitle>جزئیات پیام بانکی و تطبیق دستی</CardTitle>
+                      <TransactionKindBadge kind={selected.parsed?.transactionKind} />
                     </div>
                     <CopyButton
                       value={selected.id}
@@ -367,19 +371,7 @@ export default function UnmatchedPage() {
                 </CardHeader>
 
                 <CardContent className="space-y-5 pt-5">
-                  {selected.failure_reason && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 p-3.5 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
-                      <div className="flex items-center gap-2">
-                        <AlertTriangle className="h-4 w-4 shrink-0 text-amber-600 dark:text-amber-400" aria-hidden="true" />
-                        <span>
-                          علت عدم تطبیق: <strong>{formatFailureReasonFa(selected.failure_reason)}</strong>
-                        </span>
-                      </div>
-                      <code dir="ltr" className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[10px] dark:bg-white/10">
-                        {selected.failure_reason}
-                      </code>
-                    </div>
-                  )}
+                  <FailureNotice reason={selected.failure_reason} />
 
                   <div className="grid gap-4 md:grid-cols-2">
                     <div>
@@ -425,33 +417,11 @@ export default function UnmatchedPage() {
                     </div>
                   </div>
 
-                  {/* Suggested Candidate Pending Orders */}
-                  {(selected.candidate_orders?.length ?? 0) > 0 && (
-                    <div className="rounded-lg border border-primary/30 bg-accent/30 p-3.5">
-                      <div className="mb-2 flex items-center gap-1.5 text-xs font-semibold text-primary">
-                        <Sparkles className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>سفارش‌های پیشنهادی هم‌مبلغ (در انتظار پرداخت)</span>
-                      </div>
-                      <div className="flex flex-wrap gap-2">
-                        {selected.candidate_orders?.map((cand) => (
-                          <button
-                            key={cand.id}
-                            type="button"
-                            onClick={() => setOrderIdInput(cand.id)}
-                            className={cn(
-                              'flex items-center gap-2 rounded-md border px-3 py-1.5 text-xs transition-colors',
-                              orderIdInput === cand.id
-                                ? 'border-primary bg-primary text-primary-foreground'
-                                : 'border-border bg-card hover:bg-muted',
-                            )}
-                          >
-                            <span dir="ltr" className="font-mono font-semibold">{cand.merchant_order_ref}</span>
-                            <span className="tabular-nums">({formatToman(cand.total_amount_rial)})</span>
-                          </button>
-                        ))}
-                      </div>
-                    </div>
-                  )}
+                  <CandidateOrderPicker
+                    candidates={selected.candidate_orders}
+                    selectedId={orderIdInput}
+                    onSelect={setOrderIdInput}
+                  />
 
                   {/* Confirm Form */}
                   <div className="space-y-3 rounded-lg border p-4">
@@ -467,7 +437,7 @@ export default function UnmatchedPage() {
                       />
                       <Button
                         type="button"
-                        disabled={!orderIdInput.trim() || confirmMutation.isPending}
+                        disabled={!canConfirm || confirmMutation.isPending}
                         onClick={() => setConfirmOpen(true)}
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -516,9 +486,12 @@ export default function UnmatchedPage() {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        destructive={false}
+        destructive={isSpoofRiskReason(confirmRiskReason(selected))}
         title="تایید دستی پرداخت"
-        description={`آیا مطمئن هستید که این پیام بانکی مربوط به سفارش «${orderIdInput.trim()}» است؟ وضعیت سفارش به پرداخت‌شده تغییر کرده و وب‌هوک برای فروشگاه ارسال می‌شود.`}
+        description={buildConfirmDescriptionFa(
+          `آیا مطمئن هستید که این پیام بانکی مربوط به سفارش «${orderIdInput.trim()}» است؟ وضعیت سفارش به پرداخت‌شده تغییر کرده و وب‌هوک برای فروشگاه ارسال می‌شود.`,
+          confirmRiskReason(selected),
+        )}
         confirmLabel="بله، تایید پرداخت"
         loading={confirmMutation.isPending}
         onConfirm={() => void confirmMutation.mutateAsync()}

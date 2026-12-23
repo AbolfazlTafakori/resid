@@ -6,6 +6,9 @@ import * as React from 'react';
 import { toast } from 'sonner';
 import { MerchantShell } from '@/components/merchant-shell';
 import { PaginationControls } from '@/components/pagination-controls';
+import { type CandidateOrder, CandidateOrderPicker } from '@/components/transaction-candidates';
+import { FailureNotice, FailureReasonText } from '@/components/transaction-failure';
+import { TransactionKindBadge } from '@/components/transaction-kind-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -15,11 +18,15 @@ import { Input, Label } from '@/components/ui/input';
 import { Skeleton } from '@/components/ui/skeleton';
 import { merchantBffFetch } from '@/lib/api-client';
 import {
+  buildConfirmDescriptionFa,
   cn,
-  formatFailureReasonFa,
+  preselectedOrderId,
   formatJalaliDateTime,
   formatRial,
   formatToman,
+  isConfirmableOrderStatus,
+  confirmRiskReason,
+  isSpoofRiskReason,
   normalizeInputDigits,
   toPersianDigits,
 } from '@/lib/format';
@@ -30,9 +37,15 @@ interface UnmatchedItem {
   sender: string;
   body: string;
   received_at: string;
-  parsed: { amountRial?: number; bankCode?: string; cardLast4?: string; reference?: string } | null;
+  parsed: {
+    amountRial?: number;
+    bankCode?: string;
+    cardLast4?: string;
+    reference?: string;
+    transactionKind?: string;
+  } | null;
   failure_reason: string | null;
-  candidate_orders?: Array<{ id: string; merchant_order_ref: string; total_amount_rial: number }>;
+  candidate_orders?: CandidateOrder[];
 }
 
 interface PaidReviewOrder {
@@ -72,12 +85,14 @@ export default function MerchantUnmatchedPage() {
       const first = items[0];
       if (first) {
         setSelectedId(first.id);
-        setOrderIdInput(first.candidate_orders?.[0]?.id ?? '');
+        setOrderIdInput(preselectedOrderId(first.candidate_orders));
       }
     }
   }, [items, selectedId]);
 
   const selected = items.find((i) => i.id === selectedId) ?? null;
+  const targetOrder = selected?.candidate_orders?.find((c) => c.id === orderIdInput.trim());
+  const canConfirm = Boolean(orderIdInput.trim()) && isConfirmableOrderStatus(targetOrder?.status);
 
   const confirmMutation = useMutation({
     mutationFn: () =>
@@ -197,7 +212,7 @@ export default function MerchantUnmatchedPage() {
                   type="button"
                   onClick={() => {
                     setSelectedId(item.id);
-                    setOrderIdInput(item.candidate_orders?.[0]?.id ?? '');
+                    setOrderIdInput(preselectedOrderId(item.candidate_orders));
                   }}
                   className={cn(
                     'w-full rounded-xl border p-3.5 text-right text-xs transition-all',
@@ -213,6 +228,10 @@ export default function MerchantUnmatchedPage() {
                     </span>
                   </div>
                   <p className="mt-1 line-clamp-2 text-muted-foreground">{item.body}</p>
+                  <TransactionKindBadge kind={item.parsed?.transactionKind} className="mt-2" />
+                  {isSpoofRiskReason(item.failure_reason) && (
+                    <FailureReasonText reason={item.failure_reason} />
+                  )}
                 </button>
               ))}
               <PaginationControls
@@ -228,14 +247,8 @@ export default function MerchantUnmatchedPage() {
             <CardContent className="space-y-4 pt-5 text-xs">
               {selected ? (
                 <>
-                  {selected.failure_reason && (
-                    <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300/80 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
-                      <span>{formatFailureReasonFa(selected.failure_reason)}</span>
-                      <code dir="ltr" className="rounded bg-black/5 px-1.5 py-0.5 font-mono text-[10px] dark:bg-white/10">
-                        {selected.failure_reason}
-                      </code>
-                    </div>
-                  )}
+                  <TransactionKindBadge kind={selected.parsed?.transactionKind} />
+                  <FailureNotice reason={selected.failure_reason} />
                   <pre className="whitespace-pre-wrap rounded-xl border border-border/75 bg-muted/40 p-3.5 font-sans leading-relaxed">
                     {selected.body}
                   </pre>
@@ -244,21 +257,11 @@ export default function MerchantUnmatchedPage() {
                       مبلغ: {formatToman(selected.parsed.amountRial)} ({formatRial(selected.parsed.amountRial)})
                     </div>
                   )}
-                  {(selected.candidate_orders?.length ?? 0) > 0 && (
-                    <div className="flex flex-wrap gap-2">
-                      {selected.candidate_orders?.map((c) => (
-                        <Button
-                          key={c.id}
-                          type="button"
-                          size="sm"
-                          variant={orderIdInput === c.id ? 'default' : 'outline'}
-                          onClick={() => setOrderIdInput(c.id)}
-                        >
-                          {c.merchant_order_ref} ({formatToman(c.total_amount_rial)})
-                        </Button>
-                      ))}
-                    </div>
-                  )}
+                  <CandidateOrderPicker
+                    candidates={selected.candidate_orders}
+                    selectedId={orderIdInput}
+                    onSelect={setOrderIdInput}
+                  />
                   <div className="space-y-2 rounded-lg border p-3">
                     <Label htmlFor="m-unm-oid">شناسه سفارش مقصد (Order UUID)</Label>
                     <div className="flex flex-wrap gap-2">
@@ -271,7 +274,7 @@ export default function MerchantUnmatchedPage() {
                       />
                       <Button
                         type="button"
-                        disabled={!orderIdInput.trim() || confirmMutation.isPending}
+                        disabled={!canConfirm || confirmMutation.isPending}
                         onClick={() => setConfirmOpen(true)}
                       >
                         <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
@@ -308,9 +311,12 @@ export default function MerchantUnmatchedPage() {
       <ConfirmDialog
         open={confirmOpen}
         onOpenChange={setConfirmOpen}
-        destructive={false}
+        destructive={isSpoofRiskReason(confirmRiskReason(selected))}
         title="تایید دستی تطبیق پرداخت"
-        description={`آیا این پیام بانکی مربوط به سفارش ${orderIdInput.trim()} است؟`}
+        description={buildConfirmDescriptionFa(
+          `آیا این پیام بانکی مربوط به سفارش ${orderIdInput.trim()} است؟`,
+          confirmRiskReason(selected),
+        )}
         confirmLabel="بله، تایید شود"
         loading={confirmMutation.isPending}
         onConfirm={() => void confirmMutation.mutateAsync()}

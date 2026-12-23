@@ -6,6 +6,8 @@ import * as React from 'react';
 import { toast } from 'sonner';
 import { MerchantShell } from '@/components/merchant-shell';
 import { PaginationControls } from '@/components/pagination-controls';
+import { FailureReasonText } from '@/components/transaction-failure';
+import { TransactionKindBadge } from '@/components/transaction-kind-badge';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -33,7 +35,13 @@ interface InboundItem {
   sender: string;
   body_preview?: string;
   body?: string;
-  parsed?: { amountRial?: number; bankCode?: string; cardLast4?: string; reference?: string } | null;
+  parsed?: {
+    amountRial?: number;
+    bankCode?: string;
+    cardLast4?: string;
+    reference?: string;
+    transactionKind?: string;
+  } | null;
   match_status: string;
   failure_reason?: string | null;
   received_at: string;
@@ -304,11 +312,13 @@ export default function MerchantInboundPage() {
                           {formatToman(msg.parsed.amountRial)}
                         </span>
                       )}
+                      <TransactionKindBadge kind={msg.parsed?.transactionKind} className="ms-2" />
                     </TableCell>
                     <TableCell>
                       <Badge variant={msg.match_status === 'matched' ? 'success' : 'warning'}>
                         {INBOUND_STATUS_FA[msg.match_status] ?? msg.match_status}
                       </Badge>
+                      <FailureReasonText reason={msg.failure_reason} />
                     </TableCell>
                     <TableCell className="text-xs text-muted-foreground tabular-nums">
                       {formatJalaliDateTime(msg.received_at)}

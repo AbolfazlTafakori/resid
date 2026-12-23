@@ -1,5 +1,6 @@
 'use client';
 
+import { isPersonalMobileSender } from '@resid/shared';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Ban, CheckCircle2, ListChecks } from 'lucide-react';
 import * as React from 'react';
@@ -8,6 +9,7 @@ import { AdminShell } from '@/components/admin-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Select } from '@/components/ui/input';
 import { TableSkeleton } from '@/components/ui/skeleton';
@@ -20,7 +22,7 @@ import {
   TableRow,
 } from '@/components/ui/table';
 import { bffFetch } from '@/lib/api-client';
-import { BANK_LABELS_FA, formatJalaliDateTime } from '@/lib/format';
+import { BANK_LABELS_FA, buildConfirmDescriptionFa, formatJalaliDateTime } from '@/lib/format';
 
 interface ProposalItem {
   id: string;
@@ -45,6 +47,7 @@ export default function SenderProposalsPage() {
   const qc = useQueryClient();
   const [status, setStatus] = React.useState('pending');
   const [notes, setNotes] = React.useState<Record<string, string>>({});
+  const [riskyApproval, setRiskyApproval] = React.useState<ProposalItem | null>(null);
 
   const query = useQuery({
     queryKey: ['sender-proposals', status],
@@ -72,6 +75,8 @@ export default function SenderProposalsPage() {
   });
 
   const items = query.data?.items ?? [];
+  const approve = (p: ProposalItem) =>
+    reviewMutation.mutate({ id: p.id, action: 'approve', note: notes[p.id] });
 
   return (
     <AdminShell
@@ -155,11 +160,7 @@ export default function SenderProposalsPage() {
                               size="sm"
                               disabled={reviewMutation.isPending}
                               onClick={() =>
-                                reviewMutation.mutate({
-                                  id: p.id,
-                                  action: 'approve',
-                                  note: notes[p.id],
-                                })
+                                isPersonalMobileSender(p.sender) ? setRiskyApproval(p) : approve(p)
                               }
                             >
                               <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
@@ -196,6 +197,23 @@ export default function SenderProposalsPage() {
           )}
         </CardContent>
       </Card>
+
+      <ConfirmDialog
+        open={Boolean(riskyApproval)}
+        onOpenChange={(open) => {
+          if (!open) setRiskyApproval(null);
+        }}
+        title="ثبت شماره شخصی به‌عنوان بانک"
+        description={buildConfirmDescriptionFa(
+          'پس از ثبت، واریزهای اعلام‌شده از این شماره خودکار تأیید می‌شوند. ادامه می‌دهید؟',
+          'UNTRUSTED_SENDER',
+        )}
+        confirmLabel="بله، ثبت شود"
+        onConfirm={() => {
+          if (riskyApproval) approve(riskyApproval);
+          setRiskyApproval(null);
+        }}
+      />
     </AdminShell>
   );
 }
