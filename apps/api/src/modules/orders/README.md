@@ -16,5 +16,7 @@ Implements unique-amount payment order reservation, lookup, cancellation, and co
 ## Reserve Algorithm
 - `code_max` = 9,990 Rial (999 Toman) below 10,000,000 Rial, 99,990 Rial (9,999 Toman) from there up; near the 150,000,000 Rial card-to-card cap it shrinks so the total still fits
 - Up to 10 random attempts, then the codes still free, using `ON CONFLICT (merchant_id, card_id, total_amount_rial) WHERE status IN ('pending', 'cooling') DO NOTHING`.
-- Throws `AMOUNT_RANGE_EXHAUSTED` when no code is free or `DUPLICATE_ORDER_REF` on duplicate reference.
+- Without a `card_id`, the merchant's active cards take turns, one order each. A full card is skipped for the next one.
+- An amount stays taken for the cooldown (45m) after its order was paid or cancelled. Only when every card is full can it be reused after 15m.
+- Throws `AMOUNT_RANGE_EXHAUSTED` when no code is free on any card or `DUPLICATE_ORDER_REF` on duplicate reference.
 - `expires_at = now + 15m`, `cooldown_until = now + 45m`.

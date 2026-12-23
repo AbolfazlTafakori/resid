@@ -438,14 +438,18 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
   });
 
   /** Keeps every Toman-aligned code of a small order busy from `firstStep` (in Tomans) up. */
-  async function holdCodes(baseRial: number, firstStep: number): Promise<() => Promise<void>> {
-    const refPrefix = `HELD-${baseRial}-`;
+  async function holdCodes(
+    baseRial: number,
+    firstStep: number,
+    cardId = seeded.cardId,
+  ): Promise<() => Promise<void>> {
+    const refPrefix = `HELD-${cardId}-${baseRial}-`;
     const past = new Date(Date.now() - 60_000);
     const rows = Array.from({ length: 999 - firstStep + 1 }, (_, idx) => {
       const code = (firstStep + idx) * 10;
       return {
         merchantId: seeded.merchantId,
-        cardId: seeded.cardId,
+        cardId,
         merchantOrderRef: `${refPrefix}${code}`,
         baseAmountRial: BigInt(baseRial),
         code,
@@ -1187,17 +1191,55 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     });
 
     // The phone has relayed this bank's SMS, so new orders are spread over its cards too.
-    const used = new Set<string>();
-    for (let i = 0; i < 12; i++) {
-      const res = await merchantPost('/v1/orders', {
-        merchant_order_ref: `SPREAD-${i}`,
-        base_amount_rial: 4_000_000,
-      });
-      const { order_id } = (await res.json()) as { order_id: string };
-      const [row] = await drizzle.db.select().from(orders).where(eq(orders.id, order_id));
-      if (row) used.add(row.cardId);
-    }
-    for (const card of inserted) expect(used).toContain(card.id);
+    const cardIds = [seeded.cardId, ...inserted.map((card) => card.id)];
+    const ordersPerCard = async (refPrefix: string, baseRial: number, count: number) => {
+      const responses = await Promise.all(
+        Array.from({ length: count }, (_, i) =>
+          merchantPost('/v1/orders', {
+            merchant_order_ref: `${refPrefix}-${i}`,
+            base_amount_rial: baseRial,
+          }),
+        ),
+      );
+      expect(responses.map((res) => res.status)).toEqual(Array(count).fill(201));
+      const rows = await drizzle.db
+        .select()
+        .from(orders)
+        .where(like(orders.merchantOrderRef, `${refPrefix}-%`));
+      return cardIds.map((id) => rows.filter((row) => row.cardId === id).length);
+    };
+
+    // Even orders placed at the same moment take turns: every card gets exactly the same number.
+    expect(await ordersPerCard('SPREAD-TURN', 4_000_000, 3 * cardIds.length)).toEqual(
+      cardIds.map(() => 3),
+    );
+
+    // A full card is skipped instead of failing the order.
+    const releaseFirst = await holdCodes(4_500_000, 1, cardIds[0]);
+    const withFullCard = await ordersPerCard('SPREAD-FULL', 4_500_000, 2 * cardIds.length);
+    expect(withFullCard[0]).toBe(0);
+    expect(withFullCard.slice(1).every((count) => count >= 2)).toBe(true);
+
+    // With every card full, an amount paid over 15 minutes ago is reused, a newer one is not.
+    const releaseOthers = await Promise.all(cardIds.slice(1).map((id) => holdCodes(4_500_000, 1, id)));
+    const markPaid = (code: number, minutesAgo: number) =>
+      drizzle.db
+        .update(orders)
+        .set({ status: 'paid', paidAt: new Date(Date.now() - minutesAgo * 60_000) })
+        .where(eq(orders.merchantOrderRef, `HELD-${cardIds[0]}-4500000-${code}`));
+    await markPaid(500, 10);
+    await markPaid(700, 20);
+    const reuse = await merchantPost('/v1/orders', {
+      merchant_order_ref: 'SPREAD-REUSE',
+      base_amount_rial: 4_500_000,
+    });
+    expect(await reuse.json()).toMatchObject({ total_amount_rial: 4_500_700 });
+    const exhausted = await merchantPost('/v1/orders', {
+      merchant_order_ref: 'SPREAD-NONE',
+      base_amount_rial: 4_500_000,
+    });
+    expect(exhausted.status).toBe(409);
+    await Promise.all([releaseFirst(), ...releaseOthers.map((release) => release())]);
     await drizzle.db
       .update(orders)
       .set({ status: 'cancelled' })

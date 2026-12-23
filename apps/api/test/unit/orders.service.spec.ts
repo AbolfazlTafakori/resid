@@ -40,9 +40,9 @@ function createOrdersService(repoOverrides: Partial<OrdersRepository> = {}) {
   const repo = {
     findMerchantPlanFeeAndBounds: vi.fn().mockResolvedValue(null),
     findActiveCard: vi.fn<OrdersRepository['findActiveCard']>().mockResolvedValue(sampleCard),
-    findLeastLoadedActiveCard: vi
-      .fn<OrdersRepository['findLeastLoadedActiveCard']>()
-      .mockResolvedValue(sampleCard),
+    findPayableCards: vi
+      .fn<OrdersRepository['findPayableCards']>()
+      .mockResolvedValue([sampleCard]),
     findByMerchantRef: vi.fn<OrdersRepository['findByMerchantRef']>().mockResolvedValue(null),
     tryInsertReservation: vi.fn<TryInsertFn>(),
     ...repoOverrides,

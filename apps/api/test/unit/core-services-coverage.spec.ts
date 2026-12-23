@@ -147,7 +147,7 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
 
     const repo = {
       findActiveCard: vi.fn(async () => activeCard),
-      findLeastLoadedActiveCard: vi.fn(async () => activeCard),
+      findPayableCards: vi.fn(async () => (activeCard ? [activeCard] : [])),
       findByMerchantRef: vi.fn(async () => dupRefOrder),
       tryInsertReservation: vi.fn(async () => orderPending),
       findByIdScoped: vi.fn(async (id: string) =>

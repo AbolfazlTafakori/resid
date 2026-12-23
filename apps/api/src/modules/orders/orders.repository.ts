@@ -131,23 +131,19 @@ export class OrdersRepository {
   }
 
   /**
-   * Picks a random active card among those with the fewest open orders, so traffic spreads evenly
-   * and every card keeps the most free unique amounts. Cards watched by an online phone come first,
-   * because a payment to an unwatched card is never seen.
+   * Cards that can take a new order, in a fixed order. Cards no online phone watches are left out
+   * while there is a watched one, because a payment to an unwatched card is never seen.
    */
-  async findLeastLoadedActiveCard(merchantId: string) {
-    const openCount = sql<number>`COUNT(${orders.id}) FILTER (WHERE ${orders.status} IN ('pending', 'cooling'))`;
+  async findPayableCards(merchantId: string) {
     const rows = await this.drizzle.db
-      .select({ card: cards, openCount })
+      .select({ card: cards, watched: sql<boolean>`${this.isWatchedByOnlinePhone()}` })
       .from(cards)
-      .leftJoin(orders, eq(orders.cardId, cards.id))
       .where(
         and(eq(cards.merchantId, merchantId), eq(cards.status, 'active'), isNull(cards.deletedAt)),
       )
-      .groupBy(cards.id)
-      .orderBy(desc(this.isWatchedByOnlinePhone()), asc(openCount), sql`random()`)
-      .limit(1);
-    return rows[0]?.card ?? null;
+      .orderBy(asc(cards.createdAt), asc(cards.id));
+    const watched = rows.filter((row) => row.watched);
+    return (watched.length > 0 ? watched : rows).map((row) => row.card);
   }
 
   async findByMerchantRef(merchantId: string, merchantOrderRef: string) {

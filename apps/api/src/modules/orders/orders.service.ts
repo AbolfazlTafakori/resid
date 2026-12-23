@@ -65,6 +65,8 @@ interface ReservationRequest {
   randomIntFn: (min: number, maxExclusive: number) => number;
 }
 
+type ReservationCard = Awaited<ReturnType<OrdersRepository['findPayableCards']>>[number];
+
 function serializeOrder(
   order: {
     id: string;
@@ -148,13 +150,27 @@ export class OrdersService {
     return parsed.response;
   }
 
-  private async resolveCardAndAssertUniqueRef(merchantId: string, input: CreateOrderInput) {
-    // When the caller pins a card, honour it; otherwise auto-distribute across the merchant's
-    // active cards by picking the least-loaded one so festival-scale traffic spreads automatically.
-    const card = input.card_id
-      ? await this.repo.findActiveCard(merchantId, input.card_id)
-      : await this.repo.findLeastLoadedActiveCard(merchantId);
-    if (!card) {
+  /** The merchant's cards, starting with the one whose turn it is and followed by the others. */
+  private async rotateCards(merchantId: string): Promise<ReservationCard[]> {
+    const payable = await this.repo.findPayableCards(merchantId);
+    if (payable.length < 2) return payable;
+    const turn = await this.redis
+      .nextCardTurn(merchantId)
+      .catch(() => crypto.randomInt(payable.length));
+    const start = turn % payable.length;
+    return [...payable.slice(start), ...payable.slice(0, start)];
+  }
+
+  private async resolveCardsAndAssertUniqueRef(
+    merchantId: string,
+    input: CreateOrderInput,
+  ): Promise<ReservationCard[]> {
+    // A card the caller pinned is the only candidate.
+    const pinned = input.card_id ? await this.repo.findActiveCard(merchantId, input.card_id) : null;
+    const candidates = input.card_id
+      ? [pinned].filter((card) => card !== null)
+      : await this.rotateCards(merchantId);
+    if (candidates.length === 0) {
       throw new AppProblemException({
         status: HttpStatus.NOT_FOUND,
         code: ERROR_CODES.NOT_FOUND,
@@ -171,7 +187,7 @@ export class OrdersService {
         detail: `Order reference "${input.merchant_order_ref}" already exists`,
       });
     }
-    return card;
+    return candidates;
   }
 
   private async tryReserveCode(request: ReservationRequest, code: number, now: Date) {
@@ -225,8 +241,7 @@ export class OrdersService {
     return null;
   }
 
-  private async allocateUniqueOrderRow(request: ReservationRequest) {
-    const now = new Date();
+  private async reserveOnCard(request: ReservationRequest, now: Date) {
     // Random picks are cheapest; a crowded range falls back to reading which codes are left.
     const maxRandomAttempts = 10;
     for (let attempt = 0; attempt < maxRandomAttempts; attempt++) {
@@ -234,14 +249,39 @@ export class OrdersService {
       const inserted = await this.tryReserveCode(request, code, now);
       if (inserted) return inserted;
     }
-    const inserted = await this.reserveFromFreeCodes(request, now);
-    if (inserted) return inserted;
+    return this.reserveFromFreeCodes(request, now);
+  }
+
+  /**
+   * Tries every candidate card. Only when all of them are full are amounts of closed orders given
+   * out early, and never before a repeated deposit for them could still arrive.
+   */
+  private async allocateUniqueOrderRow(
+    request: Omit<ReservationRequest, 'cardId'>,
+    candidates: ReservationCard[],
+  ) {
+    const now = new Date();
+    for (const card of candidates) {
+      const row = await this.reserveOnCard({ ...request, cardId: card.id }, now);
+      if (row) return { row, card };
+    }
+
+    const shortestReuseMs = DUPLICATE_DEPOSIT_WINDOW_MINUTES * 60_000;
+    if (request.reuseWindowMs > shortestReuseMs) {
+      for (const card of candidates) {
+        const row = await this.reserveFromFreeCodes(
+          { ...request, cardId: card.id, reuseWindowMs: shortestReuseMs },
+          now,
+        );
+        if (row) return { row, card };
+      }
+    }
 
     throw new AppProblemException({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.AMOUNT_RANGE_EXHAUSTED,
       title: 'Amount Range Exhausted',
-      detail: 'No unique payment amount is free for this base amount on the card',
+      detail: 'No unique payment amount is free for this base amount on any card',
     });
   }
 
@@ -275,22 +315,24 @@ export class OrdersService {
 
     const baseBig = toRial(input.base_amount_rial);
     const feePercent = await this.assertPlanOrderBounds(merchant.merchantId, baseBig);
-    const card = await this.resolveCardAndAssertUniqueRef(merchant.merchantId, input);
+    const candidates = await this.resolveCardsAndAssertUniqueRef(merchant.merchantId, input);
     const ttlMinutes = merchant.settings.orderTtlMinutes ?? ORDER_TTL_MINUTES;
     const ttlMs = ttlSecondsOverride ? ttlSecondsOverride * 1000 : ttlMinutes * 60_000;
     const cooldownMinutes = merchant.settings.cooldownMinutes ?? ORDER_COOLDOWN_MINUTES;
     const cooldownMs = Math.max(ttlMs, cooldownMinutes * 60_000);
-    const reservedRow = await this.allocateUniqueOrderRow({
-      merchantId: merchant.merchantId,
-      cardId: card.id,
-      input,
-      baseBig,
-      feePercent,
-      ttlMs,
-      cooldownMs,
-      reuseWindowMs: Math.max(cooldownMinutes, DUPLICATE_DEPOSIT_WINDOW_MINUTES) * 60_000,
-      randomIntFn,
-    });
+    const { row: reservedRow, card } = await this.allocateUniqueOrderRow(
+      {
+        merchantId: merchant.merchantId,
+        input,
+        baseBig,
+        feePercent,
+        ttlMs,
+        cooldownMs,
+        reuseWindowMs: Math.max(cooldownMinutes, DUPLICATE_DEPOSIT_WINDOW_MINUTES) * 60_000,
+        randomIntFn,
+      },
+      candidates,
+    );
 
     patchRequestContext({ orderId: reservedRow.id });
     this.effects.recordOrderReserved(merchant.merchantId);
