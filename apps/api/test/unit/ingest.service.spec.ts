@@ -7,6 +7,15 @@ import type { AuditService } from '../../src/modules/audit/audit.service';
 import type { BankPatternsService } from '../../src/modules/bank-patterns/bank-patterns.service';
 import type { DbTx, IngestRepository } from '../../src/modules/ingest/ingest.repository';
 import { IngestService } from '../../src/modules/ingest/ingest.service';
+import { isSameDeposit, isOnSameCard } from '../../src/modules/ingest/duplicate-deposit';
+import { explainOrder, explainUnmatched } from '../../src/modules/ingest/explain-unmatched';
+import {
+  effectiveBankTime,
+  isUntrustedSender,
+  requiresManualReview,
+  selectCandidates,
+} from '../../src/modules/ingest/match-decision';
+import { canonicalSender } from '../../src/modules/ingest/sender-identity';
 import { OrderEffectsService } from '../../src/worker/order-effects.service';
 import type { QueueService } from '../../src/worker/queue.service';
 
@@ -50,6 +59,10 @@ function makeIngestService(overrides: {
   reverseLinkedPaymentLinkInTx?: IngestRepository['reverseLinkedPaymentLinkInTx'];
   parseInbound?: BankPatternsService['parseInbound'];
   parseReversal?: BankPatternsService['parseReversal'];
+  isRegisteredSender?: BankPatternsService['isRegisteredSender'];
+  findCardIdByLast4?: IngestRepository['findCardIdByLast4'];
+  findMatchedDeposits?: IngestRepository['findMatchedDeposits'];
+  findOrdersForExplanation?: IngestRepository['findOrdersForExplanation'];
 }) {
   const repo = {
     runInTransaction: vi
@@ -62,6 +75,10 @@ function makeIngestService(overrides: {
         matchStatus: 'new',
       }),
     findByDedupeHash: overrides.findByDedupeHash ?? vi.fn(),
+    lockDepositKey: vi.fn().mockResolvedValue(undefined),
+    findCardIdByLast4: overrides.findCardIdByLast4 ?? vi.fn().mockResolvedValue(null),
+    findMatchedDeposits: overrides.findMatchedDeposits ?? vi.fn().mockResolvedValue([]),
+    findOrdersForExplanation: overrides.findOrdersForExplanation ?? vi.fn().mockResolvedValue([]),
     lockCandidateOrders: overrides.lockCandidateOrders ?? vi.fn().mockResolvedValue([]),
     markOrderPaid: overrides.markOrderPaid ?? vi.fn().mockResolvedValue({ id: 'ord-1' }),
     updateInboundStatus: overrides.updateInboundStatus ?? vi.fn().mockResolvedValue(undefined),
@@ -89,6 +106,7 @@ function makeIngestService(overrides: {
     detectBankHintFromBody: vi.fn().mockReturnValue({ bank_code: 'melli', bank_name_fa: 'بانک ملی ایران' }),
     findPatternsForBank: vi.fn().mockResolvedValue([]),
     getBankCatalogSummary: vi.fn().mockReturnValue([{ bank_code: 'melli', bank_name_fa: 'بانک ملی ایران' }]),
+    isRegisteredSender: overrides.isRegisteredSender ?? vi.fn().mockReturnValue(false),
   } as unknown as BankPatternsService;
 
   const queue = {
@@ -165,6 +183,8 @@ describe('IngestService Match Algorithm', () => {
       inbound_id: 'inb-1',
       match_status: 'matched',
       order_id: 'ord-1',
+      failure_reason: null,
+      transaction_kind: null,
     });
     expect(markOrderPaid).toHaveBeenCalledTimes(1);
     expect(queue.enqueueWebhookDelivery).toHaveBeenCalledWith('del-1');
@@ -248,6 +268,8 @@ describe('IngestService Match Algorithm', () => {
       inbound_id: 'inb-existing',
       match_status: 'matched',
       order_id: 'ord-existing',
+      failure_reason: null,
+      transaction_kind: null,
     });
     expect(repo.lockCandidateOrders).not.toHaveBeenCalled();
     expect(queue.enqueueWebhookDelivery).not.toHaveBeenCalled();
@@ -466,5 +488,251 @@ describe('IngestService Match Algorithm', () => {
         ip: '10.0.0.2',
       }),
     );
+  });
+
+  const openOrder = {
+    id: 'ord-1',
+    merchantId: 'merch-1',
+    cardId: 'card-1',
+    merchantOrderRef: 'INV-1',
+    baseAmountRial: 10000n,
+    code: 45,
+    totalAmountRial: 10045n,
+    status: 'pending',
+    expiresAt: new Date(Date.now() + 600_000),
+  };
+  const priorDeposit = {
+    orderId: 'ord-paid',
+    cardId: 'card-1',
+    deviceId: 'dev-id-1',
+    source: 'notification' as const,
+    body: 'واریز 10,045 ریال',
+    reference: null,
+  };
+
+  it('ignores the second report of a matched deposit without alerting or paying', async () => {
+    const markOrderPaid = vi.fn();
+    const updateInboundStatus = vi.fn().mockResolvedValue(undefined);
+    const { service, queue } = makeIngestService({
+      findMatchedDeposits: vi.fn().mockResolvedValue([priorDeposit]),
+      lockCandidateOrders: vi.fn().mockResolvedValue([openOrder]),
+      markOrderPaid,
+      updateInboundStatus,
+    });
+
+    const res = await service.ingestMessage(deviceCtx, baseInput);
+
+    expect(res).toMatchObject({
+      match: false,
+      match_status: 'ignored',
+      order_id: 'ord-paid',
+      failure_reason: 'DUPLICATE_NOTIFICATION',
+    });
+    expect(markOrderPaid).not.toHaveBeenCalled();
+    expect(queue.enqueueAdminNotification).not.toHaveBeenCalled();
+  });
+
+  it('flags a second identical-source transfer with no open order as a double payment', async () => {
+    const { service } = makeIngestService({
+      findMatchedDeposits: vi
+        .fn()
+        .mockResolvedValue([{ ...priorDeposit, source: 'sms', body: 'another text' }]),
+    });
+
+    const res = await service.ingestMessage(deviceCtx, baseInput);
+
+    expect(res).toMatchObject({
+      match_status: 'unmatched',
+      failure_reason: 'POSSIBLE_DOUBLE_PAYMENT',
+    });
+  });
+
+  it('never auto-confirms a deposit texted from an unregistered mobile number', async () => {
+    const markOrderPaid = vi.fn();
+    const updateInboundStatus = vi.fn().mockResolvedValue(undefined);
+    const { service } = makeIngestService({
+      lockCandidateOrders: vi.fn().mockResolvedValue([openOrder]),
+      markOrderPaid,
+      updateInboundStatus,
+    });
+
+    const res = await service.ingestMessage(deviceCtx, { ...baseInput, sender: '+989121234567' });
+
+    expect(res.failure_reason).toBe('UNTRUSTED_SENDER');
+    expect(markOrderPaid).not.toHaveBeenCalled();
+    expect(updateInboundStatus).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ parsed: parsedOk.parsed }),
+    );
+  });
+
+  it('does not let a personal-number message reverse a paid order', async () => {
+    const markOrderReversed = vi.fn();
+    const { service } = makeIngestService({
+      parseInbound: vi.fn().mockResolvedValue({ ok: false, reason: 'REVERSAL_OR_FAILED_MESSAGE' }),
+      parseReversal: vi.fn().mockResolvedValue({ ok: true, amountRial: 10045, bankCode: 'melli' }),
+      lockReversiblePaidOrder: vi.fn().mockResolvedValue(openOrder),
+      markOrderReversed,
+    });
+
+    const res = await service.ingestMessage(deviceCtx, { ...baseInput, sender: '09121234567' });
+
+    expect(res).toMatchObject({ match_status: 'invalid', failure_reason: 'UNTRUSTED_SENDER' });
+    expect(markOrderReversed).not.toHaveBeenCalled();
+  });
+
+  it('leaves a manual-policy transaction kind for a human', async () => {
+    const markOrderPaid = vi.fn();
+    const { service } = makeIngestService({
+      parseInbound: vi.fn().mockResolvedValue({
+        ok: true,
+        parsed: { ...parsedOk.parsed, transactionKind: 'interest' },
+      }),
+      lockCandidateOrders: vi.fn().mockResolvedValue([openOrder]),
+      markOrderPaid,
+    });
+
+    const res = await service.ingestMessage(deviceCtx, baseInput);
+
+    expect(res).toMatchObject({
+      failure_reason: 'MANUAL_REVIEW_KIND',
+      transaction_kind: 'interest',
+    });
+    expect(markOrderPaid).not.toHaveBeenCalled();
+  });
+
+  it('confirms a cooling order relayed late but paid before expiry', async () => {
+    const markOrderPaid = vi.fn().mockResolvedValue({ id: 'ord-1' });
+    const { service } = makeIngestService({
+      lockCandidateOrders: vi
+        .fn()
+        .mockResolvedValue([
+          { ...openOrder, status: 'cooling', expiresAt: new Date(Date.now() - 60_000) },
+        ]),
+      markOrderPaid,
+    });
+
+    const res = await service.ingestMessage(deviceCtx, {
+      ...baseInput,
+      bank_ts: new Date(Date.now() - 120_000).toISOString(),
+    });
+
+    expect(res.match).toBe(true);
+    expect(markOrderPaid).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ fromStatus: 'cooling' }),
+    );
+  });
+
+  it('matches with the receipt time when the SMSC clock runs ahead', async () => {
+    const lockCandidateOrders = vi
+      .fn<IngestRepository['lockCandidateOrders']>()
+      .mockResolvedValue([]);
+    const { service } = makeIngestService({ lockCandidateOrders });
+    const before = Date.now();
+
+    await service.ingestMessage(deviceCtx, {
+      ...baseInput,
+      bank_ts: new Date(before + 3_600_000).toISOString(),
+    });
+
+    const paymentTimeIso = lockCandidateOrders.mock.calls[0]?.[1].paymentTimeIso ?? '';
+    expect(Date.parse(paymentTimeIso)).toBeLessThanOrEqual(Date.now());
+    expect(Date.parse(paymentTimeIso)).toBeGreaterThanOrEqual(before);
+  });
+
+  it('returns a reversed inbound unchanged on replay', async () => {
+    const { service, bankPatterns } = makeIngestService({
+      lockInboundById: vi.fn().mockResolvedValue({
+        id: 'inb-rev',
+        merchantId: 'merch-1',
+        matchStatus: 'reversed',
+        matchedOrderId: 'ord-1',
+        parsed: null,
+      }),
+    });
+
+    const res = await service.replayInbound(adminCtx, 'inb-rev', '127.0.0.1');
+
+    expect(res).toMatchObject({ replayed: false, match_status: 'reversed', order_id: 'ord-1' });
+    expect(bankPatterns.parseInbound).not.toHaveBeenCalled();
+  });
+});
+
+describe('matching decision helpers', () => {
+  const sms = { source: 'sms' as const, body: 'واریز 10,045' };
+  const now = new Date('2026-12-06T12:00:00Z');
+  const minutes = (value: number) => new Date(now.getTime() + value * 60_000);
+
+  it('recognises a second report of one deposit', () => {
+    expect(isSameDeposit(sms, { ...sms, source: 'notification' })).toBe(true);
+    expect(isSameDeposit({ ...sms, reference: '7' }, { ...sms, body: 'x', reference: '7' })).toBe(true);
+    expect(isSameDeposit(sms, sms)).toBe(false);
+    expect(isSameDeposit(sms, { ...sms, body: 'other' })).toBe(false);
+    const withBalance = { source: 'sms' as const, body: 'واریز 10,045\nمانده: 90,000' };
+    expect(isSameDeposit(withBalance, { ...withBalance, body: 'واریز  10,045 مانده: ۹۰,۰۰۰' })).toBe(true);
+    const push = { source: 'notification' as const, body: 'واریز 10,045' };
+    expect(isSameDeposit(push, push)).toBe(true);
+  });
+
+  it('compares only deposits of the same card, or card-less reports of the same phone', () => {
+    const prior = { ...sms, orderId: 'o', cardId: 'card-2', deviceId: 'dev-1' };
+    const incoming = { cardId: 'card-1', deviceId: 'dev-1', namesCard: true };
+    expect(isOnSameCard(prior, incoming)).toBe(false);
+    expect(isOnSameCard(prior, { ...incoming, namesCard: false })).toBe(true);
+    expect(isOnSameCard(prior, { ...incoming, cardId: 'card-2' })).toBe(true);
+  });
+
+  it('trusts banks, apps and registered numbers only', () => {
+    const none = () => false;
+    expect(isUntrustedSender({ source: 'sms', sender: '09121234567' }, none)).toBe(true);
+    expect(isUntrustedSender({ source: 'sms', sender: '09121234567' }, () => true)).toBe(false);
+    expect(isUntrustedSender({ source: 'sms', sender: 'BankMelli' }, none)).toBe(false);
+    expect(isUntrustedSender({ source: 'notification', sender: '09121234567' }, none)).toBe(false);
+    expect(canonicalSender('+98 912 123 4567')).toBe(canonicalSender('09121234567'));
+    expect(canonicalSender('989121234567')).toBe('09121234567');
+    expect(canonicalSender(' BankMelli ')).toBe('bankmelli');
+  });
+
+  it('applies the kind policy and treats a missing kind as a deposit', () => {
+    expect(requiresManualReview(parsedOk.parsed)).toBe(false);
+    expect(requiresManualReview({ ...parsedOk.parsed, transactionKind: 'payroll_or_loan' })).toBe(true);
+    expect(requiresManualReview({ ...parsedOk.parsed, transactionKind: 'card_transfer' })).toBe(false);
+  });
+
+  it('prefers pending orders and accepts cooling ones only for on-time money', () => {
+    const cooling = { status: 'cooling', expiresAt: now };
+    const pending = { status: 'pending', expiresAt: now };
+    expect(selectCandidates([cooling, pending], now, true)).toEqual([pending]);
+    expect(selectCandidates([cooling], now, true)).toEqual([cooling]);
+    expect(selectCandidates([cooling], minutes(1), true)).toEqual([]);
+    expect(selectCandidates([cooling], now, false)).toEqual([]);
+    expect(effectiveBankTime(minutes(5), now)).toEqual(now);
+    expect(effectiveBankTime(minutes(-5), now)).toEqual(minutes(-5));
+  });
+
+  it('explains an unmatched amount by priority', () => {
+    const order = {
+      status: 'expired',
+      baseAmountRial: 10000n,
+      totalAmountRial: 10045n,
+      reservedAt: minutes(-60),
+      expiresAt: minutes(-45),
+      paidAt: null,
+      updatedAt: minutes(-30),
+    };
+    const payment = { amountRial: 10045n, paymentTime: now, graceMinutes: 5 };
+    const cancelled = { ...order, status: 'cancelled' };
+    const paid = { ...order, status: 'paid', paidAt: minutes(-5) };
+    const rounded = { ...order, status: 'pending', totalAmountRial: 10090n, baseAmountRial: 10045n };
+
+    expect(explainUnmatched([rounded, cancelled, paid, order], payment)).toBe('LATE_PAYMENT');
+    expect(explainUnmatched([rounded, cancelled, paid], payment)).toBe('POSSIBLE_DOUBLE_PAYMENT');
+    expect(explainUnmatched([rounded, cancelled], payment)).toBe('ORDER_CANCELLED');
+    expect(explainUnmatched([rounded], payment)).toBe('ROUNDED_AMOUNT');
+    expect(explainUnmatched([], payment)).toBe('NO_MATCHING_PENDING_ORDER');
+    expect(explainOrder({ ...paid, paidAt: minutes(-20) }, payment)).toBeNull();
+    expect(explainOrder({ ...order, expiresAt: minutes(-25 * 60) }, payment)).toBeNull();
+    expect(explainOrder({ ...order, reservedAt: minutes(10) }, payment)).toBeNull();
   });
 });

@@ -27,22 +27,37 @@ export interface BankCatalogEntry {
 }
 
 /**
+ * Rejects a capture that is really the start of a date or time. It also rejects every shorter
+ * prefix of such a number, so backtracking cannot settle for a truncated amount.
+ */
+const NOT_A_DATE_OR_PREFIX = '(?![0-9]|[/:]|[,٬،.\\-][0-9])';
+
+/**
  * Builds a deterministic, backtracking-safe bank regex using ordered capture groups:
  *   Group 1: numeric amount text
  *   Group 2: optional currency token (ریال | تومان | تومن)
  *   Group 3: optional card last-4 digits
  *   Group 4: optional reference / tracking code
  */
-function buildStandardBankRegex(headerPattern: string): string {
+function buildStandardBankRegex(headerPattern: string, extraAmountLabels: string[] = []): string {
+  const header = headerPattern ? `(?=[\\s\\S]*?${headerPattern})` : '';
+  const amountLabels = [
+    'مبلغ(?:\\s*واریزی)?',
+    'بستانکار',
+    'شارژ\\s*کیف\\s*پول',
+    'واریز(?:\\s*مبلغ)?',
+    'دریافت\\s*وجه',
+    ...extraAmountLabels,
+  ].join('|');
   return (
-    `^(?=[\\s\\S]*?${headerPattern})` +
-    `(?=[\\s\\S]*?(?:مبلغ(?:\\s*واریزی)?|بستانکار|شارژ\\s*کیف\\s*پول|واریز(?:\\s*مبلغ)?|دریافت\\s*وجه)\\s*[:\\s\\+]*(\\d(?:[,٬، \\t]?\\d)*)\\s*(ریال|تومان|تومن)?)` +
+    `^${header}` +
+    `(?=[\\s\\S]*?(?:${amountLabels})\\s*[:\\s\\+]*(\\d(?:[,٬، \\t]?\\d)*)${NOT_A_DATE_OR_PREFIX}[\\s+\\-]*(ریال|تومان|تومن)?)` +
     `(?=[\\s\\S]*?(?:کارت(?:\\s*مقصد)?|شماره\\s*کارت|به\\s*کارت)[^\\n]{0,28}?(?:[*×xX\\-]+|\\s|[:\\-])\\s*(\\d{4})(?!\\d|\\*|-)|)` +
     `(?=[\\s\\S]*?(?:پیگیری|رهگیری|شماره\\s*مرجع|مرجع|سند)\\s*[:\\s#\\-]*([0-9A-Za-z\\-]{4,24})|)`
   );
 }
 
-const STANDARD_FIELDS: BankPatternFields = {
+const STANDARD_FIELDS = {
   amountGroup: 1,
   unitGroup: 2,
   cardLast4Group: 3,
@@ -50,6 +65,32 @@ const STANDARD_FIELDS: BankPatternFields = {
   amountUnit: 'rial',
   creditKeywords: ['واریز', 'انتقال به کارت', 'بستانکار', 'دریافت', 'شارژ کیف پول', 'انتقال شتابی به'],
   debitKeywords: ['برداشت', 'انتقال از', 'انتقال وجه از', 'خرید', 'کسر از حساب', 'پرداخت قبض'],
+} satisfies BankPatternFields;
+
+/**
+ * Header-less fallback for compact SMS. The parser only applies it to senders registered to a bank,
+ * because the text itself does not say which bank sent it.
+ */
+export const GENERIC_BANK_PATTERN: { regex: string; fields: BankPatternFields } = {
+  regex: buildStandardBankRegex('', ['انتقال(?:\\s*وجه)?']),
+  fields: STANDARD_FIELDS,
+};
+
+/**
+ * For app notifications that put the amount before the caption: "50,000 ریال به حساب شما نشست".
+ * The currency word is mandatory because nothing else marks the number as an amount.
+ */
+export const AMOUNT_FIRST_BANK_PATTERN: { regex: string; fields: BankPatternFields } = {
+  regex:
+    '^[\\s\\S]*?(?<![0-9]|[0-9][,٬،./:\\-])([0-9]{1,3}(?:[,٬،][0-9]{3}){1,4}|[0-9]{4,13})[ \\t]*(ریال|تومان|تومن)' +
+    '\\s{1,3}به\\s{1,3}(?:حساب|کارت|باکس)(?:\\s{1,3}شما)?\\s{1,3}(?:نشست|واریز\\s{1,3}شد)',
+  fields: {
+    amountGroup: 1,
+    unitGroup: 2,
+    amountUnit: 'rial',
+    creditKeywords: [...STANDARD_FIELDS.creditKeywords, 'به حساب شما نشست', 'به کارت شما نشست'],
+    debitKeywords: STANDARD_FIELDS.debitKeywords,
+  },
 };
 
 export const BANK_CATALOG: readonly BankCatalogEntry[] = [

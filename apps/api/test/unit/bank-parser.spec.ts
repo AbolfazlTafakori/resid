@@ -1,8 +1,10 @@
 import { BANK_CATALOG } from '@resid/db';
+import { AMOUNT_FIRST_BANK_PATTERN, GENERIC_BANK_PATTERN } from '@resid/db/bank-catalog';
 import { describe, expect, it } from 'vitest';
 import {
   type BankPatternCandidate,
   extractReversalDetails,
+  GENERIC_PATTERN_ID,
   isReversalMessage,
   parseBankMessage,
   parseSinglePattern,
@@ -338,5 +340,217 @@ describe('Iranian Bank SMS Parser', () => {
     if (!compactDebit.ok) {
       expect(compactDebit.reason).toBe('DEBIT_OR_NON_CREDIT_MESSAGE');
     }
+  });
+});
+
+describe('Amount safety, generic fallback and bank attribution', () => {
+  const catalogPatterns: BankPatternCandidate[] = BANK_CATALOG.map((bank, i) => ({
+    id: `00000000-0000-4000-9000-${String(i).padStart(12, '0')}`,
+    bankCode: bank.bankCode,
+    priority: bank.priority,
+    regex: bank.regex,
+    fields: bank.fields,
+    version: 1,
+  }));
+  const catalogSenders = BANK_CATALOG.flatMap((bank) =>
+    bank.senders.map((sender) => ({ bankCode: bank.bankCode, sender })),
+  );
+  const parse = (body: string, sender: string) =>
+    parseBankMessage({ body, sender, patterns: catalogPatterns, senders: catalogSenders });
+
+  /** The shape of a regex that existing databases may still store. */
+  const storedPattern: BankPatternCandidate = {
+    id: '00000000-0000-0000-0000-000000000077',
+    bankCode: 'mellat',
+    priority: 1,
+    regex: '(?:مبلغ|واریز|مانده)\\s*[:\\s]*(\\d(?:[,٬، \\t]?\\d)*)',
+    fields: { amountGroup: 1, amountUnit: 'rial', creditKeywords: ['واریز'], debitKeywords: [] },
+    version: 1,
+  };
+  const parseStored = (normalizedBody: string) =>
+    parseSinglePattern({ pattern: storedPattern, normalizedBody });
+
+  it.each([
+    'واریز\n05/09/25-04:19\nمبلغ: 2,006,430',
+    'واریز\n04:19\nمبلغ: 2,006,430',
+    'واریز 1403.05.09\nمبلغ: 2,006,430',
+    'واریز\n۱۴۰۳/۰۵/۰۹\nمبلغ: ۲٬۰۰۶٬۴۳۰ ریال',
+  ])('skips the date and reads the real amount: %s', (body) => {
+    const res = parse(`بانک ملت\n${body}`, 'BankMellat');
+    expect(res.ok && res.parsed.amountRial).toBe(2006430);
+  });
+
+  it('rejects a date captured by a stored regex', () => {
+    expect(parseStored('واریز\n05/09/25-04:19\nمبلغ: 2,006,430')).toEqual({
+      ok: false,
+      reason: 'AMOUNT_LOOKS_LIKE_DATE',
+    });
+  });
+
+  it('never returns the balance as the amount', () => {
+    expect(parseStored('مانده: 79,114,492\nواریز شد')).toEqual({
+      ok: false,
+      reason: 'AMOUNT_GROUP_EMPTY',
+    });
+    expect(parse('بانک ملت\nواریز شد\nمانده بستانکار 79,114,492', 'BankMellat').ok).toBe(false);
+  });
+
+  it.each([
+    ['BankMelli', 'melli', 'حساب9854948015\nواریز2,006,430\nمانده79,114,492\n05/09/25-04:19', 2006430],
+    ['TejaratBank', 'tejarat', 'انتقال:1,000,000+\nحساب:12345\nمانده:5,000,000', 1000000],
+    ['SinaBank', 'sina', 'انتقال: ۱۰۰,۰۰۰+ تومان\nمانده:5,000,000', 1000000],
+  ])('reads compact SMS from %s as %s', (sender, bankCode, body, amountRial) => {
+    const res = parse(body, sender);
+    expect(res.ok, res.ok ? '' : res.reason).toBe(true);
+    if (res.ok) {
+      expect(res.parsed.bankCode).toBe(bankCode);
+      expect(res.parsed.amountRial).toBe(amountRial);
+      expect(res.parsed.transactionKind).toBe('deposit');
+    }
+  });
+
+  it('identifies the built-in pattern and never uses it for an unknown sender', () => {
+    const body = 'انتقال:1,000,000+\nمانده:5,000,000';
+    const res = parse(body, 'TejaratBank');
+    expect(res.ok && res.parsed.patternId).toBe(GENERIC_PATTERN_ID);
+    expect(res.ok && res.parsed.patternVersion).toBe(1);
+    expect(parse(body, '+989121234567')).toEqual({ ok: false, reason: 'NO_PATTERN_MATCHED' });
+    expect(validatePatternSafety(GENERIC_BANK_PATTERN.regex).ok).toBe(true);
+  });
+
+  describe('Blu app notifications (amount before the caption)', () => {
+    const fromBlu = (body: string) =>
+      parseBankMessage({
+        body,
+        sender: '0|com.samanpr.blu|1432267905|null|10332',
+        packageName: 'com.samanpr.blu',
+        patterns: catalogPatterns,
+        senders: catalogSenders,
+      });
+    const deposit = (line: string) =>
+      `بلو\nواریز پول\n${line}\nموجودی: 98,765,430 ریال\n12:34\n1405.09.30`;
+
+    it.each([
+      ['علی عزیز،12,345,670 ریال به حساب شما نشست.', 12345670],
+      ['علی عزیز،۵۰۰,۱۲۰ ریال به حساب شما نشست.', 500120],
+      ['علی عزیز، 50,012 تومان به حساب شما نشست.', 500120],
+      ['علی عزیز،5120 ریال به حساب شما نشست.', 5120],
+    ])('reads %s', (line, amountRial) => {
+      const res = fromBlu(deposit(line));
+      expect(res.ok, res.ok ? '' : res.reason).toBe(true);
+      expect(res.ok && res.parsed).toMatchObject({ amountRial, bankCode: 'blubank' });
+    });
+
+    it.each([
+      'بلو\nعلی عزیز خوش آمدید.\n12:34:56\n1405.09.30',
+      'بلو\nبرداشت پول\nعلی عزیز،50,000 ریال از حساب شما برداشت شد.\nموجودی: 98,765,430 ریال',
+      'بلو\nعلی عزیز،50,000 ریال به حساب رضا نشست.\nموجودی: 98,765,430 ریال',
+      'بلو\nواریز پول\nعلی عزیز،50,000 به حساب شما نشست.',
+      'بلو\nواریز ناموفق\nعلی عزیز،50,000 ریال به حساب شما نشست.',
+    ])('does not credit %j', (body) => {
+      expect(fromBlu(body).ok).toBe(false);
+    });
+
+    it('is not used for an app that is not a known bank', () => {
+      const body = deposit('علی عزیز،12,345,670 ریال به حساب شما نشست.');
+      const res = parseBankMessage({
+        body,
+        sender: '0|com.example.chat|1|null|1',
+        packageName: 'com.example.chat',
+        patterns: catalogPatterns,
+        senders: catalogSenders,
+      });
+      expect(res.ok).toBe(false);
+    });
+
+    it('stays fast on hostile text', () => {
+      expect(validatePatternSafety(AMOUNT_FIRST_BANK_PATTERN.regex).ok).toBe(true);
+      const started = Date.now();
+      fromBlu('1,234'.repeat(400));
+      fromBlu('1234 ریال به حساب '.repeat(120));
+      expect(Date.now() - started).toBeLessThan(500);
+    });
+  });
+
+  it('does not credit unsigned or outgoing compact SMS', () => {
+    expect(parse('انتقال:1,000,000\nمانده:5,000,000', 'TejaratBank').ok).toBe(false);
+    expect(parse('انتقال:1,000,000-\nمانده:5,000,000', 'TejaratBank')).toEqual({
+      ok: false,
+      reason: 'DEBIT_OR_NON_CREDIT_MESSAGE',
+    });
+  });
+
+  it.each([
+    ['کد تایید: 5521\nواریز 500,000', 'OTP_MESSAGE'],
+    ['واریز 500,000 مسدود', 'PENDING_OR_BLOCKED_MESSAGE'],
+  ])('surfaces the do-not-credit reason for %s', (body, reason) => {
+    expect(parse(body, 'BankMelli')).toEqual({ ok: false, reason });
+  });
+
+  it('sets the transaction kind on a successful parse', () => {
+    const res = parse('بانک ملی ایران\nواریز پایا\nمبلغ: 500,000 ریال', 'BankMelli');
+    expect(res.ok && res.parsed.transactionKind).toBe('interbank_transfer');
+  });
+
+  it('does not treat pending money or "وارد شد" as a reversal', () => {
+    expect(isReversalMessage('واریز 500,000 مسدود شد')).toBe(false);
+    expect(isReversalMessage('واریز 500,000 در انتظار')).toBe(false);
+    expect(isReversalMessage('مبلغ 500,000 به حساب شما وارد شد')).toBe(false);
+    expect(isReversalMessage('واریز 500,000 رد شد')).toBe(true);
+    expect(isReversalMessage('واریز ناموفق 500,000')).toBe(true);
+  });
+
+  it('labels a compact SMS with the bank of its sender, not of the pattern that matched', () => {
+    const body = 'حساب9854948015\nواریز2,006,430\nمانده79,114,492';
+    const res = parse(body, 'BankSepah');
+    expect(res.ok && res.parsed.bankCode).toBe('sepah');
+
+    const reversal = extractReversalDetails({
+      sender: 'BankSepah',
+      body: `${body}\nبرگشت`,
+      patterns: catalogPatterns,
+      senders: catalogSenders,
+    });
+    expect(reversal.ok && reversal.bankCode).toBe('sepah');
+  });
+
+  it('can claw back a compact reversal of a bank that has no matching stored pattern', () => {
+    const reversal = extractReversalDetails({
+      sender: 'TejaratBank',
+      body: 'انتقال:1,000,000\nبرگشت',
+      patterns: catalogPatterns,
+      senders: catalogSenders,
+    });
+    expect(reversal.ok && reversal.amountRial).toBe(1000000);
+  });
+});
+
+describe('regexes stored before the catalog was improved', () => {
+  const stored: BankPatternCandidate = {
+    id: '00000000-0000-0000-0000-000000000077',
+    bankCode: 'melli',
+    priority: 10,
+    regex:
+      '^(?=[\\s\\S]*?بانک\\s*ملی)(?=[\\s\\S]*?(?:مبلغ|واریز)\\s*[:\\s\\+]*(\\d(?:[,٬، \\t]?\\d)*)\\s*(ریال|تومان|تومن)?)',
+    fields: { amountGroup: 1, unitGroup: 2, amountUnit: 'rial', creditKeywords: ['واریز'] },
+    version: 1,
+  };
+  const query = { sender: 'BankMelli', patterns: [stored], senders: [{ bankCode: 'melli', sender: 'BankMelli' }] };
+
+  it('reads the unit that follows a signed amount', () => {
+    const res = parseBankMessage({ ...query, body: 'بانک ملی\nواریز: 100,000+ تومان' });
+    expect(res).toMatchObject({ ok: true, parsed: { amountRial: 1_000_000, amountUnit: 'toman' } });
+  });
+
+  it('skips a leading date instead of rejecting the deposit', () => {
+    const body = 'بانک ملی\nواریز\n1405/10/01-14:20\nمبلغ: 2,006,430 ریال';
+    expect(parseBankMessage({ ...query, body })).toMatchObject({
+      ok: true,
+      parsed: { amountRial: 2_006_430, bankCode: 'melli' },
+    });
+    expect(parseBankMessage({ ...query, sender: 'Shop', body })).toEqual({
+      ok: false,
+      reason: 'AMOUNT_LOOKS_LIKE_DATE',
+    });
   });
 });

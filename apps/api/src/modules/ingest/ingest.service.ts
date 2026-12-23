@@ -5,12 +5,14 @@ import {
   ERROR_CODES,
   type IngestMessageInput,
   type MerchantSettings,
+  type FailureReason,
   type ParsedInboundData,
   type Rial,
   toRial,
+  type TransactionKind,
 } from '@resid/shared';
 import { computeInboundDedupeHash } from '@resid/shared/server';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray } from 'drizzle-orm';
 import { AppConfigService } from '../../common/config/app-config.service';
 import { AppProblemException } from '../../common/errors/problem.exception';
 import { recordOutboxEventInTx } from '../../common/events/outbox-event.util';
@@ -21,8 +23,16 @@ import type { AdminAuthContext, DeviceAuthContext } from '../../common/types/aut
 import { OrderEffectsService } from '../../worker/order-effects.service';
 import { AuditService } from '../audit/audit.service';
 import { BankPatternsService } from '../bank-patterns/bank-patterns.service';
+import { isOnSameCard, isSameDeposit } from './duplicate-deposit';
+import { EXPLAIN_LOOKBACK_MS, explainUnmatched } from './explain-unmatched';
 import type { InboundQueryInput, IngestResponseDto } from './ingest.dto';
 import { type DbTx, IngestRepository } from './ingest.repository';
+import {
+  effectiveBankTime,
+  isUntrustedSender,
+  requiresManualReview,
+  selectCandidates,
+} from './match-decision';
 
 interface IngestTxResult {
   response: IngestResponseDto;
@@ -32,6 +42,41 @@ interface IngestTxResult {
   paidLinkStatus?: 'paid' | 'paid_review' | 'reversed';
   unmatchedNotification: { merchantId: string; entityId: string; summary: string } | null;
 }
+
+/** One parsed incoming credit, from either a live ingest or an admin replay. */
+interface CreditToMatch {
+  tx: DbTx;
+  inboundId: string;
+  merchantId: string;
+  deviceId: string;
+  cardId: string | null;
+  source: 'sms' | 'notification';
+  sender: string;
+  body: string;
+  paymentTime: Date;
+  parsed: ParsedInboundData;
+}
+
+interface UnsettledCredit {
+  matched: false;
+  matchStatus: 'unmatched' | 'ignored';
+  failureReason: FailureReason;
+  orderId: string | null;
+  candidatesCount: number;
+}
+
+type MatchOutcome =
+  | {
+      matched: true;
+      matchStatus: 'matched';
+      failureReason: null;
+      orderId: string;
+      deliveryIdToEnqueue: string | null;
+      outboxDeliveryIds: string[];
+      paidPaymentLinkPublicId: string | null;
+      targetStatus: 'paid' | 'paid_review';
+    }
+  | UnsettledCredit;
 
 function resolveEffectiveAutoConfirmLimit(
   planLimit: bigint | null,
@@ -65,6 +110,7 @@ export class IngestService {
     inboundSource: 'sms' | 'notification';
     paidAt: Date;
     targetStatus: 'paid' | 'paid_review';
+    fromStatus: 'pending' | 'cooling';
   }): Promise<{ publicId: string | null; outboxDeliveryIds: string[] }> {
     const dbTx = params.tx as unknown as {
       update?: typeof params.tx.update;
@@ -78,9 +124,19 @@ export class IngestService {
         status: params.targetStatus,
         paidAt: params.paidAt,
         inboundSource: params.inboundSource,
+        expiredAt: null,
         updatedAt: params.paidAt,
       })
-      .where(and(eq(paymentLinks.orderId, params.order.id), eq(paymentLinks.status, 'pending')))
+      .where(
+        and(
+          eq(paymentLinks.orderId, params.order.id),
+          // A cooling order's link has already been expired by the sweep.
+          inArray(
+            paymentLinks.status,
+            params.fromStatus === 'cooling' ? ['pending', 'expired'] : ['pending'],
+          ),
+        ),
+      )
       .returning({ publicId: paymentLinks.publicId, orderRef: paymentLinks.orderRef });
 
     const pl = updatedLinks[0];
@@ -144,6 +200,7 @@ export class IngestService {
     inboundSource: 'sms' | 'notification';
     paidAt: Date;
     targetStatus: 'paid' | 'paid_review';
+    fromStatus: 'pending' | 'cooling';
     order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number];
   }) {
     const plOutcome = await this.resolvePaymentLinkPaidInTx({
@@ -153,6 +210,7 @@ export class IngestService {
       inboundSource: params.inboundSource,
       paidAt: params.paidAt,
       targetStatus: params.targetStatus,
+      fromStatus: params.fromStatus,
     });
     if (params.targetStatus === 'paid_review') {
       await this.repo.insertPaidReviewAlertInTx(params.tx, {
@@ -192,6 +250,7 @@ export class IngestService {
     order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number];
   }) {
     const paidAt = new Date();
+    const fromStatus = params.order.status === 'cooling' ? 'cooling' : 'pending';
     const targetStatus = await this.resolveTargetMatchStatus(
       params.tx,
       params.merchantId,
@@ -203,6 +262,7 @@ export class IngestService {
       inboundId: params.inboundId,
       paidAt,
       targetStatus,
+      fromStatus,
     });
     if (!updatedOrder) {
       throw new AppProblemException({
@@ -228,68 +288,148 @@ export class IngestService {
       inboundSource: params.inboundSource,
       paidAt,
       targetStatus,
+      fromStatus,
       order: params.order,
     });
   }
 
-  private async applyCandidatesInTx(params: {
-    tx: DbTx;
-    inboundId: string;
-    merchantId: string;
-    cardId?: string;
-    inboundSource: 'sms' | 'notification';
-    bankTsIso: string;
-    parsed: ParsedInboundData;
-  }): Promise<
-    | {
-        matched: true;
-        orderId: string;
-        deliveryIdToEnqueue: string | null;
-        outboxDeliveryIds: string[];
-        paidPaymentLinkPublicId: string | null;
-        targetStatus: 'paid' | 'paid_review';
-      }
-    | { matched: false; candidatesCount: number; failureReason: string }
-  > {
-    const amountRial: Rial = toRial(params.parsed.amountRial);
-    const candidates = await this.repo.lockCandidateOrders(params.tx, {
-      merchantId: params.merchantId,
-      cardId: params.cardId,
-      totalAmountRial: amountRial,
-      bankTsIso: params.bankTsIso,
-      graceMinutes: this.config.env.MATCH_WINDOW_GRACE_MINUTES,
-      ...(params.parsed.cardLast4 ? { cardLast4: params.parsed.cardLast4 } : {}),
-    });
+  private async resolveMessageCardId(credit: CreditToMatch): Promise<string | null> {
+    const { cardLast4 } = credit.parsed;
+    if (!cardLast4) return credit.cardId;
+    const named = await this.repo.findCardIdByLast4(credit.tx, credit.merchantId, cardLast4);
+    return named ?? credit.cardId;
+  }
 
-    const order = candidates.length === 1 ? candidates[0] : undefined;
-    if (!order) {
-      const failureReason =
-        candidates.length === 0 ? 'NO_MATCHING_PENDING_ORDER' : 'MULTIPLE_MATCHING_ORDERS';
-      await this.repo.updateInboundStatus(params.tx, {
-        inboundId: params.inboundId,
-        matchStatus: 'unmatched',
-        parsed: params.parsed,
-        matchedOrderId: null,
-        failureReason,
+  private async findDepositsOnSameCard(
+    credit: CreditToMatch,
+    amountRial: Rial,
+    cardId: string | null,
+  ) {
+    const deposits = await this.repo.findMatchedDeposits(credit.tx, {
+      merchantId: credit.merchantId,
+      excludeInboundId: credit.inboundId,
+      amountRial,
+      paymentTimeIso: credit.paymentTime.toISOString(),
+    });
+    const incoming = {
+      cardId,
+      deviceId: credit.deviceId,
+      namesCard: Boolean(credit.parsed.cardLast4),
+    };
+    return deposits.filter((deposit) => isOnSameCard(deposit, incoming));
+  }
+
+  private rejectBeforeMatching(credit: CreditToMatch): FailureReason | null {
+    const isRegistered = (sender: string) => this.bankPatterns.isRegisteredSender(sender);
+    if (isUntrustedSender(credit, isRegistered)) return 'UNTRUSTED_SENDER';
+    return requiresManualReview(credit.parsed) ? 'MANUAL_REVIEW_KIND' : null;
+  }
+
+  private async explainNoCandidate(
+    credit: CreditToMatch,
+    amountRial: Rial,
+  ): Promise<FailureReason> {
+    const orders = await this.repo.findOrdersForExplanation(credit.tx, {
+      merchantId: credit.merchantId,
+      cardId: credit.cardId,
+      amountRial,
+      since: new Date(credit.paymentTime.getTime() - EXPLAIN_LOOKBACK_MS),
+    });
+    return explainUnmatched(orders, {
+      amountRial,
+      paymentTime: credit.paymentTime,
+      graceMinutes: this.config.env.MATCH_WINDOW_GRACE_MINUTES,
+    });
+  }
+
+  private async closeWithoutOrder(
+    credit: CreditToMatch,
+    outcome: Omit<UnsettledCredit, 'matched'>,
+  ): Promise<UnsettledCredit> {
+    await this.repo.updateInboundStatus(credit.tx, {
+      inboundId: credit.inboundId,
+      matchStatus: outcome.matchStatus,
+      parsed: credit.parsed,
+      matchedOrderId: outcome.orderId,
+      failureReason: outcome.failureReason,
+    });
+    return { matched: false, ...outcome };
+  }
+
+  private async applyCandidatesInTx(credit: CreditToMatch): Promise<MatchOutcome> {
+    const amountRial: Rial = toRial(credit.parsed.amountRial);
+    await this.repo.lockDepositKey(credit.tx, credit.merchantId, amountRial);
+    const cardId = await this.resolveMessageCardId(credit);
+    const deposits = await this.findDepositsOnSameCard(credit, amountRial, cardId);
+    const report = { source: credit.source, body: credit.body, reference: credit.parsed.reference };
+    const original = deposits.find((deposit) => isSameDeposit(report, deposit));
+    if (original) {
+      return this.closeWithoutOrder(credit, {
+        matchStatus: 'ignored',
+        failureReason: 'DUPLICATE_NOTIFICATION',
+        orderId: original.orderId,
+        candidatesCount: 0,
       });
-      return { matched: false, candidatesCount: candidates.length, failureReason };
     }
 
-    const matchedOutcome = await this.recordMatchedOrderInTx({
-      tx: params.tx,
-      inboundId: params.inboundId,
-      merchantId: params.merchantId,
-      inboundSource: params.inboundSource,
-      parsed: params.parsed,
+    const unmatched = { matchStatus: 'unmatched' as const, orderId: null };
+    const rejection = this.rejectBeforeMatching(credit);
+    if (rejection) {
+      return this.closeWithoutOrder(credit, {
+        ...unmatched,
+        failureReason: rejection,
+        candidatesCount: 0,
+      });
+    }
+
+    const lockedOrders = await this.repo.lockCandidateOrders(credit.tx, {
+      merchantId: credit.merchantId,
+      cardId: credit.cardId,
+      totalAmountRial: amountRial,
+      paymentTimeIso: credit.paymentTime.toISOString(),
+      graceMinutes: this.config.env.MATCH_WINDOW_GRACE_MINUTES,
+      ...(credit.parsed.cardLast4 ? { cardLast4: credit.parsed.cardLast4 } : {}),
+    });
+    // After an earlier deposit of this amount, only an order still waiting may take another one.
+    const candidates = selectCandidates(lockedOrders, credit.paymentTime, deposits.length === 0);
+    const order = candidates.length === 1 ? candidates[0] : undefined;
+    if (order) return this.settleOrder(credit, order);
+
+    if (candidates.length > 1) {
+      return this.closeWithoutOrder(credit, {
+        ...unmatched,
+        failureReason: 'MULTIPLE_MATCHING_ORDERS',
+        candidatesCount: candidates.length,
+      });
+    }
+    return this.closeWithoutOrder(credit, {
+      ...unmatched,
+      failureReason:
+        deposits.length > 0
+          ? 'POSSIBLE_DOUBLE_PAYMENT'
+          : await this.explainNoCandidate(credit, amountRial),
+      candidatesCount: 0,
+    });
+  }
+
+  private async settleOrder(
+    credit: CreditToMatch,
+    order: Awaited<ReturnType<IngestRepository['lockCandidateOrders']>>[number],
+  ): Promise<MatchOutcome> {
+    const effects = await this.recordMatchedOrderInTx({
+      tx: credit.tx,
+      inboundId: credit.inboundId,
+      merchantId: credit.merchantId,
+      inboundSource: credit.source,
+      parsed: credit.parsed,
       order,
     });
     return {
       matched: true,
+      matchStatus: 'matched',
+      failureReason: null,
       orderId: order.id,
-      deliveryIdToEnqueue: matchedOutcome.deliveryIdToEnqueue,
-      outboxDeliveryIds: matchedOutcome.outboxDeliveryIds,
-      paidPaymentLinkPublicId: matchedOutcome.paidPaymentLinkPublicId,
-      targetStatus: matchedOutcome.targetStatus,
+      ...effects,
     };
   }
 
@@ -306,6 +446,8 @@ export class IngestService {
         inbound_id: existing.id,
         match_status: existing.matchStatus,
         order_id: existing.matchedOrderId,
+        failure_reason: existing.failureReason ?? null,
+        transaction_kind: existing.parsed?.transactionKind ?? null,
       },
       deliveryIdToEnqueue: null,
       outboxDeliveryIds: [],
@@ -363,6 +505,8 @@ export class IngestService {
         inbound_id: inboundId,
         match_status: 'invalid',
         order_id: null,
+        failure_reason: reason,
+        transaction_kind: null,
       },
       deliveryIdToEnqueue: null,
       outboxDeliveryIds: [],
@@ -376,11 +520,12 @@ export class IngestService {
     inboundId: string,
     device: DeviceAuthContext,
     input: IngestMessageInput,
-    bankTsDate: Date,
+    paymentTime: Date,
   ): Promise<IngestTxResult> {
     const parseResult = await this.bankPatterns.parseInbound({
       body: input.body,
       sender: input.sender,
+      packageName: input.package_name,
       preferredBankCode: device.cardBankCode,
     });
     if (!parseResult.ok) {
@@ -397,36 +542,68 @@ export class IngestService {
       tx,
       inboundId,
       merchantId: device.merchantId,
+      deviceId: device.deviceId,
       cardId: device.cardId,
-      inboundSource: input.source,
-      bankTsIso: bankTsDate.toISOString(),
+      source: input.source,
+      sender: input.sender,
+      body: input.body,
+      paymentTime,
       parsed,
     });
-    if (matchOutcome.matched) {
-      return {
-        response: {
-          accepted: true,
-          dedupe: false,
-          match: true,
-          inbound_id: inboundId,
-          match_status: 'matched',
-          order_id: matchOutcome.orderId,
-        },
-        deliveryIdToEnqueue: matchOutcome.deliveryIdToEnqueue,
-        outboxDeliveryIds: matchOutcome.outboxDeliveryIds,
-        paidPaymentLinkPublicId: matchOutcome.paidPaymentLinkPublicId,
-        paidLinkStatus: matchOutcome.targetStatus,
-        unmatchedNotification: null,
-      };
-    }
-
-    return this.buildUnmatchedTxResult({
+    return this.buildCreditTxResult({
       tx,
       merchantId: device.merchantId,
       inboundId,
-      amountRial: parsed.amountRial,
       source: input.source,
-      candidatesCount: matchOutcome.candidatesCount,
+      parsed,
+      outcome: matchOutcome,
+    });
+  }
+
+  private async buildCreditTxResult(params: {
+    tx: DbTx;
+    merchantId: string;
+    inboundId: string;
+    source: 'sms' | 'notification';
+    parsed: ParsedInboundData;
+    outcome: MatchOutcome;
+  }): Promise<IngestTxResult> {
+    const { outcome, parsed } = params;
+    const response: IngestResponseDto = {
+      accepted: true,
+      dedupe: false,
+      match: outcome.matched,
+      inbound_id: params.inboundId,
+      match_status: outcome.matchStatus,
+      order_id: outcome.orderId,
+      failure_reason: outcome.failureReason,
+      transaction_kind: parsed.transactionKind ?? null,
+    };
+    const silent = {
+      response,
+      deliveryIdToEnqueue: null,
+      outboxDeliveryIds: [],
+      paidPaymentLinkPublicId: null,
+      unmatchedNotification: null,
+    };
+    if (outcome.matched) {
+      return {
+        ...silent,
+        deliveryIdToEnqueue: outcome.deliveryIdToEnqueue,
+        outboxDeliveryIds: outcome.outboxDeliveryIds,
+        paidPaymentLinkPublicId: outcome.paidPaymentLinkPublicId,
+        paidLinkStatus: outcome.targetStatus,
+      };
+    }
+    // A repeat of an already credited deposit needs nobody's attention.
+    if (outcome.matchStatus === 'ignored') return silent;
+    return this.buildUnmatchedTxResult({
+      tx: params.tx,
+      response,
+      merchantId: params.merchantId,
+      amountRial: parsed.amountRial,
+      source: params.source,
+      candidatesCount: outcome.candidatesCount,
     });
   }
 
@@ -459,7 +636,9 @@ export class IngestService {
     inboundId: string,
     matchStatus: 'reversed' | 'invalid',
     orderId: string | null,
+    failureReason: FailureReason | null,
   ): IngestResponseDto {
+    const transactionKind: TransactionKind = 'reversal';
     return {
       accepted: true,
       dedupe: false,
@@ -467,6 +646,25 @@ export class IngestService {
       inbound_id: inboundId,
       match_status: matchStatus,
       order_id: orderId,
+      failure_reason: failureReason,
+      transaction_kind: transactionKind,
+    };
+  }
+
+  /** A spoofed "reversal" must not claw back a paid order. */
+  private async refuseUntrustedReversal(
+    tx: DbTx,
+    inboundId: string,
+    merchantId: string,
+  ): Promise<IngestTxResult> {
+    const result = await this.markInvalidInboundInTx(tx, inboundId, 'UNTRUSTED_SENDER');
+    return {
+      ...result,
+      unmatchedNotification: {
+        merchantId,
+        entityId: inboundId,
+        summary: 'Reversal message from a personal mobile number was not applied',
+      },
     };
   }
 
@@ -476,9 +674,13 @@ export class IngestService {
     device: DeviceAuthContext,
     input: IngestMessageInput,
   ): Promise<IngestTxResult> {
+    if (isUntrustedSender(input, (sender) => this.bankPatterns.isRegisteredSender(sender))) {
+      return this.refuseUntrustedReversal(tx, inboundId, device.merchantId);
+    }
     const reversal = await this.bankPatterns.parseReversal({
       body: input.body,
       sender: input.sender,
+      packageName: input.package_name,
       preferredBankCode: device.cardBankCode,
     });
     if (!reversal.ok) {
@@ -486,46 +688,72 @@ export class IngestService {
     }
 
     const totalAmountRial: Rial = toRial(reversal.amountRial);
+    const namedCardId = reversal.cardLast4
+      ? await this.repo.findCardIdByLast4(tx, device.merchantId, reversal.cardLast4)
+      : null;
     const windowStart = new Date(Date.now() - this.config.env.REVERSAL_WINDOW_HOURS * 3_600_000);
     const paidOrder = await this.repo.lockReversiblePaidOrder(tx, {
       merchantId: device.merchantId,
-      cardId: device.cardId,
+      cardId: namedCardId ?? device.cardId,
       totalAmountRial,
       windowStart,
     });
 
     if (!paidOrder) {
-      await this.repo.updateInboundStatus(tx, {
-        inboundId,
-        matchStatus: 'invalid',
-        parsed: null,
-        matchedOrderId: null,
-        failureReason: 'REVERSAL_NO_MATCHING_PAID_ORDER',
-      });
-      await this.repo.insertReversalAlertInTx(tx, {
-        merchantId: device.merchantId,
-        orderId: null,
-        orderRef: null,
-        totalAmountRial,
-        dedupeSuffix: inboundId,
-      });
-      return {
-        response: this.buildReversalResponse(inboundId, 'invalid', null),
-        deliveryIdToEnqueue: null,
-        outboxDeliveryIds: [],
-        paidPaymentLinkPublicId: null,
-        unmatchedNotification: {
-          merchantId: device.merchantId,
-          entityId: inboundId,
-          summary: `Reversal with no matching paid order (${reversal.amountRial} Rial)`,
-        },
-      };
+      return this.recordOrphanReversal(tx, inboundId, device.merchantId, totalAmountRial);
     }
+    return this.reversePaidOrder(tx, inboundId, device.merchantId, input.source, paidOrder);
+  }
 
+  private async recordOrphanReversal(
+    tx: DbTx,
+    inboundId: string,
+    merchantId: string,
+    totalAmountRial: Rial,
+  ): Promise<IngestTxResult> {
+    await this.repo.updateInboundStatus(tx, {
+      inboundId,
+      matchStatus: 'invalid',
+      parsed: null,
+      matchedOrderId: null,
+      failureReason: 'REVERSAL_NO_MATCHING_PAID_ORDER',
+    });
+    await this.repo.insertReversalAlertInTx(tx, {
+      merchantId,
+      orderId: null,
+      orderRef: null,
+      totalAmountRial,
+      dedupeSuffix: inboundId,
+    });
+    return {
+      response: this.buildReversalResponse(
+        inboundId,
+        'invalid',
+        null,
+        'REVERSAL_NO_MATCHING_PAID_ORDER',
+      ),
+      deliveryIdToEnqueue: null,
+      outboxDeliveryIds: [],
+      paidPaymentLinkPublicId: null,
+      unmatchedNotification: {
+        merchantId,
+        entityId: inboundId,
+        summary: `Reversal with no matching paid order (${totalAmountRial} Rial)`,
+      },
+    };
+  }
+
+  private async reversePaidOrder(
+    tx: DbTx,
+    inboundId: string,
+    merchantId: string,
+    source: 'sms' | 'notification',
+    paidOrder: NonNullable<Awaited<ReturnType<IngestRepository['lockReversiblePaidOrder']>>>,
+  ): Promise<IngestTxResult> {
     const now = new Date();
     const reversed = await this.repo.markOrderReversed(tx, {
       orderId: paidOrder.id,
-      merchantId: device.merchantId,
+      merchantId,
       now,
     });
     if (!reversed) {
@@ -537,7 +765,12 @@ export class IngestService {
         failureReason: 'REVERSAL_ORDER_NOT_REVERSIBLE',
       });
       return {
-        response: this.buildReversalResponse(inboundId, 'invalid', paidOrder.id),
+        response: this.buildReversalResponse(
+          inboundId,
+          'invalid',
+          paidOrder.id,
+          'REVERSAL_ORDER_NOT_REVERSIBLE',
+        ),
         deliveryIdToEnqueue: null,
         outboxDeliveryIds: [],
         paidPaymentLinkPublicId: null,
@@ -554,18 +787,34 @@ export class IngestService {
       failureReason: null,
     });
     await this.repo.insertReversalAlertInTx(tx, {
-      merchantId: device.merchantId,
+      merchantId,
       orderId: paidOrder.id,
       orderRef: paidOrder.merchantOrderRef,
       totalAmountRial: paidOrder.totalAmountRial,
       dedupeSuffix: paidOrder.id,
     });
 
+    return {
+      response: this.buildReversalResponse(inboundId, 'reversed', paidOrder.id, null),
+      ...(await this.emitReversalEffectsInTx({ tx, inboundId, merchantId, source, paidOrder, now })),
+      unmatchedNotification: null,
+    };
+  }
+
+  private async emitReversalEffectsInTx(params: {
+    tx: DbTx;
+    inboundId: string;
+    merchantId: string;
+    source: 'sms' | 'notification';
+    paidOrder: NonNullable<Awaited<ReturnType<IngestRepository['lockReversiblePaidOrder']>>>;
+    now: Date;
+  }) {
+    const { tx, inboundId, merchantId, source, paidOrder, now } = params;
     const link = await this.repo.reverseLinkedPaymentLinkInTx(tx, { orderId: paidOrder.id, now });
     let outboxDeliveryIds: string[] = [];
     if (link) {
       const outbox = await recordOutboxEventInTx(tx, {
-        merchantId: device.merchantId,
+        merchantId,
         paymentLinkId: link.publicId,
         orderId: paidOrder.id,
         event: 'payment_link.reversed',
@@ -575,7 +824,7 @@ export class IngestService {
           order_ref: link.orderRef,
           total_rial: bigIntRialToSafeNumber(paidOrder.totalAmountRial),
           status: 'reversed',
-          inbound_source: input.source,
+          inbound_source: source,
         },
       });
       outboxDeliveryIds = outbox.deliveryIds;
@@ -584,38 +833,37 @@ export class IngestService {
     const legacyDeliveryId = await this.maybeCreateReversedWebhookInTx({
       tx,
       inboundId,
-      merchantId: device.merchantId,
+      merchantId,
       now,
       order: paidOrder,
     });
 
     return {
-      response: this.buildReversalResponse(inboundId, 'reversed', paidOrder.id),
       deliveryIdToEnqueue: legacyDeliveryId,
       outboxDeliveryIds,
       paidPaymentLinkPublicId: link?.publicId ?? null,
-      paidLinkStatus: 'reversed',
-      unmatchedNotification: null,
+      paidLinkStatus: 'reversed' as const,
     };
   }
 
   private async buildUnmatchedTxResult(params: {
     tx: DbTx;
+    response: IngestResponseDto;
     merchantId: string;
-    inboundId: string;
     amountRial: number;
     source: 'sms' | 'notification';
     candidatesCount: number;
   }): Promise<IngestTxResult> {
-    const outboxIds = await this.recordUnmatchedOutboxIfRealTx(params);
+    const inboundId = params.response.inbound_id;
+    const outboxIds = await this.recordUnmatchedOutboxIfRealTx({ ...params, inboundId });
     return {
-      response: { accepted: true, dedupe: false, match: false, inbound_id: params.inboundId, match_status: 'unmatched', order_id: null },
+      response: params.response,
       deliveryIdToEnqueue: null,
       outboxDeliveryIds: outboxIds,
       paidPaymentLinkPublicId: null,
       unmatchedNotification: {
         merchantId: params.merchantId,
-        entityId: params.inboundId,
+        entityId: inboundId,
         summary: `Unmatched credit ${params.amountRial} Rial (candidates=${params.candidatesCount})`,
       },
     };
@@ -628,6 +876,7 @@ export class IngestService {
     dedupeHash: string,
     bankTsDate: Date,
   ): Promise<IngestTxResult> {
+    const receivedAt = new Date();
     const inserted = await this.repo.tryInsertNewInbound(tx, {
       merchantId: device.merchantId,
       deviceId: device.deviceId,
@@ -638,10 +887,11 @@ export class IngestService {
       packageName: input.package_name ?? null,
       body: input.body,
       bankTs: bankTsDate,
-      receivedAt: new Date(),
+      receivedAt,
     });
     if (!inserted) return this.handleDedupeConflict(tx, dedupeHash);
-    return this.parseAndResolveNewInbound(tx, inserted.id, device, input, bankTsDate);
+    const paymentTime = effectiveBankTime(bankTsDate, receivedAt);
+    return this.parseAndResolveNewInbound(tx, inserted.id, device, input, paymentTime);
   }
 
   async ingestMessage(device: DeviceAuthContext, input: IngestMessageInput): Promise<IngestResponseDto> {
@@ -865,6 +1115,7 @@ export class IngestService {
     const parseResult = await this.bankPatterns.parseInbound({
       body: existing.body,
       sender: existing.sender,
+      packageName: existing.packageName,
       ...(preferredBankCode ? { preferredBankCode } : {}),
       forceReload: true,
     });
@@ -882,14 +1133,15 @@ export class IngestService {
       tx,
       inboundId: existing.id,
       merchantId: existing.merchantId,
-      cardId: existing.cardId ?? undefined,
-      inboundSource: existing.source,
-      bankTsIso: existing.bankTs.toISOString(),
+      deviceId: existing.deviceId,
+      cardId: existing.cardId,
+      source: existing.source,
+      sender: existing.sender,
+      body: existing.body,
+      paymentTime: effectiveBankTime(existing.bankTs, existing.receivedAt),
       parsed: parseResult.parsed,
     });
-    const matchStatus = matchOutcome.matched ? ('matched' as const) : ('unmatched' as const);
-    const orderId = matchOutcome.matched ? matchOutcome.orderId : null;
-    const failureReason = matchOutcome.matched ? null : matchOutcome.failureReason;
+    const { matchStatus, orderId, failureReason } = matchOutcome;
 
     return {
       payload: {
@@ -926,14 +1178,19 @@ export class IngestService {
     }
     await this.tenancy.resolveMerchantScope(existing.merchantId, allowedMerchantIds);
 
-    if (existing.matchStatus === 'matched' && existing.matchedOrderId) {
+    const settledStatus =
+      existing.matchStatus === 'reversed' ||
+      (existing.matchStatus === 'matched' && existing.matchedOrderId)
+        ? existing.matchStatus
+        : null;
+    if (settledStatus) {
       return {
         payload: {
           replayed: false,
           already_matched: true,
-          match: true,
+          match: settledStatus === 'matched',
           inbound_id: existing.id,
-          match_status: 'matched' as const,
+          match_status: settledStatus,
           order_id: existing.matchedOrderId,
           parsed: existing.parsed,
           failure_reason: null as string | null,

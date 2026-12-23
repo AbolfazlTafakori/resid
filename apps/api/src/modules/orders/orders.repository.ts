@@ -1,12 +1,22 @@
 import { Injectable } from '@nestjs/common';
-import { cards, inboundMessages, merchants, orders, plans, webhookDeliveries } from '@resid/db';
-import type { OrderStatus } from '@resid/shared';
+import {
+  cards,
+  devices,
+  inboundMessages,
+  merchants,
+  orders,
+  plans,
+  webhookDeliveries,
+} from '@resid/db';
+import { DEVICE_HEALTH_OFFLINE_SECONDS, type OrderStatus } from '@resid/shared';
 import {
   and,
   asc,
   count,
   desc,
   eq,
+  exists,
+  gt,
   gte,
   ilike,
   inArray,
@@ -19,6 +29,21 @@ import {
 import { DrizzleService } from '../../common/db/drizzle.service';
 import { combineConditions, executePaginatedQuery } from '../../common/db/pagination.util';
 import { createEmptyOrderSummary, fetchAndBuildOrderSummary } from './orders-summary.helper';
+
+/**
+ * A total is held while its order is open, and for a while after money for it arrived, so that a
+ * late second report of that deposit cannot pay a newer order. `pending`/`cooling` are listed here
+ * too: a reservation racing a match still sees the old status and must stay blocked.
+ */
+function heldTotalCondition(params: { merchantId: string; cardId: string; reuseWindowMs: number }) {
+  const heldSince = new Date(Date.now() - params.reuseWindowMs).toISOString();
+  return sql`${orders.merchantId} = ${params.merchantId} AND ${orders.cardId} = ${params.cardId} AND (
+    ${orders.status} IN ('pending', 'cooling') OR (
+      ${orders.status} IN ('paid', 'paid_review', 'reversed')
+      AND coalesce(${orders.paidAt}, ${orders.updatedAt}) > ${heldSince}::timestamptz
+    )
+  )`;
+}
 
 @Injectable()
 export class OrdersRepository {
@@ -64,10 +89,24 @@ export class OrdersRepository {
   /**
    * Auto-selects the active card currently carrying the fewest open (pending/cooling) orders, so
    * high-volume traffic is spread across a merchant's cards. This both balances load and preserves
-   * the most free unique-amount slots per card. Ties are broken randomly to avoid herd selection.
+   * the most free unique-amount slots per card. Cards with a phone online come first, because a
+   * payment to an unwatched card is never seen. Ties are broken randomly to avoid herd selection.
    */
   async findLeastLoadedActiveCard(merchantId: string) {
     const openCount = sql<number>`COUNT(${orders.id}) FILTER (WHERE ${orders.status} IN ('pending', 'cooling'))`;
+    const onlineSince = new Date(Date.now() - DEVICE_HEALTH_OFFLINE_SECONDS * 1000);
+    const hasOnlineDevice = exists(
+      this.drizzle.db
+        .select({ id: devices.id })
+        .from(devices)
+        .where(
+          and(
+            eq(devices.cardId, cards.id),
+            eq(devices.status, 'active'),
+            gt(devices.lastHeartbeatAt, onlineSince),
+          ),
+        ),
+    );
     const rows = await this.drizzle.db
       .select({ card: cards, openCount })
       .from(cards)
@@ -76,7 +115,7 @@ export class OrdersRepository {
         and(eq(cards.merchantId, merchantId), eq(cards.status, 'active'), isNull(cards.deletedAt)),
       )
       .groupBy(cards.id)
-      .orderBy(asc(openCount), sql`random()`)
+      .orderBy(desc(hasOnlineDevice), asc(openCount), sql`random()`)
       .limit(1);
     return rows[0]?.card ?? null;
   }
@@ -103,31 +142,57 @@ export class OrdersRepository {
     expiresAt: Date;
     cooldownUntil: Date;
     metadata: Record<string, unknown>;
+    reuseWindowMs: number;
   }) {
-    const inserted = await this.drizzle.db
-      .insert(orders)
-      .values({
-        merchantId: params.merchantId,
-        cardId: params.cardId,
-        merchantOrderRef: params.merchantOrderRef,
-        baseAmountRial: params.baseAmountRial,
-        code: params.code,
-        totalAmountRial: params.totalAmountRial,
-        feeRial: params.feeRial ?? 0n,
-        netRial: params.netRial ?? params.totalAmountRial,
-        status: 'pending',
-        reservedAt: params.reservedAt,
-        expiresAt: params.expiresAt,
-        cooldownUntil: params.cooldownUntil,
-        metadata: params.metadata,
-      })
-      .onConflictDoNothing({
-        target: [orders.merchantId, orders.cardId, orders.totalAmountRial],
-        where: sql`status IN ('pending', 'cooling')`,
-      })
-      .returning();
+    const inserted = await this.drizzle.db.execute<{ id: string }>(sql`
+      INSERT INTO ${orders} (
+        merchant_id, card_id, merchant_order_ref, base_amount_rial, code, total_amount_rial,
+        fee_rial, net_rial, status, reserved_at, expires_at, cooldown_until, metadata
+      )
+      SELECT
+        ${params.merchantId}::uuid, ${params.cardId}::uuid, ${params.merchantOrderRef},
+        ${params.baseAmountRial.toString()}::bigint, ${params.code}::integer,
+        ${params.totalAmountRial.toString()}::bigint,
+        ${(params.feeRial ?? 0n).toString()}::bigint,
+        ${(params.netRial ?? params.totalAmountRial).toString()}::bigint,
+        'pending', ${params.reservedAt.toISOString()}::timestamptz,
+        ${params.expiresAt.toISOString()}::timestamptz,
+        ${params.cooldownUntil.toISOString()}::timestamptz,
+        ${JSON.stringify(params.metadata)}::jsonb
+      WHERE NOT EXISTS (
+        SELECT 1 FROM ${orders}
+        WHERE ${heldTotalCondition(params)}
+          AND ${orders.totalAmountRial} = ${params.totalAmountRial.toString()}::bigint
+      )
+      ON CONFLICT (merchant_id, card_id, total_amount_rial) WHERE status IN ('pending', 'cooling')
+      DO NOTHING
+      RETURNING id
+    `);
 
-    return inserted[0] ?? null;
+    const id = inserted.rows[0]?.id;
+    if (!id) return null;
+    const rows = await this.drizzle.db.select().from(orders).where(eq(orders.id, id)).limit(1);
+    return rows[0] ?? null;
+  }
+
+  async findHeldTotals(params: {
+    merchantId: string;
+    cardId: string;
+    minTotalRial: bigint;
+    maxTotalRial: bigint;
+    reuseWindowMs: number;
+  }): Promise<Set<bigint>> {
+    const rows = await this.drizzle.db
+      .select({ total: orders.totalAmountRial })
+      .from(orders)
+      .where(
+        and(
+          heldTotalCondition(params),
+          gte(orders.totalAmountRial, params.minTotalRial),
+          lte(orders.totalAmountRial, params.maxTotalRial),
+        ),
+      );
+    return new Set(rows.map((row) => row.total));
   }
 
   async findByIdScoped(orderId: string, allowedMerchantIds: string[]) {

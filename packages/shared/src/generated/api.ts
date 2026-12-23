@@ -2758,11 +2758,15 @@ export interface components {
             /** Format: uuid */
             inbound_id: string;
             /** @enum {string} */
-            match_status: "new" | "matched" | "unmatched" | "ignored" | "invalid";
+            match_status: "new" | "matched" | "unmatched" | "ignored" | "invalid" | "reversed";
             /** Format: uuid */
             order_id?: Record<string, never> | null;
             /** @enum {string|null} */
             order_status?: "paid" | "paid_review" | null;
+            /** @example UNTRUSTED_SENDER */
+            failure_reason?: Record<string, never> | null;
+            /** @enum {string|null} */
+            transaction_kind?: "card_transfer" | "account_transfer" | "interbank_transfer" | "deposit" | "wallet_topup" | "cash_or_cheque" | "merchant_settlement" | "interest" | "payroll_or_loan" | "debit" | "failed" | "pending" | "reversal" | "otp" | "unknown" | null;
         };
         CreateWebhookEndpointDto: {
             /** @example https://bot.example.ir/webhooks/resid */
@@ -4181,7 +4185,7 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 merchant_id?: string;
-                status?: "pending" | "paid" | "paid_review" | "expired" | "cooling" | "cancelled";
+                status?: "pending" | "paid" | "paid_review" | "expired" | "cooling" | "cancelled" | "reversed";
                 card_id?: string;
                 amount_rial?: number;
                 min_amount_rial?: number;
@@ -4555,7 +4559,7 @@ export interface operations {
                 page?: number;
                 limit?: number;
                 merchant_id?: string;
-                match_status?: "new" | "matched" | "unmatched" | "ignored" | "invalid";
+                match_status?: "new" | "matched" | "unmatched" | "ignored" | "invalid" | "reversed";
                 source?: "sms" | "notification";
                 search?: string;
                 from?: string;

@@ -271,6 +271,7 @@ cd apps/android
 - [FIELD-TEST.md](file:///d:/Project%20File/Cart/FIELD-TEST.md) — 15-minute physical phone test checklist & troubleshooting tree
 - [PHASE-3-READY.md](file:///d:/Project%20File/Cart/PHASE-3-READY.md) — Android installation, 8-digit single-use pairing (10m TTL), Restricted Settings, and OEM keep-alive guide
 - [docs/merchant-guide.md](file:///d:/Project%20File/Cart/docs/merchant-guide.md) — Persian merchant onboarding guide (login `/panel/login`, branding, API keys, webhooks & SDK return verification)
+- [docs/transaction-types.md](docs/transaction-types.md) — Persian reference: which transaction kinds confirm an order, and why others do not
 - [docs/integration.md](file:///d:/Project%20File/Cart/docs/integration.md) — Developer webhook, payment link, and signed return URL cookbook
 
 ## Multi-Merchant Panel, Password Reset & Public APK Distribution

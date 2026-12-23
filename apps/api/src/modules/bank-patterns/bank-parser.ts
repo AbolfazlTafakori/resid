@@ -1,6 +1,9 @@
 import vm from 'node:vm';
+import { AMOUNT_FIRST_BANK_PATTERN, GENERIC_BANK_PATTERN } from '@resid/db/bank-catalog';
 import {
+  BANK_DIRECTORY,
   bigIntRialToSafeNumber,
+  DEFAULT_BANK_APP_PACKAGES,
   MAX_BANK_PATTERN_REGEX_LENGTH,
   MAX_SMS_PARSE_LENGTH,
   normalizeBankText,
@@ -11,6 +14,11 @@ import {
   type ParsedInboundData,
 } from '@resid/shared';
 import { isSafePattern } from 'redos-detector';
+import { classifyTransaction, isClawback } from './transaction-classifier';
+
+export const GENERIC_PATTERN_ID = '00000000-0000-4000-8000-000000000001';
+export const AMOUNT_FIRST_PATTERN_ID = '00000000-0000-4000-8000-000000000002';
+const BUILT_IN_PATTERN_VERSION = 1;
 
 export interface BankPatternCandidate {
   id: string;
@@ -44,11 +52,11 @@ const REGEX_VM_SCRIPT = new vm.Script(`
     let re = regexCache.get(pattern);
     if (!re) {
       if (regexCache.size > 500) regexCache.clear();
-      re = new RegExp(pattern, 'u');
+      re = new RegExp(pattern, 'du');
       regexCache.set(pattern, re);
     }
     const m = re.exec(input);
-    return m ? Array.from(m) : null;
+    return m ? { groups: Array.from(m), spans: Array.from(m.indices) } : null;
   })()
 `);
 
@@ -152,6 +160,12 @@ function hasNestedUnboundedQuantifiers(regex: string): boolean {
 }
 
 type RegexExecGroups = ReadonlyArray<string | undefined>;
+type TextSpan = readonly [start: number, end: number];
+
+interface RegexMatch {
+  groups: RegexExecGroups;
+  spans: ReadonlyArray<TextSpan | undefined>;
+}
 
 function ensureRegexCompiles(pattern: string): boolean {
   if (REGEX_VALIDATED.has(pattern)) return true;
@@ -169,7 +183,7 @@ function execRegexBounded(
   pattern: string,
   input: string,
   timeoutMs = 80,
-): { ok: true; match: RegexExecGroups | null } | { ok: false; reason: 'INVALID_REGEX' | 'REGEX_TIMEOUT' } {
+): { ok: true; match: RegexMatch | null } | { ok: false; reason: 'INVALID_REGEX' | 'REGEX_TIMEOUT' } {
   if (!ensureRegexCompiles(pattern)) {
     return { ok: false, reason: 'INVALID_REGEX' };
   }
@@ -179,7 +193,7 @@ function execRegexBounded(
   try {
     (REGEX_VM_CONTEXT as Record<string, unknown>).pattern = pattern;
     (REGEX_VM_CONTEXT as Record<string, unknown>).input = boundedInput;
-    const match = REGEX_VM_SCRIPT.runInContext(REGEX_VM_CONTEXT, { timeout: timeoutMs }) as RegexExecGroups | null;
+    const match = REGEX_VM_SCRIPT.runInContext(REGEX_VM_CONTEXT, { timeout: timeoutMs }) as RegexMatch | null;
     return { ok: true, match };
   } catch {
     return { ok: false, reason: 'REGEX_TIMEOUT' };
@@ -226,60 +240,16 @@ export function validatePatternSafety(regex: string): RegexSafetyResult {
   return { ok: true };
 }
 
-/**
- * Collapses ZWNJ/ZWJ, Arabic tatweel and ALL whitespace so that spacing or half-space
- * variants ("بر داشت", "انتقال‌از", "واریز ناموفق") cannot evade the credit/debit/reversal
- * keyword gates. Compared strings on both sides must be run through this.
- */
-function stripForKeyword(text: string): string {
-  return text.replace(/[​-‏ـ\s]/g, '');
-}
+/** Stored regexes older than the current catalog miss a unit written after a sign: "100,000+ تومان". */
+const UNIT_AFTER_SIGN = /^[ \t]*[+-][ \t]*(ریال|تومان|تومن)/u;
 
-/**
- * Global negation/reversal/failure markers. A message containing any of these is NEVER a
- * settled incoming credit, regardless of per-bank keyword config — it covers failed, reversed,
- * cancelled, blocked, pending and provisional transactions. Tokens are stored whitespace-free
- * because they are matched against a stripForKeyword() haystack.
- */
-const REVERSAL_KEYWORDS: readonly string[] = [
-  'ناموفق',
-  'برگشت', // also covers برگشتی / برگشتخورد
-  'مرجوع',
-  'ابطال',
-  'لغوشد',
-  'لغوگردید',
-  'عدمموفقیت',
-  'درانتظار',
-  'علیالحساب',
-  'ردشد',
-  'مسدود',
-];
-
-function checkCreditDebitKeywords(fields: BankPatternFields, normalizedBody: string): string | null {
-  const haystack = stripForKeyword(normalizedBody);
-
-  if (REVERSAL_KEYWORDS.some((kw) => haystack.includes(kw))) {
-    return 'REVERSAL_OR_FAILED_MESSAGE';
-  }
-
-  const hasDebit = (fields.debitKeywords ?? []).some((kw) =>
-    haystack.includes(stripForKeyword(normalizeBankText(kw))),
-  );
-  if (hasDebit) return 'DEBIT_OR_NON_CREDIT_MESSAGE';
-
-  const creditList = fields.creditKeywords ?? [];
-  if (
-    creditList.length > 0 &&
-    !creditList.some((kw) => haystack.includes(stripForKeyword(normalizeBankText(kw))))
-  ) {
-    return 'MISSING_CREDIT_KEYWORD';
-  }
-  return null;
-}
-
-function resolveAmountUnit(fields: BankPatternFields, execResult: RegexExecGroups): 'rial' | 'toman' {
+function resolveAmountUnit(
+  fields: BankPatternFields,
+  match: RegexMatch,
+  textAfterAmount: string,
+): 'rial' | 'toman' {
   if (!fields.unitGroup) return fields.amountUnit;
-  const rawUnit = execResult[fields.unitGroup];
+  const rawUnit = match.groups[fields.unitGroup] ?? UNIT_AFTER_SIGN.exec(textAfterAmount)?.[1];
   const token = rawUnit ? normalizeBankText(rawUnit.trim()) : undefined;
   if (token === 'تومان' || token === 'تومن') return 'toman';
   if (token === 'ریال') return 'rial';
@@ -294,56 +264,83 @@ function extractCardLast4(fields: BankPatternFields, execResult: RegexExecGroups
   return digits.length === 4 ? digits : undefined;
 }
 
-function buildParsedResult(
-  pattern: BankPatternCandidate,
-  execResult: RegexExecGroups,
-): ParseResult {
-  const { fields } = pattern;
-  const rawAmountText = execResult[fields.amountGroup]?.trim();
-  if (!rawAmountText) return { ok: false, reason: 'AMOUNT_GROUP_EMPTY' };
+const DATE_CONTINUES = /^[/:.-]\d/;
+const DATE_PRECEDES = /\d[/:.-]$/;
+const MAX_DATE_PART_DIGITS = 4;
+const BALANCE_CAPTION =
+  /(?:مانده|موجودی)(?:[ \t\u200C]*(?:حساب|کارت|سپرده|بستانکار|قابل[ \t\u200C]*برداشت))*[\s:+-]*$/u;
+const BALANCE_CAPTION_REACH = 60;
 
-  // Fail-closed on ambiguous spacing: a bare space/tab may only join valid 3-digit thousand
-  // groups (e.g. "۱۵ ۰۳۲"). Anything else risks merging two unrelated numbers into one inflated
-  // amount ("10 143000"), so reject it for manual review instead of guessing.
-  if (/[ \t]/.test(rawAmountText)) {
-    const spaceGroups = normalizeDigits(rawAmountText)
-      .replace(/[,٬،]/g, '')
-      .trim()
-      .split(/[ \t]+/);
-    const validThousandGrouping =
-      spaceGroups.length > 0 &&
-      /^\d{1,3}$/.test(spaceGroups[0] ?? '') &&
-      spaceGroups.slice(1).every((group) => /^\d{3}$/.test(group));
-    if (!validThousandGrouping) {
-      return { ok: false, reason: 'AMBIGUOUS_AMOUNT_SPACING' };
-    }
+/** Guards stored regexes that captured a date/time part or the balance instead of the amount. */
+function checkAmountPosition(input: string, [start, end]: TextSpan): string | null {
+  const captured = input.slice(start, end);
+  const before = input.slice(Math.max(0, start - BALANCE_CAPTION_REACH), start);
+  const isShort = captured.replace(/\D/g, '').length <= MAX_DATE_PART_DIGITS;
+  if (isShort && (DATE_CONTINUES.test(input.slice(end)) || DATE_PRECEDES.test(before))) {
+    return 'AMOUNT_LOOKS_LIKE_DATE';
   }
+  return BALANCE_CAPTION.test(before) ? 'AMOUNT_GROUP_EMPTY' : null;
+}
+
+/**
+ * Fail-closed on ambiguous spacing: a bare space/tab may only join valid 3-digit thousand groups
+ * (e.g. "۱۵ ۰۳۲"). Anything else risks merging two unrelated numbers into one inflated amount
+ * ("10 143000"), so it goes to manual review instead of being guessed.
+ */
+function hasAmbiguousSpacing(rawAmountText: string): boolean {
+  if (!/[ \t]/.test(rawAmountText)) return false;
+  const [first, ...rest] = normalizeDigits(rawAmountText)
+    .replace(/[,٬،]/g, '')
+    .trim()
+    .split(/[ \t]+/);
+  return !/^\d{1,3}$/.test(first ?? '') || !rest.every((group) => /^\d{3}$/.test(group));
+}
+
+/**
+ * A captured unit that is neither ریال nor تومان/تومن means the 10x scaling cannot be trusted, so
+ * the bank default must not silently apply.
+ */
+function hasUnknownUnit(fields: BankPatternFields, execResult: RegexExecGroups): boolean {
+  if (!fields.unitGroup) return false;
+  const token = execResult[fields.unitGroup]?.trim();
+  return !!token && !['ریال', 'تومان', 'تومن'].includes(normalizeBankText(token));
+}
+
+type AmountResult =
+  | { ok: true; amountRial: number; rawAmountText: string; amountUnit: 'rial' | 'toman' }
+  | { ok: false; reason: string };
+
+function readAmount(fields: BankPatternFields, match: RegexMatch, input: string): AmountResult {
+  const rawAmountText = match.groups[fields.amountGroup]?.trim();
+  const amountSpan = match.spans[fields.amountGroup];
+  if (!rawAmountText || !amountSpan) return { ok: false, reason: 'AMOUNT_GROUP_EMPTY' };
+  const positionError = checkAmountPosition(input, amountSpan);
+  if (positionError) return { ok: false, reason: positionError };
+  if (hasAmbiguousSpacing(rawAmountText)) return { ok: false, reason: 'AMBIGUOUS_AMOUNT_SPACING' };
 
   const numericDigits = normalizeDigits(rawAmountText).replace(/[,٬،\u200c\s_]+/g, '');
   if (!/^\d+$/.test(numericDigits)) return { ok: false, reason: 'AMOUNT_NOT_INTEGER' };
-
   const rawAmount: Rial = toRial(numericDigits);
   if (rawAmount <= 0n) return { ok: false, reason: 'AMOUNT_NOT_POSITIVE' };
+  if (hasUnknownUnit(fields, match.groups)) return { ok: false, reason: 'AMBIGUOUS_AMOUNT_UNIT' };
 
-  // Fail-closed on an unrecognised currency token: if a unit group was captured but is neither
-  // ریال nor تومان/تومن, the 10x scaling cannot be trusted, so reject rather than silently
-  // falling back to the bank default unit.
-  if (fields.unitGroup) {
-    const rawUnitToken = execResult[fields.unitGroup]?.trim();
-    if (rawUnitToken) {
-      const normalizedUnit = normalizeBankText(rawUnitToken);
-      if (normalizedUnit !== 'ریال' && normalizedUnit !== 'تومان' && normalizedUnit !== 'تومن') {
-        return { ok: false, reason: 'AMBIGUOUS_AMOUNT_UNIT' };
-      }
-    }
-  }
+  const amountUnit = resolveAmountUnit(fields, match, input.slice(amountSpan[1]));
+  const amountRialBig: Rial = amountUnit === 'toman' ? toRial(rawAmount * 10n) : rawAmount;
+  return { ok: true, amountRial: bigIntRialToSafeNumber(amountRialBig), rawAmountText, amountUnit };
+}
 
-  const effectiveUnit = resolveAmountUnit(fields, execResult);
-  const amountRialBig: Rial = effectiveUnit === 'toman' ? toRial(rawAmount * 10n) : rawAmount;
-  const amountRial = bigIntRialToSafeNumber(amountRialBig);
-  const cardLast4 = extractCardLast4(fields, execResult);
+function buildParsedResult(
+  pattern: BankPatternCandidate,
+  match: RegexMatch,
+  input: string,
+): ParseResult {
+  const { fields } = pattern;
+  const amount = readAmount(fields, match, input);
+  if (!amount.ok) return amount;
+
+  const cardLast4 = extractCardLast4(fields, match.groups);
   const reference =
-    fields.refGroup !== undefined ? execResult[fields.refGroup]?.trim() : undefined;
+    fields.refGroup !== undefined ? match.groups[fields.refGroup]?.trim() : undefined;
 
   return {
     ok: true,
@@ -351,11 +348,11 @@ function buildParsedResult(
       bankCode: pattern.bankCode,
       patternId: pattern.id,
       patternVersion: pattern.version,
-      amountRial,
+      amountRial: amount.amountRial,
       ...(cardLast4 ? { cardLast4 } : {}),
       ...(reference ? { reference } : {}),
-      rawAmountText,
-      amountUnit: effectiveUnit,
+      rawAmountText: amount.rawAmountText,
+      amountUnit: amount.amountUnit,
     },
   };
 }
@@ -363,10 +360,98 @@ function buildParsedResult(
 /**
  * True when the message carries a reversal/failure/cancellation marker. Used by the ingest layer
  * to detect a bounce of an ALREADY-paid order (deposit that is clawed back moments later).
+ * Pending or blocked money is deliberately excluded: nothing has been taken back yet.
  */
 export function isReversalMessage(body: string): boolean {
-  const haystack = stripForKeyword(normalizeBankText(body));
-  return REVERSAL_KEYWORDS.some((kw) => haystack.includes(kw));
+  return isClawback(normalizeBankText(body));
+}
+
+interface PatternQuery {
+  body: string;
+  sender?: string;
+  /** Android package that posted the notification; absent for SMS. */
+  packageName?: string;
+  preferredBankCode?: string;
+  patterns: BankPatternCandidate[];
+  senders: BankSenderEntry[];
+}
+
+function findSenderBankCodes(sender: string | undefined, senders: BankSenderEntry[]): Set<string> {
+  const wanted = sender?.trim().toLowerCase();
+  if (!wanted) return new Set();
+  return new Set(
+    senders.filter((entry) => entry.sender.toLowerCase() === wanted).map((entry) => entry.bankCode),
+  );
+}
+
+function findAppBankCode(packageName: string | undefined): string | undefined {
+  if (!packageName) return undefined;
+  return (
+    BANK_DIRECTORY.find((bank) => bank.androidPackage === packageName)?.bankCode ??
+    DEFAULT_BANK_APP_PACKAGES.find((app) => app.packageName === packageName)?.bankCode
+  );
+}
+
+/** Banks this message can come from, judged by who delivered it rather than by its text. */
+function findOriginBankCodes(query: PatternQuery): Set<string> {
+  const appBankCode = findAppBankCode(query.packageName);
+  return appBankCode ? new Set([appBankCode]) : findSenderBankCodes(query.sender, query.senders);
+}
+
+function prioritizePatterns(
+  query: PatternQuery,
+  senderBankCodes: ReadonlySet<string>,
+): BankPatternCandidate[] {
+  const score = (pattern: BankPatternCandidate): number =>
+    (senderBankCodes.has(pattern.bankCode) ? 0 : 2) +
+    (query.preferredBankCode && pattern.bankCode === query.preferredBankCode ? 0 : 1);
+  return [...query.patterns].sort(
+    (a, b) => score(a) - score(b) || a.priority - b.priority || b.version - a.version,
+  );
+}
+
+/**
+ * A sender registered to exactly one bank is better evidence of the bank than a pattern of another
+ * bank that matched through a header-less or shared header.
+ */
+function attributeBank(matchedBankCode: string, senderBankCodes: ReadonlySet<string>): string {
+  const [only] = senderBankCodes;
+  return senderBankCodes.size === 1 && only ? only : matchedBankCode;
+}
+
+function builtInPatternsFor(
+  senderBankCodes: ReadonlySet<string>,
+  preferredBankCode: string | undefined,
+): BankPatternCandidate[] {
+  const [first] = senderBankCodes;
+  const preferred =
+    preferredBankCode && senderBankCodes.has(preferredBankCode) ? preferredBankCode : undefined;
+  const bankCode = preferred ?? (senderBankCodes.size === 1 ? first : undefined);
+  if (!bankCode) return [];
+  const shared = {
+    bankCode,
+    priority: Number.MAX_SAFE_INTEGER,
+    version: BUILT_IN_PATTERN_VERSION,
+  };
+  return [
+    { ...shared, id: GENERIC_PATTERN_ID, ...GENERIC_BANK_PATTERN },
+    { ...shared, id: AMOUNT_FIRST_PATTERN_ID, ...AMOUNT_FIRST_BANK_PATTERN },
+  ];
+}
+
+function regexTimeoutMs(regex: string): number {
+  return hasNestedUnboundedQuantifiers(regex) ? 50 : 500;
+}
+
+function matchPattern(pattern: BankPatternCandidate, normalizedBody: string): ParseResult {
+  const execRes = execRegexBounded(
+    pattern.regex,
+    normalizedBody,
+    regexTimeoutMs(pattern.regex),
+  );
+  if (!execRes.ok) return { ok: false, reason: execRes.reason };
+  if (!execRes.match) return { ok: false, reason: 'REGEX_NO_MATCH' };
+  return buildParsedResult(pattern, execRes.match, normalizedBody);
 }
 
 /**
@@ -375,44 +460,22 @@ export function isReversalMessage(body: string): boolean {
  * back to the paid order it reverses. Returns ok:false when the body is not a reversal or no
  * pattern yields a trustworthy amount.
  */
-export function extractReversalDetails(params: {
-  body: string;
-  sender?: string;
-  preferredBankCode?: string;
-  patterns: BankPatternCandidate[];
-  senders: BankSenderEntry[];
-}): { ok: true; amountRial: number; cardLast4?: string; bankCode: string } | { ok: false } {
+export function extractReversalDetails(
+  params: PatternQuery,
+): { ok: true; amountRial: number; cardLast4?: string; bankCode: string } | { ok: false } {
   if (!isReversalMessage(params.body)) return { ok: false };
   const normalizedBody = normalizeBankText(params.body);
+  const senderBankCodes = findOriginBankCodes(params);
+  const candidates = prioritizePatterns(params, senderBankCodes);
+  const builtIn = builtInPatternsFor(senderBankCodes, params.preferredBankCode);
 
-  const senderBankCodes = new Set(
-    params.sender
-      ? params.senders
-          .filter((s) => s.sender.toLowerCase() === params.sender?.trim().toLowerCase())
-          .map((s) => s.bankCode)
-      : [],
-  );
-  const prioritized = [...params.patterns].sort((a, b) => {
-    const aPref =
-      (senderBankCodes.has(a.bankCode) ? 0 : 2) +
-      (params.preferredBankCode && a.bankCode === params.preferredBankCode ? 0 : 1);
-    const bPref =
-      (senderBankCodes.has(b.bankCode) ? 0 : 2) +
-      (params.preferredBankCode && b.bankCode === params.preferredBankCode ? 0 : 1);
-    if (aPref !== bPref) return aPref - bPref;
-    return a.priority - b.priority;
-  });
-
-  for (const pattern of prioritized) {
-    const timeoutMs = hasNestedUnboundedQuantifiers(pattern.regex) ? 50 : 500;
-    const execRes = execRegexBounded(pattern.regex, normalizedBody, timeoutMs);
-    if (!execRes.ok || !execRes.match) continue;
-    const built = buildParsedResult(pattern, execRes.match);
+  for (const pattern of [...candidates, ...builtIn]) {
+    const built = matchPattern(pattern, normalizedBody);
     if (built.ok) {
       return {
         ok: true,
         amountRial: built.parsed.amountRial,
-        bankCode: built.parsed.bankCode,
+        bankCode: attributeBank(built.parsed.bankCode, senderBankCodes),
         ...(built.parsed.cardLast4 ? { cardLast4: built.parsed.cardLast4 } : {}),
       };
     }
@@ -424,74 +487,56 @@ export function parseSinglePattern(params: {
   pattern: BankPatternCandidate;
   normalizedBody: string;
 }): ParseResult {
-  const kwError = checkCreditDebitKeywords(params.pattern.fields, params.normalizedBody);
-  if (kwError) {
-    return { ok: false, reason: kwError };
-  }
+  const { kind, reason } = classifyTransaction(params.normalizedBody, params.pattern.fields);
+  if (reason) return { ok: false, reason };
 
-  const timeoutMs = hasNestedUnboundedQuantifiers(params.pattern.regex) ? 50 : 500;
-  const execRes = execRegexBounded(params.pattern.regex, params.normalizedBody, timeoutMs);
-  if (!execRes.ok) {
-    return { ok: false, reason: execRes.reason };
-  }
-  if (!execRes.match) {
-    return { ok: false, reason: 'REGEX_NO_MATCH' };
-  }
-  return buildParsedResult(params.pattern, execRes.match);
+  const result = matchPattern(params.pattern, params.normalizedBody);
+  return result.ok ? { ok: true, parsed: { ...result.parsed, transactionKind: kind } } : result;
 }
 
-export function parseBankMessage(params: {
-  body: string;
-  sender?: string;
-  preferredBankCode?: string;
-  patterns: BankPatternCandidate[];
-  senders: BankSenderEntry[];
-}): ParseResult {
+/**
+ * Which rejection to report when nothing parses: a genuine "do not credit" reason must never be
+ * masked by a parsing problem. Unranked reasons collapse into NO_PATTERN_MATCHED.
+ */
+const REASON_PRIORITY: Readonly<Record<string, number>> = {
+  REVERSAL_OR_FAILED_MESSAGE: 6,
+  OTP_MESSAGE: 5,
+  PENDING_OR_BLOCKED_MESSAGE: 4,
+  DEBIT_OR_NON_CREDIT_MESSAGE: 3,
+  AMBIGUOUS_AMOUNT_SPACING: 2,
+  AMBIGUOUS_AMOUNT_UNIT: 2,
+  AMOUNT_LOOKS_LIKE_DATE: 1,
+};
+
+function rankReason(reason: string): number {
+  return REASON_PRIORITY[reason] ?? 0;
+}
+
+export function parseBankMessage(params: PatternQuery): ParseResult {
   const normalizedBody = normalizeBankText(params.body);
+  const senderBankCodes = findOriginBankCodes(params);
 
-  const senderBankCodes = new Set(
-    params.sender
-      ? params.senders
-          .filter((s) => s.sender.toLowerCase() === params.sender?.trim().toLowerCase())
-          .map((s) => s.bankCode)
-      : [],
-  );
-
-  const prioritized = [...params.patterns].sort((a, b) => {
-    const aScore =
-      (senderBankCodes.has(a.bankCode) ? 0 : 2) +
-      (params.preferredBankCode && a.bankCode === params.preferredBankCode ? 0 : 1);
-    const bScore =
-      (senderBankCodes.has(b.bankCode) ? 0 : 2) +
-      (params.preferredBankCode && b.bankCode === params.preferredBankCode ? 0 : 1);
-    if (aScore !== bScore) return aScore - bScore;
-    if (a.priority !== b.priority) return a.priority - b.priority;
-    return b.version - a.version;
-  });
-
-  // When no pattern matches cleanly, surface the most informative rejection reason rather than a
-  // generic NO_PATTERN_MATCHED. A reversal/failure signal outranks a debit signal, which outranks
-  // a fail-closed amount-ambiguity, so a genuine "do not credit" reason is never masked.
-  const REASON_PRIORITY: Record<string, number> = {
-    REVERSAL_OR_FAILED_MESSAGE: 4,
-    DEBIT_OR_NON_CREDIT_MESSAGE: 3,
-    AMBIGUOUS_AMOUNT_SPACING: 2,
-    AMBIGUOUS_AMOUNT_UNIT: 2,
-  };
   let rejectionReason: string | null = null;
   let bestRank = 0;
-  for (const pattern of prioritized) {
+  for (const pattern of prioritizePatterns(params, senderBankCodes)) {
     const res = parseSinglePattern({ pattern, normalizedBody });
-    if (res.ok) return res;
-    const rank = REASON_PRIORITY[res.reason] ?? 0;
-    if (rank > bestRank) {
-      bestRank = rank;
+    if (res.ok) {
+      const bankCode = attributeBank(res.parsed.bankCode, senderBankCodes);
+      return { ok: true, parsed: { ...res.parsed, bankCode } };
+    }
+    if (rankReason(res.reason) > bestRank) {
+      bestRank = rankReason(res.reason);
       rejectionReason = res.reason;
     }
   }
-
-  return {
-    ok: false,
-    reason: rejectionReason ?? 'NO_PATTERN_MATCHED',
-  };
+  // Stored regexes older than the current catalog stop at a leading date; the built-in ones skip it.
+  const builtInMayHelp = !rejectionReason || rejectionReason === 'AMOUNT_LOOKS_LIKE_DATE';
+  const builtIn = builtInMayHelp
+    ? builtInPatternsFor(senderBankCodes, params.preferredBankCode)
+    : [];
+  for (const pattern of builtIn) {
+    const res = parseSinglePattern({ pattern, normalizedBody });
+    if (res.ok || rankReason(res.reason) > 0) return res;
+  }
+  return { ok: false, reason: rejectionReason ?? 'NO_PATTERN_MATCHED' };
 }

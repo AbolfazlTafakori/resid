@@ -1,5 +1,10 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { type IngestMessageInput, paginationQuerySchema } from '@resid/shared';
+import {
+  type IngestMessageInput,
+  paginationQuerySchema,
+  type TransactionKind,
+  TRANSACTION_KIND_CODES,
+} from '@resid/shared';
 import { z } from 'zod';
 
 export const inboundQuerySchema = paginationQuerySchema.extend({
@@ -65,4 +70,8 @@ export class IngestResponseDto {
   order_id!: string | null;
   @ApiPropertyOptional({ enum: ['paid', 'paid_review'], nullable: true })
   order_status?: 'paid' | 'paid_review';
+  @ApiPropertyOptional({ nullable: true, example: 'UNTRUSTED_SENDER' })
+  failure_reason?: string | null;
+  @ApiPropertyOptional({ enum: TRANSACTION_KIND_CODES, nullable: true })
+  transaction_kind?: TransactionKind | null;
 }

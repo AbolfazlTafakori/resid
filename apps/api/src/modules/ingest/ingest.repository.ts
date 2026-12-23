@@ -1,4 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { cardLast4Of } from './card-last4';
+import type { MatchedDeposit } from './duplicate-deposit';
+import type { ExplainableOrder } from './explain-unmatched';
 import {
   alerts,
   cards,
@@ -9,7 +12,11 @@ import {
   plans,
   webhookDeliveries,
 } from '@resid/db';
-import { type MerchantSettings, normalizeDigits, type ParsedInboundData } from '@resid/shared';
+import {
+  DUPLICATE_DEPOSIT_WINDOW_MINUTES,
+  type MerchantSettings,
+  type ParsedInboundData,
+} from '@resid/shared';
 import {
   and,
   count,
@@ -20,6 +27,7 @@ import {
   inArray,
   isNull,
   lte,
+  ne,
   or,
   sql,
   type SQL,
@@ -88,7 +96,8 @@ export class IngestRepository {
       merchantId: string;
       cardId?: string | null;
       totalAmountRial: bigint;
-      bankTsIso: string;
+      /** Already clamped to the receipt time, so it is never in the future. */
+      paymentTimeIso: string;
       cardLast4?: string;
       /**
        * Grace window (minutes) subtracted from an order's reservation time. The matcher trusts
@@ -98,38 +107,38 @@ export class IngestRepository {
     },
   ) {
     const graceMinutes = Number.isFinite(params.graceMinutes) ? Number(params.graceMinutes) : 5;
+    const openStatus = inArray(orders.status, ['pending', 'cooling']);
+    const reservedBeforePayment = sql`${params.paymentTimeIso}::timestamptz >= ${orders.reservedAt} - (${graceMinutes} * interval '1 minute')`;
     if (params.cardLast4 && params.cardLast4.length === 4) {
       const rows = await tx
-        .select({
-          order: orders,
-          cardMasked: cards.cardNumberMasked,
-        })
+        .select({ order: orders, cardMasked: cards.cardNumberMasked })
         .from(orders)
         .innerJoin(cards, eq(orders.cardId, cards.id))
         .where(
           and(
             eq(orders.merchantId, params.merchantId),
             eq(orders.totalAmountRial, params.totalAmountRial),
-            eq(orders.status, 'pending'),
+            openStatus,
             isNull(cards.deletedAt),
-            sql`${params.bankTsIso}::timestamptz >= ${orders.reservedAt} - (${graceMinutes} * interval '1 minute') AND ${params.bankTsIso}::timestamptz <= now()`,
+            reservedBeforePayment,
           ),
         )
         .for('update', { of: orders });
 
       const byLast4 = rows
-        .filter((r) => {
-          const digits = normalizeDigits(r.cardMasked).replace(/\D/g, '');
-          return digits.slice(-4) === params.cardLast4;
-        })
+        .filter((r) => cardLast4Of(r.cardMasked) === params.cardLast4)
         .map((r) => r.order);
 
       if (byLast4.length > 0) {
         return byLast4;
       }
 
+      // The money went to another card of this merchant, so no order on a different card is paid by it.
+      if (await this.findCardIdByLast4(tx, params.merchantId, params.cardLast4)) {
+        return [];
+      }
       if (params.cardId) {
-        // Fall back to device-bound card when no pending order matches parsed card_last4
+        // An unknown last4 is usually the payer's own card: fall back to the device-bound card.
         return rows.filter((r) => r.order.cardId === params.cardId).map((r) => r.order);
       }
       return rows.map((r) => r.order);
@@ -138,8 +147,8 @@ export class IngestRepository {
     const conditions: SQL[] = [
       eq(orders.merchantId, params.merchantId),
       eq(orders.totalAmountRial, params.totalAmountRial),
-      eq(orders.status, 'pending'),
-      sql`${params.bankTsIso}::timestamptz >= ${orders.reservedAt} - (${graceMinutes} * interval '1 minute') AND ${params.bankTsIso}::timestamptz <= now()`,
+      openStatus,
+      reservedBeforePayment,
     ];
     if (params.cardId) {
       conditions.push(eq(orders.cardId, params.cardId));
@@ -150,6 +159,80 @@ export class IngestRepository {
       .from(orders)
       .where(and(...conditions))
       .for('update');
+  }
+
+  /**
+   * Makes concurrent reports of one amount (SMS and app notification) take turns, so the second
+   * one always sees what the first committed.
+   */
+  async lockDepositKey(tx: DbTx, merchantId: string, amountRial: bigint): Promise<void> {
+    const key = `deposit:${merchantId}:${amountRial.toString()}`;
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+  }
+
+  async findCardIdByLast4(tx: DbTx, merchantId: string, last4: string): Promise<string | null> {
+    const rows = await tx
+      .select({ id: cards.id, masked: cards.cardNumberMasked })
+      .from(cards)
+      .where(and(eq(cards.merchantId, merchantId), isNull(cards.deletedAt)));
+    return rows.find((card) => cardLast4Of(card.masked) === last4)?.id ?? null;
+  }
+
+  async findMatchedDeposits(
+    tx: DbTx,
+    params: {
+      merchantId: string;
+      excludeInboundId: string;
+      amountRial: bigint;
+      paymentTimeIso: string;
+    },
+  ): Promise<MatchedDeposit[]> {
+    const window = sql`(${DUPLICATE_DEPOSIT_WINDOW_MINUTES} * interval '1 minute')`;
+    const priorTime = sql`least(${inboundMessages.bankTs}, ${inboundMessages.receivedAt})`;
+    const rows = await tx
+      .select({
+        orderId: orders.id,
+        cardId: orders.cardId,
+        deviceId: inboundMessages.deviceId,
+        source: inboundMessages.source,
+        body: inboundMessages.body,
+        parsed: inboundMessages.parsed,
+      })
+      .from(inboundMessages)
+      .innerJoin(orders, eq(inboundMessages.matchedOrderId, orders.id))
+      .where(
+        and(
+          eq(inboundMessages.merchantId, params.merchantId),
+          eq(inboundMessages.matchStatus, 'matched'),
+          ne(inboundMessages.id, params.excludeInboundId),
+          // A hand-confirmed message may carry no parsed amount; the order total stands in for it.
+          sql`coalesce((${inboundMessages.parsed}->>'amountRial')::bigint, ${orders.totalAmountRial}) = ${params.amountRial.toString()}::bigint`,
+          sql`${priorTime} BETWEEN ${params.paymentTimeIso}::timestamptz - ${window} AND ${params.paymentTimeIso}::timestamptz + ${window}`,
+        ),
+      );
+    return rows.map(({ parsed, ...row }) => ({ ...row, reference: parsed?.reference ?? null }));
+  }
+
+  /** Orders on one card that can explain why an amount found no open order to pay. */
+  async findOrdersForExplanation(
+    tx: DbTx,
+    params: { merchantId: string; cardId: string | null; amountRial: bigint; since: Date },
+  ): Promise<ExplainableOrder[]> {
+    const conditions: Array<SQL | undefined> = [
+      eq(orders.merchantId, params.merchantId),
+      or(
+        and(
+          eq(orders.totalAmountRial, params.amountRial),
+          inArray(orders.status, ['cooling', 'expired', 'cancelled', 'paid', 'paid_review']),
+          gte(orders.updatedAt, params.since),
+        ),
+        and(eq(orders.status, 'pending'), eq(orders.baseAmountRial, params.amountRial)),
+      ),
+    ];
+    if (params.cardId) {
+      conditions.push(eq(orders.cardId, params.cardId));
+    }
+    return tx.select().from(orders).where(and(...conditions));
   }
 
   async findAutoConfirmLimits(
@@ -304,6 +387,7 @@ export class IngestRepository {
       inboundId: string;
       paidAt: Date;
       targetStatus?: 'paid' | 'paid_review';
+      fromStatus: 'pending' | 'cooling';
     },
   ) {
     const updated = await tx
@@ -318,7 +402,7 @@ export class IngestRepository {
         and(
           eq(orders.id, params.orderId),
           eq(orders.merchantId, params.merchantId),
-          eq(orders.status, 'pending'),
+          eq(orders.status, params.fromStatus),
         ),
       )
       .returning();
@@ -329,7 +413,7 @@ export class IngestRepository {
     tx: DbTx,
     params: {
       inboundId: string;
-      matchStatus: 'matched' | 'unmatched' | 'invalid' | 'reversed';
+      matchStatus: 'matched' | 'unmatched' | 'ignored' | 'invalid' | 'reversed';
       parsed: ParsedInboundData | null;
       matchedOrderId: string | null;
       cardId?: string;

@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Optional } from '@nestjs/common';
 import { paymentLinks } from '@resid/db';
-import { bigIntRialToSafeNumber, ERROR_CODES } from '@resid/shared';
-import { and, eq } from 'drizzle-orm';
+import { bigIntRialToSafeNumber, ERROR_CODES, INBOUND_MATCH_LOOKBACK_MINUTES } from '@resid/shared';
+import { and, eq, inArray } from 'drizzle-orm';
 import { AppProblemException } from '../../common/errors/problem.exception';
 import { recordOutboxEventInTx } from '../../common/events/outbox-event.util';
 import { buildOrderPaidWebhookPayload } from '../../common/orders/order-paid-webhook.util';
@@ -10,6 +10,8 @@ import { TenancyService } from '../../common/tenancy/tenancy.service';
 import type { AdminAuthContext } from '../../common/types/auth.types';
 import { QueueService } from '../../worker/queue.service';
 import { AuditService } from '../audit/audit.service';
+import { EXPLAIN_LOOKBACK_MS, explainOrder } from '../ingest/explain-unmatched';
+import { effectiveBankTime } from '../ingest/match-decision';
 import type { UnmatchedQueryInput } from './unmatched.dto';
 import { UnmatchedRepository, type UnmatchedTx } from './unmatched.repository';
 
@@ -19,6 +21,35 @@ function extractParsedAmountRial(parsed: unknown): number | null {
   }
   const amt = (parsed as Record<string, unknown>).amountRial;
   return typeof amt === 'number' && Number.isInteger(amt) && amt > 0 ? amt : null;
+}
+
+type UnmatchedItem = Awaited<ReturnType<UnmatchedRepository['findPaginated']>>['items'][number];
+type CandidateOrder = Awaited<ReturnType<UnmatchedRepository['findCandidateOrders']>>[number];
+
+/** Open orders with the exact total on any card, plus the explanations available on the device's card. */
+function isCandidateFor(item: UnmatchedItem, order: CandidateOrder, amountRial: bigint): boolean {
+  if (order.merchantId !== item.merchantId) return false;
+  if (order.status === 'pending' && order.totalAmountRial === amountRial) return true;
+  if (item.cardId && order.cardId !== item.cardId) return false;
+  const reason = explainOrder(order, {
+    amountRial,
+    paymentTime: effectiveBankTime(item.bankTs, item.receivedAt),
+    graceMinutes: INBOUND_MATCH_LOOKBACK_MINUTES,
+  });
+  return reason !== null && reason !== 'POSSIBLE_DOUBLE_PAYMENT';
+}
+
+function serializeCandidate(order: CandidateOrder, amountRial: number) {
+  const totalRial = bigIntRialToSafeNumber(order.totalAmountRial);
+  return {
+    id: order.id,
+    merchant_order_ref: order.merchantOrderRef,
+    total_amount_rial: totalRial,
+    card_id: order.cardId,
+    expires_at: order.expiresAt.toISOString(),
+    status: order.status,
+    amount_diff_rial: amountRial - totalRial,
+  };
 }
 
 @Injectable()
@@ -31,41 +62,25 @@ export class UnmatchedService {
     @Optional() private readonly redis?: RedisService,
   ) {}
 
-  private async buildCandidateMap(
-    items: Awaited<ReturnType<UnmatchedRepository['findPaginated']>>['items'],
-  ) {
-    const parsedAmounts: Array<{ merchantId: string; amount: bigint }> = [];
-    for (const item of items) {
-      const amt = extractParsedAmountRial(item.parsed);
-      if (amt !== null) parsedAmounts.push({ merchantId: item.merchantId, amount: BigInt(amt) });
-    }
-    const candidateRows = await this.repo.findCandidatePendingOrders(
-      [...new Set(parsedAmounts.map((p) => p.merchantId))],
-      [...new Set(parsedAmounts.map((p) => p.amount))],
+  private async loadCandidateOrders(items: UnmatchedItem[]): Promise<CandidateOrder[]> {
+    const priced = items.filter((item) => extractParsedAmountRial(item.parsed) !== null);
+    if (priced.length === 0) return [];
+    const oldest = Math.min(
+      ...priced.map((item) => effectiveBankTime(item.bankTs, item.receivedAt).getTime()),
     );
-    const map = new Map<
-      string,
-      Array<{
-        id: string;
-        merchant_order_ref: string;
-        total_amount_rial: number;
-        card_id: string;
-        expires_at: string;
-      }>
-    >();
-    for (const c of candidateRows) {
-      const key = `${c.merchantId}:${c.totalAmountRial.toString()}`;
-      const bucket = map.get(key) ?? [];
-      bucket.push({
-        id: c.id,
-        merchant_order_ref: c.merchantOrderRef,
-        total_amount_rial: bigIntRialToSafeNumber(c.totalAmountRial),
-        card_id: c.cardId,
-        expires_at: c.expiresAt.toISOString(),
-      });
-      map.set(key, bucket);
-    }
-    return map;
+    return this.repo.findCandidateOrders(
+      [...new Set(priced.map((item) => item.merchantId))],
+      [...new Set(priced.map((item) => BigInt(extractParsedAmountRial(item.parsed) ?? 0)))],
+      new Date(oldest - EXPLAIN_LOOKBACK_MS),
+    );
+  }
+
+  private candidatesFor(item: UnmatchedItem, orders: CandidateOrder[]) {
+    const amountRial = extractParsedAmountRial(item.parsed);
+    if (amountRial === null) return [];
+    return orders
+      .filter((order) => isCandidateFor(item, order, BigInt(amountRial)))
+      .map((order) => serializeCandidate(order, amountRial));
   }
 
   async list(admin: AdminAuthContext, query: UnmatchedQueryInput) {
@@ -84,29 +99,25 @@ export class UnmatchedService {
       exportAll: query.export === 'csv',
     });
 
-    const candidateMap = await this.buildCandidateMap(result.items);
+    const candidateOrders = await this.loadCandidateOrders(result.items);
 
     return {
-      items: result.items.map((m) => {
-        const parsedAmt = extractParsedAmountRial(m.parsed);
-        const candidateKey = parsedAmt ? `${m.merchantId}:${parsedAmt}` : null;
-        return {
-          id: m.id,
-          merchant_id: m.merchantId,
-          device_id: m.deviceId,
-          card_id: m.cardId,
-          source: m.source,
-          sender: m.sender,
-          package_name: m.packageName,
-          body: m.body,
-          bank_ts: m.bankTs.toISOString(),
-          received_at: m.receivedAt.toISOString(),
-          parsed: m.parsed,
-          match_status: m.matchStatus,
-          failure_reason: m.failureReason,
-          candidate_orders: candidateKey ? (candidateMap.get(candidateKey) ?? []) : [],
-        };
-      }),
+      items: result.items.map((m) => ({
+        id: m.id,
+        merchant_id: m.merchantId,
+        device_id: m.deviceId,
+        card_id: m.cardId,
+        source: m.source,
+        sender: m.sender,
+        package_name: m.packageName,
+        body: m.body,
+        bank_ts: m.bankTs.toISOString(),
+        received_at: m.receivedAt.toISOString(),
+        parsed: m.parsed,
+        match_status: m.matchStatus,
+        failure_reason: m.failureReason,
+        candidate_orders: this.candidatesFor(m, candidateOrders),
+      })),
       total: result.total,
       page: query.page,
       limit: query.limit,
@@ -147,12 +158,13 @@ export class UnmatchedService {
         detail: 'Target order does not exist for this merchant',
       });
     }
-    if (order.status !== 'pending') {
+    // The money has arrived, so an order that ran out of time can still be settled by hand.
+    if (order.status !== 'pending' && order.status !== 'cooling' && order.status !== 'expired') {
       throw new AppProblemException({
         status: HttpStatus.CONFLICT,
         code: ERROR_CODES.ORDER_NOT_PENDING,
         title: 'Order Cannot Be Confirmed',
-        detail: `Order must be pending to confirm (current status: "${order.status}")`,
+        detail: `Order must be pending, cooling or expired to confirm (current status: "${order.status}")`,
       });
     }
     return { inbound, order };
@@ -173,9 +185,15 @@ export class UnmatchedService {
         status: 'paid',
         paidAt: params.paidAt,
         inboundSource: 'manual',
+        expiredAt: null,
         updatedAt: params.paidAt,
       })
-      .where(and(eq(paymentLinks.orderId, params.order.id), eq(paymentLinks.status, 'pending')))
+      .where(
+        and(
+          eq(paymentLinks.orderId, params.order.id),
+          inArray(paymentLinks.status, ['pending', 'expired']),
+        ),
+      )
       .returning({ publicId: paymentLinks.publicId, orderRef: paymentLinks.orderRef });
 
     const pl = updatedLinks[0];
@@ -252,6 +270,8 @@ export class UnmatchedService {
       beforeInboundStatus: inbound.matchStatus,
       beforeOrderStatus: order.status,
       orderId: order.id,
+      parsedAmountRial: extractParsedAmountRial(inbound.parsed),
+      orderTotalRial: bigIntRialToSafeNumber(order.totalAmountRial),
       deliveryIdToEnqueue: delivery?.id ?? null,
       outboxDeliveryIds: linkOutcome.outboxDeliveryIds,
       paymentLinkPublicId: linkOutcome.publicId,
@@ -281,7 +301,13 @@ export class UnmatchedService {
       entity: 'inbound_message',
       entityId: outcome.inboundId,
       before: { match_status: outcome.beforeInboundStatus, order_status: outcome.beforeOrderStatus },
-      after: { match_status: 'matched', order_id: outcome.orderId, order_status: 'paid' },
+      after: {
+        match_status: 'matched',
+        order_id: outcome.orderId,
+        order_status: 'paid',
+        parsed_amount_rial: outcome.parsedAmountRial,
+        order_total_amount_rial: outcome.orderTotalRial,
+      },
       ip,
     });
 
@@ -315,6 +341,14 @@ export class UnmatchedService {
     );
 
     const updated = await this.repo.markIgnored(inboundId, reason);
+    if (!updated) {
+      throw new AppProblemException({
+        status: HttpStatus.CONFLICT,
+        code: ERROR_CODES.CONFLICT,
+        title: 'Invalid Inbound State',
+        detail: 'A message already matched to an order cannot be ignored',
+      });
+    }
     await this.audit.log({
       actorUserId: admin.userId,
       merchantId: before.merchantId,
@@ -323,8 +357,9 @@ export class UnmatchedService {
       entityId: inboundId,
       before: { match_status: before.matchStatus, failure_reason: before.failureReason },
       after: {
-        match_status: updated?.matchStatus ?? 'ignored',
-        failure_reason: updated?.failureReason ?? null,
+        match_status: updated.matchStatus,
+        failure_reason: updated.failureReason,
+        ...(reason?.trim() ? { note: reason.trim() } : {}),
       },
       ip,
     });

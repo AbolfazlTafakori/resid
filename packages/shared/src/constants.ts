@@ -41,6 +41,8 @@ export const MAX_ORDER_AMOUNT_RIAL = 2_000_000_000;
 export const MAX_BANK_PATTERN_REGEX_LENGTH = 1000;
 export const MAX_SMS_PARSE_LENGTH = 2000;
 export const INBOUND_MATCH_LOOKBACK_MINUTES = 5;
+/** Two reports of one deposit (bank SMS + bank app notification) arrive within this window. */
+export const DUPLICATE_DEPOSIT_WINDOW_MINUTES = 15;
 export const HMAC_MAX_SKEW_SECONDS = 300;
 export const DEFAULT_RATE_LIMIT_PER_MIN = 60;
 export const PAIRING_CODE_LENGTH = 8;
@@ -172,6 +174,7 @@ export type CardStatus = 'active' | 'inactive';
 export type AlertRule =
   | 'device_offline'
   | 'unmatched_waiting'
+  | 'payment_reversed'
   | 'webhook_failing'
   | 'match_rate_low'
   | 'daily_summary';

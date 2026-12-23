@@ -9,6 +9,7 @@ import {
   PAYMENT_LINK_MAX_TTL_SECONDS,
   PAYMENT_LINK_MIN_TTL_SECONDS,
 } from './constants.js';
+import { TRANSACTION_KIND_CODES } from './transactions.js';
 
 export const uuidSchema = z.uuid();
 
@@ -62,6 +63,8 @@ export const parsedInboundSchema = z.object({
   reference: z.string().optional(),
   rawAmountText: z.string(),
   amountUnit: z.enum(['rial', 'toman']),
+  /** Absent on rows stored before classification existed. */
+  transactionKind: z.enum(TRANSACTION_KIND_CODES).optional(),
 });
 export type ParsedInboundData = z.infer<typeof parsedInboundSchema>;
 

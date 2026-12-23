@@ -2302,7 +2302,8 @@
                 "paid_review",
                 "expired",
                 "cooling",
-                "cancelled"
+                "cancelled",
+                "reversed"
               ]
             }
           },
@@ -3075,7 +3076,8 @@
                 "matched",
                 "unmatched",
                 "ignored",
-                "invalid"
+                "invalid",
+                "reversed"
               ]
             }
           },
@@ -6564,7 +6566,8 @@
               "matched",
               "unmatched",
               "ignored",
-              "invalid"
+              "invalid",
+              "reversed"
             ]
           },
           "order_id": {
@@ -6577,6 +6580,32 @@
             "enum": [
               "paid",
               "paid_review"
+            ],
+            "nullable": true
+          },
+          "failure_reason": {
+            "type": "object",
+            "nullable": true,
+            "example": "UNTRUSTED_SENDER"
+          },
+          "transaction_kind": {
+            "type": "string",
+            "enum": [
+              "card_transfer",
+              "account_transfer",
+              "interbank_transfer",
+              "deposit",
+              "wallet_topup",
+              "cash_or_cheque",
+              "merchant_settlement",
+              "interest",
+              "payroll_or_loan",
+              "debit",
+              "failed",
+              "pending",
+              "reversal",
+              "otp",
+              "unknown"
             ],
             "nullable": true
           }

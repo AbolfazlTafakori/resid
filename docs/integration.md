@@ -34,6 +34,8 @@ Accept automated Iranian **card-to-card** payments in Telegram bots, websites, a
 
 Every state transition (`payment_link.created`, `payment_link.viewed`, `payment_link.paid`, `payment_link.paid_review`, `payment_link.expired`, `payment_link.cancelled`, `payment_link.unmatched`, `payment_link.manual_confirmed`, `webhook.test`) is written to the `events` transactional outbox table inside the same PostgreSQL transaction as the state mutation.
 
+`payment_link.paid` can arrive after `payment_link.expired` for the same link: the customer paid in time but the bank message was relayed late, or an operator confirmed the expired order by hand. Accept the paid event in that case.
+
 - **`payment_link.paid_review`**: Emitted when a matched payment exceeds the merchant's plan `auto_confirm_limit_rial` (or merchant `max_auto_confirm_rial`). The checkout page displays a manual-review screen and holds `signed_callback_url` until confirmed by the merchant (via `/panel/orders` or `/panel/unmatched`) or platform owner (which then emits `payment_link.paid`).
 - **Merchant Branding & Plans**: Payment links automatically return `brand` (`accent`, `bg`, `radius`, `font_scale`, `logo_url` served from `/brand/<merchant_id>/logo.<ext>`, `instructions_text`, `success_text`, `show_powered_by`, `support_url`) configured in the Merchant Panel (`/panel/brand`). Fee calculation (`fee_rial`, `net_rial`) is reporting-only integer Rial math on the active plan (`starter` / `business` / `enterprise`).
 

@@ -11,6 +11,7 @@ import {
   inboundMessages,
   merchants,
   orders,
+  paymentLinks,
   webhookDeliveries,
 } from '@resid/db';
 import { runMigrations } from '@resid/db/migrate';
@@ -22,6 +23,7 @@ import { and, count, eq, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module';
 import { DrizzleService } from '../../src/common/db/drizzle.service';
+import { RedisService } from '../../src/common/redis/redis.service';
 import { ProblemDetailsFilter } from '../../src/common/filters/problem-details.filter';
 import { LoggingInterceptor } from '../../src/common/interceptors/logging.interceptor';
 import { BankPatternsService } from '../../src/modules/bank-patterns/bank-patterns.service';
@@ -139,6 +141,53 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
       },
       body,
     });
+  }
+
+  async function adminPost(path: string, payload: unknown) {
+    const token = await adminLogin();
+    return fetch(`${apiUrl}${path}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async function reserve(merchantOrderRef: string, baseAmountRial: number) {
+    const res = await merchantPost('/v1/orders', {
+      merchant_order_ref: merchantOrderRef,
+      base_amount_rial: baseAmountRial,
+    });
+    expect(res.status).toBe(201);
+    return (await res.json()) as { order_id: string; total_amount_rial: number; code: number };
+  }
+
+  async function orderRow(orderId: string) {
+    const [row] = await drizzle.db.select().from(orders).where(eq(orders.id, orderId));
+    if (!row) throw new Error(`order ${orderId} not found`);
+    return row;
+  }
+
+  /** Delivers a Bank Melli deposit; overrides change the channel, sender, text or bank clock. */
+  async function reportDeposit(
+    amountRial: number,
+    overrides: Partial<Parameters<typeof deviceIngest>[0]> = {},
+  ) {
+    const res = await deviceIngest({
+      source: 'sms',
+      sender: 'BankMelli',
+      package_name: null,
+      body: `بانک ملی ایران\nانتقال به کارت *1234\nمبلغ: ${amountRial} ریال`,
+      bank_ts: new Date().toISOString(),
+      ...overrides,
+    });
+    expect(res.status).toBe(200);
+    return (await res.json()) as {
+      match: boolean;
+      match_status: string;
+      order_id: string | null;
+      failure_reason: string | null;
+      inbound_id: string;
+    };
   }
 
   async function adminLogin(): Promise<string> {
@@ -451,7 +500,7 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     expect(rows[0]?.total).toBe(1);
   });
 
-  it('T5 & T6 & B4: ingest during cooling or after expiry -> unmatched; manual confirm rejected on non-pending order', async () => {
+  it('T5 & T6 & B4: late payment stays unmatched, can be confirmed by hand when expired, never when cancelled', async () => {
     // T5: pending -> cooling
     const r5 = await merchantPost('/v1/orders', {
       merchant_order_ref: 'T5-COOLING',
@@ -505,19 +554,26 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     expect(expiredJson.match).toBe(false);
     expect(expiredJson.match_status).toBe('unmatched');
 
-    // B4: admin cannot confirm unmatched inbound against an expired order
-    const token = await adminLogin();
-    const confirmRes = await fetch(`${apiUrl}/v1/admin/unmatched/${expiredJson.inbound_id}/confirm`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${token}`,
-      },
-      body: JSON.stringify({ order_id: o5.order_id }),
+    expect(expiredJson).toMatchObject({ failure_reason: 'LATE_PAYMENT' });
+
+    // B4: a cancelled order can never be confirmed; an expired one records money that did arrive
+    const cancelled = await reserve('T5-CANCELLED', 51000);
+    expect((await merchantPost(`/v1/orders/${cancelled.order_id}/cancel`, {})).status).toBe(200);
+    const confirmCancelled = await adminPost(`/v1/admin/unmatched/${expiredJson.inbound_id}/confirm`, {
+      order_id: cancelled.order_id,
     });
-    expect(confirmRes.status).toBe(409);
-    const problem = (await confirmRes.json()) as { code: string };
+    expect(confirmCancelled.status).toBe(409);
+    const problem = (await confirmCancelled.json()) as { code: string };
     expect(problem.code).toBe(ERROR_CODES.ORDER_NOT_PENDING);
+
+    const confirmExpired = await adminPost(`/v1/admin/unmatched/${expiredJson.inbound_id}/confirm`, {
+      order_id: o5.order_id,
+    });
+    expect(confirmExpired.status).toBe(200);
+    expect((await orderRow(o5.order_id)).status).toBe('paid');
+
+    const ignoreMatched = await adminPost(`/v1/admin/unmatched/${expiredJson.inbound_id}/ignore`, {});
+    expect(ignoreMatched.status).toBe(409);
   });
 
   it('T7: customer paying rounded base amount instead of total becomes unmatched and appears in unmatched queue', async () => {
@@ -541,6 +597,7 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     };
     expect(ingestJson.match).toBe(false);
     expect(ingestJson.match_status).toBe('unmatched');
+    expect(ingestJson).toMatchObject({ failure_reason: 'ROUNDED_AMOUNT' });
 
     const token = await adminLogin();
     const queueRes = await fetch(`${apiUrl}/v1/admin/unmatched?page=1&limit=50`, {
@@ -956,6 +1013,140 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
       accepted: true,
       match: true,
       order_id: o1.order_id,
+    });
+
+    // 3. Money that names Card 2 never pays an order of Card 1, even when Card 2 has nothing open.
+    const r3 = await merchantPost('/v1/orders', {
+      merchant_order_ref: 'C4-CARD1-ONLY',
+      base_amount_rial: 76000,
+      card_id: seeded.cardId,
+    });
+    const o3 = (await r3.json()) as { order_id: string; total_amount_rial: number };
+    const wrongCardRes = await deviceIngest({
+      source: 'sms',
+      sender: 'BankMelli',
+      package_name: null,
+      body: `بانک ملی ایران\nواریز به کارت *4455\nمبلغ: ${o3.total_amount_rial} ریال\nپیگیری: 881124`,
+      bank_ts: new Date().toISOString(),
+    });
+    expect(await wrongCardRes.json()).toMatchObject({ match: false, match_status: 'unmatched' });
+    const [o3Row] = await drizzle.db.select().from(orders).where(eq(orders.id, o3.order_id));
+    expect(o3Row?.status).toBe('pending');
+  });
+
+  describe('wrong-order and missed-payment guards', () => {
+    // These tests spend merchant API budget that the later load tests need in full.
+    afterAll(async () => {
+      const { client } = app.get(RedisService);
+      const buckets = await client.keys('resid:rl:*');
+      if (buckets.length > 0) await client.del(...buckets);
+    });
+
+    const bankApp = {
+      source: 'notification' as const,
+      sender: '0|com.pmb.mobile|1001|null|1000',
+      package_name: 'com.pmb.mobile',
+    };
+
+    it('pays once when SMS and app notification report one deposit at the same moment', async () => {
+      const order = await reserve('DUP-CONCURRENT', 120000);
+
+      const results = await Promise.all([
+        reportDeposit(order.total_amount_rial),
+        reportDeposit(order.total_amount_rial, {
+          ...bankApp,
+          body: `بانک ملی ایران\nواریز مبلغ: ${order.total_amount_rial} ریال\nکارت *1234`,
+        }),
+      ]);
+
+      expect(results.map((r) => r.match_status).sort()).toEqual(['ignored', 'matched']);
+      expect(results.map((r) => r.order_id)).toEqual([order.order_id, order.order_id]);
+      expect(results.find((r) => !r.match)?.failure_reason).toBe('DUPLICATE_NOTIFICATION');
+    });
+
+    it('does not hand out a just-paid total again', async () => {
+      // base=2000 leaves only the codes 10..40, so reuse would be certain without the guard
+      const orderIds: string[] = [];
+      for (let i = 0; i < 4; i++) {
+        const order = await reserve(`REUSE-${i}`, 2000);
+        orderIds.push(order.order_id);
+        expect((await reportDeposit(order.total_amount_rial)).order_id).toBe(order.order_id);
+      }
+
+      const res = await merchantPost('/v1/orders', {
+        merchant_order_ref: 'REUSE-AFTER',
+        base_amount_rial: 2000,
+      });
+      expect(res.status).toBe(409);
+      expect(((await res.json()) as { code: string }).code).toBe(ERROR_CODES.AMOUNT_RANGE_EXHAUSTED);
+      expect(orderIds).toHaveLength(4);
+    });
+
+    it('confirms an on-time payment relayed after the order went cooling, including its link', async () => {
+      const order = await reserve('LATE-RELAY', 130000);
+      const row = await orderRow(order.order_id);
+      await drizzle.db.insert(paymentLinks).values({
+        publicId: 'pl_late_relay',
+        merchantId: row.merchantId,
+        orderId: row.id,
+        cardId: row.cardId,
+        orderRef: row.merchantOrderRef,
+        baseAmountRial: row.baseAmountRial,
+        code: row.code,
+        totalAmountRial: row.totalAmountRial,
+        expiresAt: row.expiresAt,
+      });
+      await drizzle.db
+        .update(orders)
+        .set({
+          reservedAt: new Date(Date.now() - 20 * 60_000),
+          expiresAt: new Date(Date.now() - 5 * 60_000),
+        })
+        .where(eq(orders.id, order.order_id));
+      await expiryProcessor.processExpiries(new Date());
+      expect((await orderRow(order.order_id)).status).toBe('cooling');
+
+      const result = await reportDeposit(order.total_amount_rial, {
+        bank_ts: new Date(Date.now() - 10 * 60_000).toISOString(),
+      });
+
+      expect(result).toMatchObject({ match: true, order_id: order.order_id });
+      expect((await orderRow(order.order_id)).status).toBe('paid');
+      const [link] = await drizzle.db
+        .select()
+        .from(paymentLinks)
+        .where(eq(paymentLinks.orderId, order.order_id));
+      expect(link).toMatchObject({ status: 'paid', expiredAt: null });
+    });
+
+    it('matches a deposit stamped by an SMSC clock that runs ahead', async () => {
+      const order = await reserve('FUTURE-CLOCK', 140000);
+
+      const result = await reportDeposit(order.total_amount_rial, {
+        bank_ts: new Date(Date.now() + 10 * 60_000).toISOString(),
+      });
+
+      expect(result).toMatchObject({ match: true, order_id: order.order_id });
+    });
+
+    it('leaves a deposit texted from a personal number unconfirmed', async () => {
+      const order = await reserve('SPOOF', 150000);
+
+      const result = await reportDeposit(order.total_amount_rial, { sender: '+989121234567' });
+
+      expect(result).toMatchObject({ match: false, failure_reason: 'UNTRUSTED_SENDER' });
+      expect((await orderRow(order.order_id)).status).toBe('pending');
+    });
+
+    it('auto-selects a card with a phone online over an emptier unwatched one', async () => {
+      await drizzle.db
+        .update(devices)
+        .set({ lastHeartbeatAt: new Date() })
+        .where(eq(devices.cardId, seeded.cardId));
+
+      const order = await reserve('ONLINE-CARD', 160000);
+
+      expect((await orderRow(order.order_id)).cardId).toBe(seeded.cardId);
     });
   });
 

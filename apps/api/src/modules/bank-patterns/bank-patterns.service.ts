@@ -25,6 +25,7 @@ import {
   parseSinglePattern,
   validatePatternSafety,
 } from './bank-parser';
+import { canonicalSender } from '../ingest/sender-identity';
 
 const RELOAD_CHANNEL = 'resid:patterns:reload';
 
@@ -65,9 +66,16 @@ export class BankPatternsService implements OnModuleInit {
     };
   }
 
+  /** Reads the cache that `parseInbound`/`parseReversal` just refreshed. */
+  isRegisteredSender(sender: string): boolean {
+    const wanted = canonicalSender(sender);
+    return this.cachedSenders.some((entry) => canonicalSender(entry.sender) === wanted);
+  }
+
   async parseInbound(params: {
     body: string;
     sender?: string;
+    packageName?: string | null;
     preferredBankCode?: string;
     forceReload?: boolean;
   }): Promise<ParseResult> {
@@ -77,6 +85,7 @@ export class BankPatternsService implements OnModuleInit {
     return parseBankMessage({
       body: params.body,
       sender: params.sender,
+      ...(params.packageName ? { packageName: params.packageName } : {}),
       preferredBankCode: params.preferredBankCode,
       patterns: this.cachedPatterns,
       senders: this.cachedSenders,
@@ -90,6 +99,7 @@ export class BankPatternsService implements OnModuleInit {
   async parseReversal(params: {
     body: string;
     sender?: string;
+    packageName?: string | null;
     preferredBankCode?: string;
     forceReload?: boolean;
   }): Promise<{ ok: true; amountRial: number; cardLast4?: string; bankCode: string } | { ok: false }> {
@@ -103,6 +113,7 @@ export class BankPatternsService implements OnModuleInit {
     return extractReversalDetails({
       body: params.body,
       sender: params.sender,
+      ...(params.packageName ? { packageName: params.packageName } : {}),
       preferredBankCode: params.preferredBankCode,
       patterns: this.cachedPatterns,
       senders: this.cachedSenders,

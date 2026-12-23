@@ -162,9 +162,11 @@ describe('OrdersService Reserve Algorithm', () => {
     expect(res.total_amount_rial % 10).toBe(0);
   });
 
-  it('throws AMOUNT_RANGE_EXHAUSTED after 10 collisions', async () => {
+  it('throws AMOUNT_RANGE_EXHAUSTED after 10 collisions when no code is free', async () => {
+    const everyTotal = new Set(Array.from({ length: 200 }, (_, i) => BigInt(10001 + i)));
     const { service, repo } = createOrdersService({
       tryInsertReservation: vi.fn<TryInsertFn>().mockResolvedValue(null),
+      findHeldTotals: vi.fn<OrdersRepository['findHeldTotals']>().mockResolvedValue(everyTotal),
     });
 
     await expect(
@@ -178,6 +180,40 @@ describe('OrdersService Reserve Algorithm', () => {
       code: ERROR_CODES.AMOUNT_RANGE_EXHAUSTED,
     });
     expect(repo.tryInsertReservation).toHaveBeenCalledTimes(10);
+  });
+
+  it('reserves the one free Toman-aligned code when random picks keep colliding', async () => {
+    const tryInsertReservation = vi.fn<TryInsertFn>(async (params) =>
+      params.code === 170
+        ? ({
+            id: 'order-free',
+            code: params.code,
+            totalAmountRial: params.totalAmountRial,
+            expiresAt: params.expiresAt,
+          } as Awaited<ReturnType<TryInsertFn>>)
+        : null,
+    );
+    // base 10000 allows codes 10..200; all but 170 are held
+    const held = new Set(
+      Array.from({ length: 20 }, (_, i) => 10000n + BigInt((i + 1) * 10)).filter(
+        (total) => total !== 10170n,
+      ),
+    );
+    const { service } = createOrdersService({
+      tryInsertReservation,
+      findHeldTotals: vi.fn<OrdersRepository['findHeldTotals']>().mockResolvedValue(held),
+    });
+
+    const res = await service.reserveOrder(
+      merchantCtx,
+      { merchant_order_ref: 'REF-FREE', base_amount_rial: 10000 },
+      undefined,
+      (min) => min,
+    );
+
+    expect(res.total_amount_rial).toBe(10170);
+    expect(tryInsertReservation).toHaveBeenCalledTimes(11);
+    expect(tryInsertReservation.mock.calls[0]?.[0].reuseWindowMs).toBe(45 * 60_000);
   });
 
   it('throws DUPLICATE_ORDER_REF when merchant_order_ref already exists', async () => {

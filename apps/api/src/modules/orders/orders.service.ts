@@ -3,9 +3,11 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   addRial,
   bigIntRialToSafeNumber,
+  computeCodeMax,
   computeOrderFeeRial,
   type CreateOrderInput,
   type CreateOrderResponse,
+  DUPLICATE_DEPOSIT_WINDOW_MINUTES,
   ERROR_CODES,
   ORDER_COOLDOWN_MINUTES,
   ORDER_TTL_MINUTES,
@@ -40,6 +42,27 @@ function isUniqueConstraintError(err: unknown, constraintName: string): boolean 
     return cause.code === '23505' && cause.constraint === constraintName;
   }
   return false;
+}
+
+/** Every suffix that keeps the total a whole Toman. */
+function tomanAlignedCodes(baseAmountRial: bigint): number[] {
+  const codeMax = computeCodeMax(baseAmountRial);
+  const firstCode = Number((10n - (baseAmountRial % 10n)) % 10n) || 10;
+  const codes: number[] = [];
+  for (let code = firstCode; code <= codeMax; code += 10) codes.push(code);
+  return codes;
+}
+
+interface ReservationRequest {
+  merchantId: string;
+  cardId: string;
+  input: CreateOrderInput;
+  baseBig: Rial;
+  feePercent: string;
+  ttlMs: number;
+  cooldownMs: number;
+  reuseWindowMs: number;
+  randomIntFn: (min: number, maxExclusive: number) => number;
 }
 
 function serializeOrder(
@@ -151,61 +174,74 @@ export class OrdersService {
     return card;
   }
 
-  private async allocateUniqueOrderRow(params: {
-    merchantId: string;
-    cardId: string;
-    input: CreateOrderInput;
-    baseBig: Rial;
-    feePercent: string;
-    ttlMs: number;
-    cooldownMs: number;
-    randomIntFn: (min: number, maxExclusive: number) => number;
-  }) {
-    const now = new Date();
-    const expiresAt = new Date(now.getTime() + params.ttlMs);
-    const cooldownUntil = new Date(now.getTime() + params.cooldownMs);
-
-    // More attempts reduce false "range exhausted" errors under dense, high-throughput traffic
-    // where many open orders already occupy nearby suffixes on the same card.
-    const maxAttempts = 10;
-    for (let attempt = 0; attempt < maxAttempts; attempt++) {
-      const code = pickUniqueAmountCodeRial(params.baseBig, params.randomIntFn);
-      const totalAmountRial: Rial = addRial(params.baseBig, toRial(code));
-      const { feeRial, netRial } = computeOrderFeeRial(totalAmountRial, params.feePercent);
-      try {
-        const inserted = await this.repo.tryInsertReservation({
-          merchantId: params.merchantId,
-          cardId: params.cardId,
-          merchantOrderRef: params.input.merchant_order_ref,
-          baseAmountRial: params.baseBig,
-          code,
-          totalAmountRial,
-          feeRial,
-          netRial,
-          reservedAt: now,
-          expiresAt,
-          cooldownUntil,
-          metadata: params.input.metadata ?? {},
+  private async tryReserveCode(request: ReservationRequest, code: number, now: Date) {
+    const totalAmountRial: Rial = addRial(request.baseBig, toRial(code));
+    const { feeRial, netRial } = computeOrderFeeRial(totalAmountRial, request.feePercent);
+    try {
+      return await this.repo.tryInsertReservation({
+        merchantId: request.merchantId,
+        cardId: request.cardId,
+        merchantOrderRef: request.input.merchant_order_ref,
+        baseAmountRial: request.baseBig,
+        code,
+        totalAmountRial,
+        feeRial,
+        netRial,
+        reservedAt: now,
+        expiresAt: new Date(now.getTime() + request.ttlMs),
+        cooldownUntil: new Date(now.getTime() + request.cooldownMs),
+        metadata: request.input.metadata ?? {},
+        reuseWindowMs: request.reuseWindowMs,
+      });
+    } catch (err: unknown) {
+      if (isUniqueConstraintError(err, 'orders_merchant_id_merchant_order_ref_key')) {
+        throw new AppProblemException({
+          status: HttpStatus.CONFLICT,
+          code: ERROR_CODES.DUPLICATE_ORDER_REF,
+          title: 'Duplicate Order Reference',
+          detail: `Order reference "${request.input.merchant_order_ref}" already exists`,
         });
-        if (inserted) return inserted;
-      } catch (err: unknown) {
-        if (isUniqueConstraintError(err, 'orders_merchant_id_merchant_order_ref_key')) {
-          throw new AppProblemException({
-            status: HttpStatus.CONFLICT,
-            code: ERROR_CODES.DUPLICATE_ORDER_REF,
-            title: 'Duplicate Order Reference',
-            detail: `Order reference "${params.input.merchant_order_ref}" already exists`,
-          });
-        }
-        throw err;
       }
+      throw err;
     }
+  }
+
+  /** Walks the codes still free, from a random start so concurrent callers rarely collide. */
+  private async reserveFromFreeCodes(request: ReservationRequest, now: Date) {
+    const codes = tomanAlignedCodes(request.baseBig);
+    const held = await this.repo.findHeldTotals({
+      merchantId: request.merchantId,
+      cardId: request.cardId,
+      minTotalRial: request.baseBig,
+      maxTotalRial: request.baseBig + BigInt(computeCodeMax(request.baseBig)),
+      reuseWindowMs: request.reuseWindowMs,
+    });
+    const free = codes.filter((code) => !held.has(request.baseBig + BigInt(code)));
+    const start = free.length > 0 ? request.randomIntFn(0, free.length) : 0;
+    for (const code of [...free.slice(start), ...free.slice(0, start)]) {
+      const inserted = await this.tryReserveCode(request, code, now);
+      if (inserted) return inserted;
+    }
+    return null;
+  }
+
+  private async allocateUniqueOrderRow(request: ReservationRequest) {
+    const now = new Date();
+    // Random picks are cheapest; a crowded range falls back to reading which codes are left.
+    const maxRandomAttempts = 10;
+    for (let attempt = 0; attempt < maxRandomAttempts; attempt++) {
+      const code = pickUniqueAmountCodeRial(request.baseBig, request.randomIntFn);
+      const inserted = await this.tryReserveCode(request, code, now);
+      if (inserted) return inserted;
+    }
+    const inserted = await this.reserveFromFreeCodes(request, now);
+    if (inserted) return inserted;
 
     throw new AppProblemException({
       status: HttpStatus.CONFLICT,
       code: ERROR_CODES.AMOUNT_RANGE_EXHAUSTED,
       title: 'Amount Range Exhausted',
-      detail: `Unable to reserve a unique payment amount after ${maxAttempts} attempts`,
+      detail: 'No unique payment amount is free for this base amount on the card',
     });
   }
 
@@ -252,6 +288,7 @@ export class OrdersService {
       feePercent,
       ttlMs,
       cooldownMs,
+      reuseWindowMs: Math.max(cooldownMinutes, DUPLICATE_DEPOSIT_WINDOW_MINUTES) * 60_000,
       randomIntFn,
     });
 

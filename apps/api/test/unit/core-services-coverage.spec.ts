@@ -327,6 +327,10 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
       runInTransaction: vi.fn(async (cb: (tx: DbTx) => Promise<unknown>) => cb({} as DbTx)),
       tryInsertNewInbound: vi.fn(async () => null),
       findByDedupeHash: vi.fn(async () => null),
+      lockDepositKey: vi.fn(async () => undefined),
+      findCardIdByLast4: vi.fn(async () => null),
+      findMatchedDeposits: vi.fn(async () => []),
+      findOrdersForExplanation: vi.fn(async () => []),
       lockInboundById: vi.fn(async () => lockedInbound),
       findCardBankCode: vi.fn(async () => 'melli'),
       lockCandidateOrders: vi.fn(async () => candidates),
@@ -701,13 +705,14 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
 
     const repo = {
       findPaginated: vi.fn(async () => ({ items: [inbound], total: 1 })),
-      findCandidatePendingOrders: vi.fn(async () => [
+      findCandidateOrders: vi.fn(async () => [
         {
           id: 'ord-u1',
           merchantId: 'merch-1',
           merchantOrderRef: 'ORD-U1',
           totalAmountRial: 100042n,
           cardId: 'card-1',
+          status: 'pending',
           expiresAt: new Date(now.getTime() + 60_000),
         },
       ]),
