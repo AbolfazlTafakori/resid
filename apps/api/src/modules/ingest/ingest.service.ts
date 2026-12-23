@@ -959,6 +959,11 @@ export class IngestService {
       txResult.paidPaymentLinkPublicId,
       txResult.paidLinkStatus ?? 'paid',
     );
+    // Said once more on a channel of its own, for listeners that watch every payment rather than
+    // one: the Telegram bot owes an answer to a chat it alone knows about.
+    if (txResult.paidPaymentLinkPublicId && (txResult.paidLinkStatus ?? 'paid') === 'paid') {
+      await this.effects.announcePaidPaymentLink(txResult.paidPaymentLinkPublicId);
+    }
     if (txResult.unmatchedNotification) {
       await this.effects.notifyUnmatchedInbound(txResult.unmatchedNotification);
     }

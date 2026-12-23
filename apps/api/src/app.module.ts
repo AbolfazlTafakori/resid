@@ -16,6 +16,7 @@ import { MerchantsModule } from './modules/merchants/merchants.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PaymentLinksModule } from './modules/payment-links/payment-links.module';
 import { PaymentPagesModule } from './modules/payment-pages/payment-pages.module';
+import { TelegramModule } from './modules/telegram/telegram.module';
 import { PlansModule } from './modules/plans/plans.module';
 import { ReportsModule } from './modules/reports/reports.module';
 import { SenderProposalsModule } from './modules/sender-proposals/sender-proposals.module';
@@ -40,6 +41,7 @@ import { WorkerModule } from './worker/worker.module';
     OrdersModule,
     PaymentLinksModule,
     PaymentPagesModule,
+    TelegramModule,
     IngestModule,
     WebhooksModule,
     UnmatchedModule,

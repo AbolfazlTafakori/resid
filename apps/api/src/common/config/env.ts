@@ -64,6 +64,12 @@ const envSchema = z.object({
     .transform((v) => v === 'true'),
   TELEGRAM_BOT_TOKEN: z.string().trim().optional().or(z.literal('')),
   TELEGRAM_CHAT_ID: z.string().trim().optional().or(z.literal('')),
+  // The bot's @name, needed to build the deep link a shop hands its customer. Without it the hub
+  // stays off, because a link to a bot nobody can name is worse than no link at all.
+  TELEGRAM_BOT_USERNAME: z.string().trim().optional().or(z.literal('')),
+  // Telegram signs every update with this, and it is the only thing separating a real update from
+  // anyone who finds the webhook address.
+  TELEGRAM_WEBHOOK_SECRET: z.string().trim().optional().or(z.literal('')),
 });
 
 export type AppEnv = z.infer<typeof envSchema>;

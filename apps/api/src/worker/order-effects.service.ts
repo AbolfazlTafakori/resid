@@ -41,6 +41,12 @@ export class OrderEffectsService {
     await this.redis.publishPaymentLinkStatus(publicId, status).catch(() => undefined);
   }
 
+  /** Broadcast to anything that watches every payment rather than one. Never fatal. */
+  async announcePaidPaymentLink(publicId: string | null | undefined): Promise<void> {
+    if (!publicId || !this.redis) return;
+    await this.redis.publishPaidPaymentLink(publicId).catch(() => undefined);
+  }
+
   async notifyUnmatchedInbound(params: {
     merchantId: string;
     entityId: string;

@@ -442,6 +442,44 @@ export const paymentLinks = pgTable(
   ],
 );
 
+// One customer's trip through the Telegram bot, for one payment.
+//
+// The bot is a single bot that every shop shares, so what tells one payment from another is a token
+// of its own, handed out when the payment is made and good for that payment alone. A shop therefore
+// never gives up its own bot's token to be paid through here, and a token that leaks opens one
+// payment that is already on its way to expiring rather than anything belonging to the shop.
+//
+// The chat is written down the first time the token is opened, and from then on only that chat may
+// use it: the bot has to know where to send «پرداخت شد» without being told by whoever asks.
+export const telegramSessions = pgTable(
+  'telegram_sessions',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    token: text('token').notNull(),
+    paymentLinkId: uuid('payment_link_id')
+      .notNull()
+      .references(() => paymentLinks.id, { onDelete: 'cascade' }),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    // Telegram's own ids outgrow a 32-bit integer, and a wrong chat id means a payment confirmed to
+    // a stranger, so this is kept wide on purpose.
+    chatId: bigint('chat_id', { mode: 'bigint' }),
+    // The one message the bot keeps editing, rather than a new one for every tap.
+    messageId: integer('message_id'),
+    status: text('status').notNull().default('new'),
+    openedAt: timestamp('opened_at', { withTimezone: true }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uniq_telegram_sessions_token').on(t.token),
+    index('idx_telegram_sessions_link').on(t.paymentLinkId),
+    index('idx_telegram_sessions_chat').on(t.chatId),
+  ],
+);
+
 export const events = pgTable(
   'events',
   {

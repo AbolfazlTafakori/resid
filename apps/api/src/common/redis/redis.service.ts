@@ -168,11 +168,36 @@ export class RedisService implements OnModuleDestroy {
     await this.publish(`resid:pl:status:${publicId}`, JSON.stringify({ status, ts: Date.now() }));
   }
 
+  /**
+   * One channel for every confirmed payment, rather than a channel per link.
+   *
+   * The per-link channel above exists for a web page watching the one payment in front of it. The
+   * Telegram bot is the other shape: one listener that has to hear about any payment, because the
+   * chats it owes an answer to are scattered across every shop. A listener that happens to be down
+   * misses the push and nothing else: the customer's own «پرداخت کردم» still reads the real status,
+   * and the shop is told over its webhook either way, which is retried.
+   */
+  async publishPaidPaymentLink(publicId: string): Promise<void> {
+    await this.publish('resid:pl:paid', publicId);
+  }
+
+  async subscribePaidPaymentLink(
+    listener: (publicId: string) => void,
+  ): Promise<() => Promise<void>> {
+    return this.subscribeChannel('resid:pl:paid', listener);
+  }
+
   async subscribePaymentLinkStatus(
     publicId: string,
     listener: (msg: string) => void,
   ): Promise<() => Promise<void>> {
-    const channel = `resid:pl:status:${publicId}`;
+    return this.subscribeChannel(`resid:pl:status:${publicId}`, listener);
+  }
+
+  private async subscribeChannel(
+    channel: string,
+    listener: (msg: string) => void,
+  ): Promise<() => Promise<void>> {
     if (!this.subscriber) {
       this.subscriber = this.createBullMqConnection();
       this.subscriber.on('message', (ch, msg) => {
