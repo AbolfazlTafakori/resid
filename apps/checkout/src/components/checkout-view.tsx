@@ -6,32 +6,29 @@ import {
   ChevronDown,
   Clock,
   Copy,
-  Globe,
   Landmark,
   Loader2,
-  Phone,
   QrCode,
-  Send,
   ShieldCheck,
   Store,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import * as React from 'react';
+import { AmountPanel } from '@/components/amount-panel';
 import { BankLogo, getBankCardTheme } from '@/components/bank-logo';
+import { SupportLinks } from '@/components/support-links';
 import {
   ExpiredTerminalCard,
+  FinalCheckCard,
   PaidReviewCard,
   PaidSuccessCard,
+  ReversedCard,
 } from '@/components/terminal-views';
-import { buildBrandCssVariables, normalizeBrand, sanitizeSupportUrl } from '@/lib/brand-theme';
-import {
-  formatAmountNumber,
-  formatCardGroups,
-  formatCountdownMmSs,
-  toLatinClipboardDigits,
-} from '@/lib/format';
+import { buildBrandCssVariables, normalizeBrand } from '@/lib/brand-theme';
+import { formatCardGroups, formatCountdownMmSs, toLatinClipboardDigits } from '@/lib/format';
 import { type CheckoutLocale, getCheckoutStrings, type CheckoutStrings } from '@/lib/i18n';
+import { usePaymentStatus } from '@/lib/use-payment-status';
 
 const BankLauncherSheet = dynamic(
   () => import('@/components/bank-launcher-sheet').then((m) => m.BankLauncherSheet),
@@ -40,16 +37,6 @@ const BankLauncherSheet = dynamic(
 const QrModal = dynamic(() => import('@/components/qr-modal').then((m) => m.QrModal), {
   ssr: false,
 });
-
-interface PollPayload {
-  changed?: boolean;
-  status?: 'pending' | 'paid' | 'paid_review' | 'expired' | 'cancelled';
-  paid_at?: string | null;
-  expires_at?: string;
-  updated_at?: string;
-  total_rial?: number;
-  signed_callback_url?: string | null;
-}
 
 function MerchantLogoMark({
   logoUrl,
@@ -362,20 +349,14 @@ export function CheckoutView({
   previewMode?: boolean;
 }) {
   const strings = getCheckoutStrings(locale);
-  const [link, setLink] = React.useState<PublicPaymentLink>(() => ({
-    ...initialLink,
-    brand: normalizeBrand(initialLink.brand),
-  }));
+  const { link, secondsLeft, totalSeconds, phase, checkingState, checkNow } = usePaymentStatus({
+    initialLink,
+    initialSecondsLeft,
+    previewMode,
+  });
   const [copiedCard, setCopiedCard] = React.useState(false);
-  const [copiedAmount, setCopiedAmount] = React.useState(false);
   const [qrOpen, setQrOpen] = React.useState(false);
   const [bankSheetOpen, setBankSheetOpen] = React.useState(false);
-  const [checkingState, setCheckingState] = React.useState<'idle' | 'checking' | 'waiting'>('idle');
-  const [secondsLeft, setSecondsLeft] = React.useState(() =>
-    initialSecondsLeft !== undefined
-      ? Math.max(0, initialSecondsLeft)
-      : Math.max(0, Math.floor((Date.parse(initialLink.expires_at) - Date.now()) / 1000)),
-  );
 
   const brand = normalizeBrand(link.brand);
   const brandVars = React.useMemo(() => buildBrandCssVariables(brand), [brand]);
@@ -386,68 +367,6 @@ export function CheckoutView({
     document.documentElement.lang = locale;
   }, [isRtl, locale]);
 
-  React.useEffect(() => {
-    if (previewMode || link.status !== 'pending') return;
-    const interval = setInterval(() => {
-      const next = Math.max(0, Math.floor((Date.parse(link.expires_at) - Date.now()) / 1000));
-      setSecondsLeft(next);
-      if (next <= 0) {
-        setLink((prev) => (prev.status === 'pending' ? { ...prev, status: 'expired' } : prev));
-      }
-    }, 1000);
-    return () => clearInterval(interval);
-  }, [link.expires_at, link.status, previewMode]);
-
-  const applyPollUpdate = React.useCallback((payload: PollPayload) => {
-    if (!payload.status) return;
-    const nextStatus = payload.status;
-    setLink((prev) => ({
-      ...prev,
-      status: nextStatus,
-      paid_at: payload.paid_at ?? prev.paid_at,
-      updated_at: payload.updated_at ?? prev.updated_at,
-      signed_callback_url: payload.signed_callback_url ?? prev.signed_callback_url,
-    }));
-  }, []);
-
-  React.useEffect(() => {
-    if (previewMode || (link.status !== 'pending' && link.status !== 'paid_review')) return;
-    const controller = new AbortController();
-
-    async function runLoop() {
-      let cursor = link.updated_at;
-      const isStopped = (): boolean => controller.signal.aborted;
-      await new Promise((r) => setTimeout(r, 1800));
-      while (!isStopped()) {
-        try {
-          const res = await fetch(
-            `/api/poll/${encodeURIComponent(link.id)}?after=${encodeURIComponent(cursor)}`,
-            { cache: 'no-store', signal: controller.signal },
-          );
-          if (isStopped()) break;
-          if (res.status === 200) {
-            const payload = (await res.json()) as PollPayload;
-            if (payload.updated_at) cursor = payload.updated_at;
-            applyPollUpdate(payload);
-            if (payload.status && payload.status !== 'pending' && payload.status !== 'paid_review') {
-              break;
-            }
-          }
-          if (link.status === 'paid_review') {
-            await new Promise((r) => setTimeout(r, 4000));
-          }
-        } catch {
-          if (isStopped()) break;
-          await new Promise((r) => setTimeout(r, 3000));
-        }
-      }
-    }
-    void runLoop();
-    return () => {
-      controller.abort();
-    };
-  }, [applyPollUpdate, link.id, link.status, link.updated_at, previewMode]);
-
   async function copyCardToClipboard() {
     const latinDigits = toLatinClipboardDigits(link.card_number);
     try {
@@ -456,42 +375,6 @@ export function CheckoutView({
       setTimeout(() => setCopiedCard(false), 2000);
     } catch {
       setCopiedCard(false);
-    }
-  }
-
-  async function copyAmountToClipboard() {
-    const latinAmount = String(link.total_amount_rial);
-    try {
-      await navigator.clipboard.writeText(latinAmount);
-      setCopiedAmount(true);
-      setTimeout(() => setCopiedAmount(false), 2000);
-    } catch {
-      setCopiedAmount(false);
-    }
-  }
-
-  async function handlePaidTap() {
-    if (previewMode) {
-      setCheckingState('waiting');
-      return;
-    }
-    setCheckingState('checking');
-    try {
-      const res = await fetch(
-        `/api/poll/${encodeURIComponent(link.id)}?wait_ms=2500&after=${encodeURIComponent(link.updated_at)}`,
-        { cache: 'no-store' },
-      );
-      if (res.status === 200) {
-        const payload = (await res.json()) as PollPayload;
-        applyPollUpdate(payload);
-        if (payload.status && payload.status !== 'pending') {
-          setCheckingState('idle');
-          return;
-        }
-      }
-      setCheckingState('waiting');
-    } catch {
-      setCheckingState('waiting');
     }
   }
 
@@ -517,6 +400,22 @@ export function CheckoutView({
     );
   }
 
+  if (link.status === 'reversed') {
+    return (
+      <div style={rootWrapperStyle} className="bg-checkout-ambient min-h-screen w-full">
+        <ReversedCard link={link} locale={locale} strings={strings} />
+      </div>
+    );
+  }
+
+  if (phase === 'final_check') {
+    return (
+      <div style={rootWrapperStyle} className="bg-checkout-ambient min-h-screen w-full">
+        <FinalCheckCard link={link} locale={locale} strings={strings} />
+      </div>
+    );
+  }
+
   if (link.status === 'expired' || link.status === 'cancelled') {
     return (
       <div style={rootWrapperStyle} className="bg-checkout-ambient min-h-screen w-full">
@@ -532,9 +431,8 @@ export function CheckoutView({
         ? 'border-warning/40 bg-warning/10 text-warning'
         : 'border-emerald-500/25 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300';
 
-  const progressPct = Math.max(2, Math.min(100, Math.round((secondsLeft / 900) * 100)));
+  const progressPct = Math.max(2, Math.min(100, Math.round((secondsLeft / Math.max(1, totalSeconds)) * 100)));
   const altLocaleHref = locale === 'fa' ? `/p/${link.id}?lang=en` : `/p/${link.id}`;
-  const safeSupportUrl = sanitizeSupportUrl(brand.support_url);
   const showFooter = brand.show_powered_by && !link.hide_powered_by;
   const recipientName = link.card_holder_name?.trim() || link.merchant_name;
 
@@ -651,84 +549,9 @@ export function CheckoutView({
                   </span>
                 </div>
 
-                {/* Single-Row Aligned Amount Header */}
-                {(() => {
-                  const hasExactToman = link.total_amount_rial % 10 === 0;
-                  return (
-                    <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1 pb-4">
-                      <span className="text-xs font-semibold text-muted-foreground">
-                        {locale === 'fa' ? 'مبلغ قابل پرداخت' : 'Payable Total'}
-                      </span>
-                      <div className="flex items-baseline gap-1.5 tabular-nums">
-                        <span className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[26px]">
-                          {formatAmountNumber(
-                            hasExactToman ? link.total_toman : link.total_amount_rial,
-                            locale,
-                          )}
-                        </span>
-                        <span className="text-xs font-bold text-muted-foreground sm:text-sm">
-                          {hasExactToman ? strings.tomanUnit : strings.rialUnit}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })()}
+                <AmountPanel link={link} locale={locale} strings={strings} />
 
-                {/* Hairline Specification Table */}
-                <div className="divide-y divide-border/70 border-y border-border/70 text-xs tabular-nums">
-                  <div className="flex items-center justify-between gap-2 py-2.5">
-                    <span className="text-muted-foreground">
-                      {locale === 'fa' ? 'مبلغ دقیق به ریال' : 'Exact Rial Total'}
-                    </span>
-                    <button
-                      type="button"
-                      onClick={() => void copyAmountToClipboard()}
-                      aria-label={strings.copyAmount}
-                      className="inline-flex items-center gap-1.5 rounded-lg py-0.5 ps-2 font-bold text-foreground transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {copiedAmount ? (
-                        <Check
-                          className="h-3.5 w-3.5"
-                          style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
-                          aria-hidden="true"
-                        />
-                      ) : (
-                        <Copy className="h-3.5 w-3.5 text-muted-foreground" aria-hidden="true" />
-                      )}
-                      <span>
-                        {formatAmountNumber(link.total_amount_rial, locale)} {strings.rialUnit}
-                      </span>
-                    </button>
-                  </div>
-
-                  <div className="flex items-center justify-between gap-2 py-2.5">
-                    <span className="text-muted-foreground">
-                      {strings.uniqueCodeLabel.replace(':', '')}
-                    </span>
-                    <span
-                      className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-bold"
-                      style={{
-                        backgroundColor:
-                          'color-mix(in srgb, var(--brand-accent, #059669) 12%, transparent)',
-                        color: 'var(--brand-accent, hsl(var(--primary)))',
-                      }}
-                    >
-                      {link.total_amount_rial % 10 === 0 && link.code % 10 === 0 ? (
-                        <>
-                          <span dir="ltr">
-                            +{formatAmountNumber(Math.trunc(link.code / 10), locale)}
-                          </span>
-                          <span>{strings.tomanUnit}</span>
-                        </>
-                      ) : (
-                        <>
-                          <span dir="ltr">+{formatAmountNumber(link.code, locale)}</span>
-                          <span>{strings.rialUnit}</span>
-                        </>
-                      )}
-                    </span>
-                  </div>
-
+                <div className="border-y border-border/70 text-xs">
                   <div className="flex items-center justify-between gap-2 py-2.5">
                     <span className="text-muted-foreground">
                       {strings.holderLabel.replace(':', '')}
@@ -736,12 +559,6 @@ export function CheckoutView({
                     <span className="truncate font-semibold text-foreground">{recipientName}</span>
                   </div>
                 </div>
-
-                <p className="mt-2.5 text-[11px] leading-relaxed text-muted-foreground">
-                  {locale === 'fa'
-                    ? 'لطفاً مبلغ بالا را دقیقاً و بدون رند کردن واریز کنید تا سفارش بلافاصله تایید شود.'
-                    : 'Transfer the exact total above without rounding for instant automated confirmation.'}
-                </p>
               </div>
 
               {/* Clean Focused Action Stack */}
@@ -788,7 +605,7 @@ export function CheckoutView({
 
                 <button
                   type="button"
-                  onClick={() => void handlePaidTap()}
+                  onClick={() => void checkNow()}
                   disabled={checkingState === 'checking'}
                   className="flex min-h-[44px] w-full items-center justify-center gap-2 border border-border bg-transparent px-4 py-2 text-xs font-bold text-foreground transition hover:bg-muted/70 disabled:opacity-70 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                   style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 0.85)' }}
@@ -806,9 +623,9 @@ export function CheckoutView({
                   </span>
                 </button>
 
-                {checkingState === 'waiting' && (
+                {(checkingState === 'waiting' || checkingState === 'failed') && (
                   <p role="status" className="text-center text-[11px] leading-relaxed text-muted-foreground">
-                    {strings.stillWaiting}
+                    {checkingState === 'failed' ? strings.checkFailed : strings.stillWaiting}
                   </p>
                 )}
               </div>
@@ -839,54 +656,7 @@ export function CheckoutView({
         </details>
 
         {/* Support & Footer Row */}
-        {(link.support_telegram || link.support_phone || safeSupportUrl) && (
-          <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
-            <span>{strings.supportPrefix}</span>
-            {link.support_telegram && (
-              <a
-                href={`https://t.me/${link.support_telegram.replace(/^@/, '')}`}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-medium text-foreground shadow-sm transition hover:bg-muted"
-              >
-                <Send
-                  className="h-3.5 w-3.5"
-                  style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
-                  aria-hidden="true"
-                />
-                <span>{strings.supportTelegram}</span>
-              </a>
-            )}
-            {link.support_phone && (
-              <a
-                href={`tel:${link.support_phone}`}
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-medium text-foreground shadow-sm transition hover:bg-muted"
-              >
-                <Phone
-                  className="h-3.5 w-3.5"
-                  style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
-                  aria-hidden="true"
-                />
-                <span dir="ltr">{link.support_phone}</span>
-              </a>
-            )}
-            {safeSupportUrl && (
-              <a
-                href={safeSupportUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex min-h-[34px] items-center gap-1.5 rounded-full border border-border/70 bg-card px-3 py-1 font-medium text-foreground shadow-sm transition hover:bg-muted"
-              >
-                <Globe
-                  className="h-3.5 w-3.5"
-                  style={{ color: 'var(--brand-accent, hsl(var(--primary)))' }}
-                  aria-hidden="true"
-                />
-                <span>{strings.supportWebsite}</span>
-              </a>
-            )}
-          </div>
-        )}
+        <SupportLinks link={link} strings={strings} />
 
         {showFooter && (
           <footer className="mt-3 text-center text-[11px] text-muted-foreground">

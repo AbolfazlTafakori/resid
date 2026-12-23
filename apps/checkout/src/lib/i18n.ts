@@ -9,8 +9,13 @@ export interface CheckoutStrings {
   holderLabel: string;
   copyCard: string;
   copiedCard: string;
-  copyAmount: string;
+  copyRial: string;
+  copyToman: string;
   copiedAmount: string;
+  payableLabel: string;
+  orderAmountLabel: string;
+  codeIncludedHint: string;
+  exactAmountWarning: string;
   qrButton: string;
   openBank: string;
   countdownLabel: string;
@@ -18,6 +23,10 @@ export interface CheckoutStrings {
   paidButton: string;
   checkingPayment: string;
   stillWaiting: string;
+  checkFailed: string;
+  loadFailedTitle: string;
+  loadFailedHint: string;
+  retry: string;
   paidTitle: string;
   paidSubtitle: string;
   paidReviewTitle: string;
@@ -27,6 +36,12 @@ export interface CheckoutStrings {
   expiredSubtitle: string;
   cancelledTitle: string;
   cancelledSubtitle: string;
+  expiredPaidNotice: string;
+  cancelledPaidNotice: string;
+  finalCheckTitle: string;
+  finalCheckSubtitle: string;
+  reversedTitle: string;
+  reversedSubtitle: string;
   notFoundTitle: string;
   notFoundSubtitle: string;
   orderRefLabel: string;
@@ -56,30 +71,50 @@ const FA_STRINGS: CheckoutStrings = {
   trustBadge: 'تأیید خودکار واریز، بدون فیش',
   tomanUnit: 'تومان',
   rialUnit: 'ریال',
-  uniqueCodeLabel: 'کد یکتا:',
+  uniqueCodeLabel: 'کد یکتا',
   destCardLabel: 'شماره کارت مقصد',
   holderLabel: 'به نام:',
   copyCard: 'کپی شماره کارت',
   copiedCard: 'کپی شد',
-  copyAmount: 'کپی مبلغ',
-  copiedAmount: 'مبلغ کپی شد',
+  copyRial: 'کپی به ریال',
+  copyToman: 'کپی به تومان',
+  copiedAmount: 'کپی شد',
+  payableLabel: 'مبلغ قابل پرداخت',
+  orderAmountLabel: 'مبلغ سفارش',
+  codeIncludedHint: 'کد یکتا بخشی از مبلغ قابل پرداخت است و باید همراه آن واریز شود.',
+  exactAmountWarning:
+    'مبلغ را دقیقاً و بدون رند کردن واریز کنید؛ رقم‌های آخر، سفارش شما را مشخص می‌کنند.',
   qrButton: 'نسخه QR',
   openBank: 'باز کردن بانک',
   countdownLabel: 'مهلت پرداخت:',
   expiredInline: 'زمان این لینک به پایان رسیده است.',
   paidButton: 'پرداخت کردم؟ بررسی وضعیت',
-  checkingPayment: 'در حال بررسی واریز با شبکه بانکی...',
-  stillWaiting: 'هنوز پیامک واریز دریافت نشده؛ به محض واریز صفحه خودکار تایید می‌شود.',
+  checkingPayment: 'در حال بررسی رسیدن پیام واریز...',
+  stillWaiting:
+    'هنوز پیام واریز بانک نرسیده است. مبلغ دقیق و کارت مقصد را بررسی کنید و چند دقیقه صبر کنید؛ با رسیدن پیام، صفحه خودکار تأیید می‌شود.',
+  checkFailed: 'بررسی انجام نشد. اینترنت را بررسی کنید و کمی بعد دوباره بزنید؛ اگر واریز کرده‌اید، دوباره واریز نکنید.',
+  loadFailedTitle: 'صفحه پرداخت باز نشد',
+  loadFailedHint: 'مشکل موقتی است. چند ثانیه صبر کنید و دوباره تلاش کنید؛ اگر واریز کرده‌اید، دوباره واریز نکنید.',
+  retry: 'تلاش دوباره',
   paidTitle: 'پرداخت با موفقیت تأیید شد',
   paidSubtitle: 'تراکنش شما به‌صورت خودکار شناسایی و ثبت گردید.',
-  paidReviewTitle: 'پرداخت دریافت شد — در انتظار تأیید نهایی',
+  paidReviewTitle: 'پرداخت دریافت شد، در انتظار تأیید نهایی',
   paidReviewSubtitle:
-    'مبلغ واریزی با موفقیت ثبت شد و به‌دلیل بالا بودن مبلغ، در حال بررسی نهایی توسط پذیرنده است.',
+    'واریز شما دریافت شد و منتظر تأیید نهایی پذیرنده است. نیازی به پرداخت دوباره نیست.',
   supportWebsite: 'پشتیبانی وب‌سایت',
   expiredTitle: 'مهلت پرداخت به پایان رسید',
-  expiredSubtitle: 'لطفاً به فروشگاه بازگردید و یک لینک پرداخت جدید ایجاد کنید.',
+  expiredSubtitle: 'اگر هنوز واریز نکرده‌اید، به فروشگاه برگردید و لینک پرداخت جدید بسازید.',
   cancelledTitle: 'لینک پرداخت لغو شد',
-  cancelledSubtitle: 'این لینک پیش از تکمیل پرداخت لغو گردیده است.',
+  cancelledSubtitle: 'این لینک لغو شده است؛ مبلغی واریز نکنید.',
+  expiredPaidNotice:
+    'اگر مبلغ را واریز کرده‌اید، دوباره پرداخت نکنید. واریز شما هنوز بررسی می‌شود؛ رسید بانکی را نگه دارید و با شماره سفارش به پشتیبانی پیام دهید.',
+  cancelledPaidNotice:
+    'اگر پیش از لغو واریز کرده‌اید، دوباره پرداخت نکنید. رسید بانکی را نگه دارید و با شماره سفارش به پشتیبانی پیام دهید.',
+  finalCheckTitle: 'در حال بررسی نهایی واریز',
+  finalCheckSubtitle:
+    'مهلت پرداخت تمام شده است. اگر واریز کرده‌اید، این صفحه را باز نگه دارید و دوباره پرداخت نکنید. اگر هنوز واریز نکرده‌اید، الان واریز نکنید.',
+  reversedTitle: 'واریز از طرف بانک برگشت خورد',
+  reversedSubtitle: 'در این صفحه دوباره پرداخت نکنید و برای پیگیری با پذیرنده تماس بگیرید.',
   notFoundTitle: 'لینک پرداخت معتبر نیست',
   notFoundSubtitle: 'ممکن است آدرس را اشتباه وارد کرده باشید یا لینک منقضی شده باشد.',
   orderRefLabel: 'شماره سفارش:',
@@ -117,30 +152,50 @@ const EN_STRINGS: CheckoutStrings = {
   trustBadge: 'Instant automatic card-to-card confirmation',
   tomanUnit: 'Toman',
   rialUnit: 'Rial',
-  uniqueCodeLabel: 'Unique code:',
+  uniqueCodeLabel: 'Unique code',
   destCardLabel: 'Destination card number',
   holderLabel: 'Account holder:',
   copyCard: 'Copy Card',
   copiedCard: 'Copied',
-  copyAmount: 'Copy Amount',
+  copyRial: 'Copy in Rial',
+  copyToman: 'Copy in Toman',
   copiedAmount: 'Copied',
+  payableLabel: 'Amount to pay',
+  orderAmountLabel: 'Order amount',
+  codeIncludedHint: 'The unique code is part of the amount to pay; transfer it too.',
+  exactAmountWarning:
+    'Transfer exactly this amount, without rounding. The last digits identify your order.',
   qrButton: 'QR Code',
   openBank: 'Open Bank',
   countdownLabel: 'Expires in:',
   expiredInline: 'This payment link has expired.',
-  paidButton: 'I Have Paid — Verify',
-  checkingPayment: 'Checking incoming bank confirmation...',
-  stillWaiting: 'No bank credit detected yet; waiting for automatic confirmation.',
+  paidButton: 'I Have Paid: Check Status',
+  checkingPayment: 'Waiting for the bank deposit message...',
+  stillWaiting:
+    'The bank deposit message has not arrived yet. Check the exact amount and destination card, then wait a few minutes; this page confirms by itself.',
+  checkFailed: 'Could not check. Check your connection and try again shortly; if you have already paid, do not pay again.',
+  loadFailedTitle: 'The payment page could not load',
+  loadFailedHint: 'This is temporary. Wait a few seconds and try again; if you have already paid, do not pay again.',
+  retry: 'Try again',
   paidTitle: 'Payment Confirmed',
   paidSubtitle: 'Your card-to-card transfer has been automatically verified.',
-  paidReviewTitle: 'Transfer Received — Pending Merchant Review',
+  paidReviewTitle: 'Transfer Received, Pending Merchant Review',
   paidReviewSubtitle:
-    'Your transfer was detected and is awaiting final verification from the merchant.',
+    'Your transfer was received and awaits final approval from the merchant. Do not pay again.',
   supportWebsite: 'Support Desk',
   expiredTitle: 'Payment Link Expired',
-  expiredSubtitle: 'Please return to the merchant to request a fresh payment link.',
+  expiredSubtitle: 'If you have not paid yet, return to the merchant for a new payment link.',
   cancelledTitle: 'Payment Link Cancelled',
-  cancelledSubtitle: 'This payment link was cancelled prior to settlement.',
+  cancelledSubtitle: 'This link was cancelled. Do not transfer any money.',
+  expiredPaidNotice:
+    'If you already paid, do not pay again. Your transfer is still being checked; keep the bank receipt and contact support with your order reference.',
+  cancelledPaidNotice:
+    'If you paid before it was cancelled, do not pay again. Keep the bank receipt and contact support with your order reference.',
+  finalCheckTitle: 'Running a final check for your transfer',
+  finalCheckSubtitle:
+    'The payment window has ended. If you paid, keep this page open and do not pay again. If you have not paid, do not transfer now.',
+  reversedTitle: 'The bank returned this transfer',
+  reversedSubtitle: 'Do not pay again on this page. Contact the merchant to follow up.',
   notFoundTitle: 'Invalid Payment Link',
   notFoundSubtitle: 'The payment link does not exist or could not be found.',
   orderRefLabel: 'Order Ref:',
@@ -150,7 +205,7 @@ const EN_STRINGS: CheckoutStrings = {
   steps: [
     'Tap Copy Card to place the 16-digit Latin card number on your clipboard.',
     'Open your Iranian bank app and transfer the exact Rial total including the unique code.',
-    'Return here or tap I Have Paid — confirmation triggers within seconds automatically.',
+    'Return here or tap I Have Paid; confirmation is automatic once the bank message arrives.',
   ],
   noscriptHint: 'JavaScript is disabled. Copy the Latin card number and exact amount above manually.',
   supportPrefix: 'Merchant Support:',

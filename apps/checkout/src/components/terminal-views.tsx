@@ -1,6 +1,8 @@
 import type { PublicPaymentLink } from '@resid/shared';
-import { CheckCircle2, Clock, Hourglass, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Hourglass, Loader2, RotateCcw, XCircle } from 'lucide-react';
 import Link from 'next/link';
+import type * as React from 'react';
+import { SupportLinks } from '@/components/support-links';
 import { sanitizeSupportUrl } from '@/lib/brand-theme';
 import { formatAmountNumber, formatTimestampDisplay } from '@/lib/format';
 import type { CheckoutLocale, CheckoutStrings } from '@/lib/i18n';
@@ -199,6 +201,77 @@ export function PaidReviewCard({
   );
 }
 
+type NoticeTone = 'destructive' | 'warning';
+
+const NOTICE_TONE_CLASSES: Record<NoticeTone, string> = {
+  destructive: 'bg-destructive/15 text-destructive ring-destructive/10',
+  warning: 'bg-warning/15 text-warning ring-warning/10',
+};
+
+function NoticeCard({
+  link,
+  locale,
+  strings,
+  tone,
+  icon,
+  title,
+  subtitle,
+  children,
+}: {
+  link: PublicPaymentLink;
+  locale: CheckoutLocale;
+  strings: CheckoutStrings;
+  tone: NoticeTone;
+  icon: React.ReactNode;
+  title: string;
+  subtitle: string;
+  children?: React.ReactNode;
+}) {
+  return (
+    <div
+      dir={locale === 'en' ? 'ltr' : 'rtl'}
+      className="mx-auto flex min-h-screen w-full max-w-[436px] flex-col justify-center px-4 py-8"
+    >
+      <div
+        role="status"
+        className="border border-border/80 bg-card p-6 text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
+        style={{ borderRadius: 'var(--brand-radius, 1.25rem)' }}
+      >
+        <div
+          className={`mx-auto flex h-16 w-16 items-center justify-center rounded-full ring-8 ${NOTICE_TONE_CLASSES[tone]}`}
+        >
+          {icon}
+        </div>
+
+        <h1 className="mt-5 text-lg font-extrabold tracking-tight text-foreground">{title}</h1>
+        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">{subtitle}</p>
+
+        <div
+          className="mt-5 border border-border/75 bg-muted/40 px-4 py-3 text-xs"
+          style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
+        >
+          <span className="text-muted-foreground">{strings.orderRefLabel} </span>
+          <span dir="ltr" className="font-mono font-semibold text-foreground">
+            {link.order_ref}
+          </span>
+        </div>
+
+        {children}
+      </div>
+
+      <ConditionalPoweredBy link={link} strings={strings} />
+    </div>
+  );
+}
+
+function AlreadyPaidNotice({ text }: { text: string }) {
+  return (
+    <p className="mt-3 rounded-xl border border-warning/40 bg-warning/10 px-3 py-2.5 text-xs font-semibold leading-relaxed text-foreground">
+      {text}
+    </p>
+  );
+}
+
 export function ExpiredTerminalCard({
   link,
   locale,
@@ -216,51 +289,80 @@ export function ExpiredTerminalCard({
       : null;
 
   return (
-    <div
-      dir={locale === 'en' ? 'ltr' : 'rtl'}
-      className="mx-auto flex min-h-screen w-full max-w-[436px] flex-col justify-center px-4 py-8"
+    <NoticeCard
+      link={link}
+      locale={locale}
+      strings={strings}
+      tone="destructive"
+      icon={
+        isCancelled ? (
+          <XCircle className="h-8 w-8" aria-hidden="true" />
+        ) : (
+          <Clock className="h-8 w-8" aria-hidden="true" />
+        )
+      }
+      title={isCancelled ? strings.cancelledTitle : strings.expiredTitle}
+      subtitle={isCancelled ? strings.cancelledSubtitle : strings.expiredSubtitle}
     >
-      <div
-        className="border border-border/80 bg-card p-6 text-center shadow-[0_8px_30px_rgba(15,23,42,0.06)] dark:shadow-[0_12px_36px_rgba(0,0,0,0.45)]"
-        style={{ borderRadius: 'var(--brand-radius, 1.25rem)' }}
-      >
-        <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-destructive/15 text-destructive ring-8 ring-destructive/10">
-          {isCancelled ? (
-            <XCircle className="h-8 w-8" aria-hidden="true" />
-          ) : (
-            <Clock className="h-8 w-8" aria-hidden="true" />
-          )}
-        </div>
-
-        <h1 className="mt-5 text-lg font-extrabold tracking-tight text-foreground">
-          {isCancelled ? strings.cancelledTitle : strings.expiredTitle}
-        </h1>
-        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground sm:text-sm">
-          {isCancelled ? strings.cancelledSubtitle : strings.expiredSubtitle}
-        </p>
-
-        <div
-          className="mt-5 border border-border/75 bg-muted/40 px-4 py-3 text-xs"
+      <AlreadyPaidNotice
+        text={isCancelled ? strings.cancelledPaidNotice : strings.expiredPaidNotice}
+      />
+      <SupportLinks link={link} strings={strings} />
+      {safeCallback && (
+        <a
+          href={safeCallback}
+          className="mt-5 flex min-h-[46px] w-full items-center justify-center border border-border/80 bg-background px-4 py-2.5 text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
         >
-          <span className="text-muted-foreground">{strings.orderRefLabel} </span>
-          <span dir="ltr" className="font-mono font-semibold text-foreground">
-            {link.order_ref}
-          </span>
-        </div>
+          {link.callback_button_text?.trim() || strings.backToMerchant}
+        </a>
+      )}
+    </NoticeCard>
+  );
+}
 
-        {safeCallback && (
-          <a
-            href={safeCallback}
-            className="mt-5 flex min-h-[46px] w-full items-center justify-center border border-border/80 bg-background px-4 py-2.5 text-sm font-semibold transition hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            style={{ borderRadius: 'var(--brand-radius, 0.85rem)' }}
-          >
-            {link.callback_button_text?.trim() || strings.backToMerchant}
-          </a>
-        )}
-      </div>
+export function FinalCheckCard({
+  link,
+  locale,
+  strings,
+}: {
+  link: PublicPaymentLink;
+  locale: CheckoutLocale;
+  strings: CheckoutStrings;
+}) {
+  return (
+    <NoticeCard
+      link={link}
+      locale={locale}
+      strings={strings}
+      tone="warning"
+      icon={<Loader2 className="h-8 w-8 animate-spin" aria-hidden="true" />}
+      title={strings.finalCheckTitle}
+      subtitle={strings.finalCheckSubtitle}
+    />
+  );
+}
 
-      <ConditionalPoweredBy link={link} strings={strings} />
-    </div>
+export function ReversedCard({
+  link,
+  locale,
+  strings,
+}: {
+  link: PublicPaymentLink;
+  locale: CheckoutLocale;
+  strings: CheckoutStrings;
+}) {
+  return (
+    <NoticeCard
+      link={link}
+      locale={locale}
+      strings={strings}
+      tone="destructive"
+      icon={<RotateCcw className="h-8 w-8" aria-hidden="true" />}
+      title={strings.reversedTitle}
+      subtitle={strings.reversedSubtitle}
+    >
+      <SupportLinks link={link} strings={strings} />
+    </NoticeCard>
   );
 }

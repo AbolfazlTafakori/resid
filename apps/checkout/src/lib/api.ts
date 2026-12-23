@@ -1,4 +1,5 @@
 import { type PublicPaymentLink } from '@resid/shared';
+import { headers } from 'next/headers';
 
 function getApiBaseUrl(): string {
   return (process.env.API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
@@ -8,11 +9,18 @@ export type PublicLinkFetchResult =
   | { ok: true; data: PublicPaymentLink }
   | { ok: false; status: number; notFound: boolean };
 
+/** Without it every customer would share this server's own rate-limit bucket in the API. */
+async function forwardedForHeader(): Promise<Record<string, string>> {
+  const forwardedFor = (await headers()).get('x-forwarded-for');
+  return forwardedFor ? { 'X-Forwarded-For': forwardedFor } : {};
+}
+
 export async function fetchPublicPaymentLink(id: string): Promise<PublicLinkFetchResult> {
+  const clientHeaders = await forwardedForHeader();
   try {
     const res = await fetch(`${getApiBaseUrl()}/v1/public/payment-links/${encodeURIComponent(id)}`, {
       cache: 'no-store',
-      headers: { Accept: 'application/json' },
+      headers: { Accept: 'application/json', ...clientHeaders },
     });
     if (res.status === 404) {
       return { ok: false, status: 404, notFound: true };

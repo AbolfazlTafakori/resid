@@ -18,13 +18,11 @@ export default async function CheckoutSuccessPage({
   const res = await fetchPublicPaymentLink(id);
 
   if (!res.ok) {
-    notFound();
+    if (res.notFound) notFound();
+    throw new Error(`Payment link API answered ${res.status}`);
   }
-  if (res.data.status === 'pending') {
+  if (res.data.status !== 'paid') {
     redirect(`/p/${encodeURIComponent(id)}${locale === 'en' ? '?lang=en' : ''}`);
-  }
-  if (res.data.status === 'expired' || res.data.status === 'cancelled') {
-    redirect(`/p/${encodeURIComponent(id)}/expired${locale === 'en' ? '?lang=en' : ''}`);
   }
 
   return <PaidSuccessCard link={res.data} locale={locale} strings={getCheckoutStrings(locale)} />;

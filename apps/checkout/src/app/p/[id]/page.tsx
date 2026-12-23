@@ -56,7 +56,8 @@ export default async function CheckoutPage({
   const res = await fetchPublicPaymentLink(id);
 
   if (!res.ok) {
-    notFound();
+    if (res.notFound) notFound();
+    throw new Error(`Payment link API answered ${res.status}`);
   }
 
   const initialSecondsLeft = Math.max(
