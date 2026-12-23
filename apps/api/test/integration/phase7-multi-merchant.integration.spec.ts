@@ -559,6 +559,31 @@ describe('Phase 7 Multi-Merchant E2E: IDOR Sweep, Brand+Return, Plans/Fees/Settl
   it('F3 Plans, Integer Fee/Net, paid_review Flow, Settlement CSV & Sender Proposals', async () => {
     const owner = await getOwnerToken();
 
+    // By default the largest card-to-card payment is confirmed without anyone's approval.
+    const largestRes = await hmacPost(shopA.apiKeyId, shopA.apiKeySecret, '/v1/orders', {
+      merchant_order_ref: `MAX-${Date.now()}`,
+      base_amount_rial: 149_990_000,
+    });
+    expect(largestRes.status).toBe(201);
+    const largest = (await largestRes.json()) as { order_id: string; total_amount_rial: number };
+    expect(largest.total_amount_rial).toBeLessThanOrEqual(150_000_000);
+    await ingestSms(
+      shopA,
+      `بانک ملی ایران\nانتقال به کارت *2222\nمبلغ: ${largest.total_amount_rial} ریال\nمانده: 212000000`,
+    );
+    const [largestOrder] = await drizzle.db.select().from(orders).where(eq(orders.id, largest.order_id));
+    expect(largestOrder?.status).toBe('paid');
+    const tooLargeRes = await hmacPost(shopA.apiKeyId, shopA.apiKeySecret, '/v1/orders', {
+      merchant_order_ref: `OVER-${Date.now()}`,
+      base_amount_rial: 150_000_000,
+    });
+    expect(tooLargeRes.status).toBe(400);
+
+    // A shop owner can still ask for manual approval above a limit.
+    await drizzle.db
+      .update(plans)
+      .set({ autoConfirmLimitRial: 2_000_000n })
+      .where(eq(plans.name, 'starter'));
     const linkRes = await hmacPost(shopA.apiKeyId, shopA.apiKeySecret, '/v1/payment-links', {
       base_amount_rial: 3_000_000,
       order_ref: `REV-${Date.now()}`,

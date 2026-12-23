@@ -21,6 +21,12 @@ import {
   users,
 } from './schema.js';
 
+/**
+ * Iranian banks cap one card-to-card transfer at 150,000,000 Rial, and the unique code adds up to
+ * 9,999 Rial to an order, so the base amount has to leave room for it.
+ */
+const MAX_CARD_TO_CARD_BASE_RIAL = 149_990_000n;
+
 export interface SeedOutput {
   merchantId: string;
   merchantSlug: string;
@@ -58,8 +64,8 @@ export async function seedDatabase(
         displayNameFa: 'پایه (Starter)',
         feePercent: '2.00',
         minAmountRial: 1_000n,
-        maxAmountRial: 50_000_000n,
-        autoConfirmLimitRial: 2_000_000n,
+        maxAmountRial: MAX_CARD_TO_CARD_BASE_RIAL,
+        autoConfirmLimitRial: null,
         features: { custom_brand: false, webhooks: true, manual_flag: false },
         active: true,
       },
@@ -68,8 +74,8 @@ export async function seedDatabase(
         displayNameFa: 'حرفه‌ای (Business)',
         feePercent: '1.50',
         minAmountRial: 1_000n,
-        maxAmountRial: 500_000_000n,
-        autoConfirmLimitRial: 10_000_000n,
+        maxAmountRial: MAX_CARD_TO_CARD_BASE_RIAL,
+        autoConfirmLimitRial: null,
         features: { custom_brand: true, webhooks: true, manual_flag: false },
         active: true,
       },
@@ -78,7 +84,7 @@ export async function seedDatabase(
         displayNameFa: 'سازمانی (Enterprise)',
         feePercent: '1.00',
         minAmountRial: 1_000n,
-        maxAmountRial: 2_000_000_000n,
+        maxAmountRial: MAX_CARD_TO_CARD_BASE_RIAL,
         autoConfirmLimitRial: null,
         features: { custom_brand: true, webhooks: true, manual_flag: true },
         active: true,
