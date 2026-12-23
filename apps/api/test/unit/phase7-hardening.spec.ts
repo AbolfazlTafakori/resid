@@ -6,6 +6,7 @@ import type { Reflector } from '@nestjs/core';
 import {
   computeContrastTextColor,
   computeOrderFeeRial,
+  grossUpForFeeRial,
   parseFeePercentToBps,
 } from '@resid/shared';
 import { buildSignedReturnUrl, verifyReturnSignature } from '@resid/shared/server';
@@ -265,5 +266,60 @@ describe('Phase 7 Money, Brand, Return Signing, Guards & SVG Hardening', () => {
     expect(saved.logo_url).toBe(`/brand/${merchantId}/logo.png`);
 
     await fs.rm(tmpDir, { recursive: true, force: true });
+  });
+});
+
+// The payer covers the fee, so the shop is left with exactly the figure it asked for. The whole
+// difficulty is rounding: the fee is rounded when it is taken out, so dividing alone can leave the
+// shop a Rial short, or the payer a Rial out of pocket. These hold it to the exact smallest total.
+describe('grossUpForFeeRial', () => {
+  it('leaves the shop whole, and asks the payer for not one Rial more than needed', () => {
+    const percents = ['0', '0.5', '1', '1.25', '2', '3.75', '9.99', '25', '50'];
+    const nets = [1n, 9n, 10n, 99n, 100n, 1_000n, 9_999n, 10_000n, 123_457n, 1_000_000n, 99_999_999n];
+    for (const pct of percents) {
+      for (const net of nets) {
+        const { totalRial, feeRial } = grossUpForFeeRial(net, pct);
+        const settled = computeOrderFeeRial(totalRial, pct);
+        expect(settled.netRial).toBeGreaterThanOrEqual(net);
+        expect(totalRial - feeRial).toBe(net);
+        if (totalRial > net) {
+          // One Rial less would short-change the shop, so this really is the smallest that works.
+          expect(computeOrderFeeRial(totalRial - 1n, pct).netRial).toBeLessThan(net);
+        }
+      }
+    }
+  });
+
+  it('asks for nothing extra when there is no fee', () => {
+    expect(grossUpForFeeRial(100_000n, '0')).toEqual({ totalRial: 100_000n, feeRial: 0n });
+  });
+
+  it('refuses a fee that would leave the shop nothing', () => {
+    expect(() => grossUpForFeeRial(100n, '100')).toThrow(RangeError);
+  });
+
+  it('refuses a negative amount', () => {
+    expect(() => grossUpForFeeRial(-1n, '1')).toThrow(RangeError);
+  });
+});
+
+// A payer types what the shop should get; the fee is added on top. But between the two, the
+// reservation adds a unique code of its own, and the fee is then taken from that larger total. The
+// shop must never come out below what was asked, whatever code lands on it.
+describe('what a payment page leaves the shop', () => {
+  it('is never less than the payer asked for, whatever unique code is added', () => {
+    const percents = ['0', '0.5', '1', '2.5', '9.99'];
+    const requests = [10_000n, 99_990n, 250_000n, 1_000_000n, 12_345_678n];
+    // The code is only ever added, and ranges over whole Tomans up to the limits in money.ts.
+    const codes = [0n, 10n, 1_230n, 9_990n, 99_990n];
+    for (const pct of percents) {
+      for (const asked of requests) {
+        const { totalRial } = grossUpForFeeRial(asked, pct);
+        for (const code of codes) {
+          const settled = computeOrderFeeRial(totalRial + code, pct);
+          expect(settled.netRial).toBeGreaterThanOrEqual(asked);
+        }
+      }
+    }
   });
 });

@@ -17,6 +17,6 @@ import { PaymentLinksService } from './payment-links.service';
     PaymentLinksPublicService,
     PaymentLinksAdminService,
   ],
-  exports: [PaymentLinksService],
+  exports: [PaymentLinksService, PaymentLinksPublicService],
 })
 export class PaymentLinksModule {}

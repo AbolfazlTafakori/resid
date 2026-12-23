@@ -139,6 +139,40 @@ export function parseFeePercentToBps(feePercent: string | number): bigint {
 /**
  * Computes gateway fee and merchant net amount in Rial with integer half-up rounding.
  */
+/**
+ * What a payer must transfer so that, after the fee is taken out, the shop is left with exactly the
+ * amount that was asked for.
+ *
+ * The fee is deducted from what arrives (see computeOrderFeeRial): a shop asking for 100,000 and
+ * charged one percent would otherwise receive 99,000. Here the payer covers it instead. Working
+ * backwards from net = total - fee(total) gives total = net / (1 - rate), but fee(total) rounds, so
+ * the division alone can land a Rial short. The result is therefore checked against the real fee
+ * function and nudged up until it genuinely clears, which takes a step or two at most and never
+ * overshoots: the smallest total that leaves the shop whole is the one returned.
+ */
+export function grossUpForFeeRial(
+  netAmountRial: bigint,
+  feePercent: string | number,
+): { totalRial: bigint; feeRial: bigint } {
+  if (netAmountRial < 0n) {
+    throw new RangeError(`Net Rial must be non-negative: ${netAmountRial.toString()}`);
+  }
+  const bps = parseFeePercentToBps(feePercent);
+  if (bps === 0n) return { totalRial: netAmountRial, feeRial: 0n };
+  if (bps >= 10_000n) {
+    throw new RangeError('A fee of 100% leaves nothing for the shop, whatever the payer sends');
+  }
+
+  // Ceiling division, so the first guess is never below the exact answer.
+  let total = (netAmountRial * 10_000n + (10_000n - bps) - 1n) / (10_000n - bps);
+  while (computeOrderFeeRial(total, feePercent).netRial < netAmountRial) total += 1n;
+  // And back down again, in case ceiling and rounding together went one too far.
+  while (total > netAmountRial && computeOrderFeeRial(total - 1n, feePercent).netRial >= netAmountRial) {
+    total -= 1n;
+  }
+  return { totalRial: total, feeRial: total - netAmountRial };
+}
+
 export function computeOrderFeeRial(
   totalAmountRial: bigint,
   feePercent: string | number,

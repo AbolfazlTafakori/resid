@@ -1,0 +1,111 @@
+import { Injectable } from '@nestjs/common';
+import { merchants, paymentPages, plans, type ResidDatabase } from '@resid/db';
+import type { MerchantSettings } from '@resid/shared';
+import { and, desc, eq, isNull } from 'drizzle-orm';
+import { DrizzleService } from '../../common/db/drizzle.service';
+
+export interface PaymentPageRow {
+  id: string;
+  publicId: string;
+  merchantId: string;
+  title: string;
+  note: string | null;
+  minAmountRial: bigint;
+  maxAmountRial: bigint | null;
+  cardId: string | null;
+  ttlSeconds: number;
+  callbackUrl: string | null;
+  active: boolean;
+  createdAt: Date;
+}
+
+@Injectable()
+export class PaymentPagesRepository {
+  constructor(private readonly drizzle: DrizzleService) {}
+
+  private get db(): ResidDatabase {
+    return this.drizzle.db;
+  }
+
+  async create(params: {
+    publicId: string;
+    merchantId: string;
+    title: string;
+    note?: string | null;
+    minAmountRial: bigint;
+    maxAmountRial?: bigint | null;
+    cardId?: string | null;
+    ttlSeconds: number;
+    callbackUrl?: string | null;
+  }): Promise<PaymentPageRow> {
+    const [row] = await this.db
+      .insert(paymentPages)
+      .values({
+        publicId: params.publicId,
+        merchantId: params.merchantId,
+        title: params.title,
+        note: params.note ?? null,
+        minAmountRial: params.minAmountRial,
+        maxAmountRial: params.maxAmountRial ?? null,
+        cardId: params.cardId ?? null,
+        ttlSeconds: params.ttlSeconds,
+        callbackUrl: params.callbackUrl ?? null,
+      })
+      .returning();
+    return row as PaymentPageRow;
+  }
+
+  async findByPublicId(publicId: string): Promise<PaymentPageRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(paymentPages)
+      .where(eq(paymentPages.publicId, publicId))
+      .limit(1);
+    return (row as PaymentPageRow | undefined) ?? null;
+  }
+
+  async findForMerchant(merchantId: string, id: string): Promise<PaymentPageRow | null> {
+    const [row] = await this.db
+      .select()
+      .from(paymentPages)
+      .where(and(eq(paymentPages.id, id), eq(paymentPages.merchantId, merchantId)))
+      .limit(1);
+    return (row as PaymentPageRow | undefined) ?? null;
+  }
+
+  async listForMerchant(merchantId: string): Promise<PaymentPageRow[]> {
+    return await this.db
+      .select()
+      .from(paymentPages)
+      .where(eq(paymentPages.merchantId, merchantId))
+      .orderBy(desc(paymentPages.createdAt));
+  }
+
+  async setActive(id: string, active: boolean): Promise<void> {
+    await this.db
+      .update(paymentPages)
+      .set({ active, updatedAt: new Date() })
+      .where(eq(paymentPages.id, id));
+  }
+
+  /** The settings a payer's payment must be reserved under: the shop's own, not the payer's. */
+  async findMerchantSettings(merchantId: string): Promise<MerchantSettings | null> {
+    const [row] = await this.db
+      .select({ settings: merchants.settings })
+      .from(merchants)
+      .where(eq(merchants.id, merchantId))
+      .limit(1);
+    return row?.settings ?? null;
+  }
+
+  /** The percentage this shop is charged, which the payer is asked to cover on top. */
+  async findFeePercent(merchantId: string): Promise<string> {
+    const [row] = await this.db
+      .select({ feePercent: plans.feePercent, planActive: plans.active })
+      .from(merchants)
+      .leftJoin(plans, eq(merchants.planId, plans.id))
+      .where(and(eq(merchants.id, merchantId), isNull(merchants.deletedAt)))
+      .limit(1);
+    return row?.planActive ? (row.feePercent ?? '0.00') : '0.00';
+  }
+}

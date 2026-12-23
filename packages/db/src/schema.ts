@@ -366,6 +366,39 @@ export const webhookEndpoints = pgTable(
   (t) => [index('idx_webhook_endpoints_merchant_active').on(t.merchantId, t.active)],
 );
 
+// A shop's own standing payment page: one address it can hand out or print, where a payer types what
+// they owe and is sent to an ordinary payment link for that amount. The page itself never holds a
+// payment — it only makes them — so a hundred people may use the same address at once, each getting
+// their own amount, their own account to pay, and their own receipt.
+export const paymentPages = pgTable(
+  'payment_pages',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    publicId: text('public_id').notNull(),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    title: text('title').notNull(),
+    note: text('note'),
+    // The shop may insist the payer sends enough to be worth banking, and cap what it will take at
+    // once. Null means the only ceiling is the one the bank puts on a single transfer.
+    minAmountRial: bigint('min_amount_rial', { mode: 'bigint' }).notNull().default(sql`10000`),
+    maxAmountRial: bigint('max_amount_rial', { mode: 'bigint' }),
+    // Which account to be paid into. Null lets the usual card rules choose, as a fixed link does.
+    cardId: uuid('card_id').references(() => cards.id, { onDelete: 'set null' }),
+    // How long each payment made here is held open before it lapses.
+    ttlSeconds: integer('ttl_seconds').notNull().default(900),
+    callbackUrl: text('callback_url'),
+    active: boolean('active').notNull().default(true),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('uniq_payment_pages_public_id').on(t.publicId),
+    index('idx_payment_pages_merchant').on(t.merchantId),
+  ],
+);
+
 export const paymentLinks = pgTable(
   'payment_links',
   {
@@ -384,6 +417,9 @@ export const paymentLinks = pgTable(
     orderRef: text('order_ref').notNull(),
     customerRef: text('customer_ref'),
     callbackUrl: text('callback_url'),
+    // Set when a payer made this through a shop's standing payment page, rather than the shop
+    // creating it for one person. Null for every link made the ordinary way.
+    pageId: uuid('page_id').references(() => paymentPages.id, { onDelete: 'set null' }),
     baseAmountRial: bigint('base_amount_rial', { mode: 'bigint' }).notNull(),
     code: integer('code').notNull(),
     totalAmountRial: bigint('total_amount_rial', { mode: 'bigint' }).notNull(),
@@ -402,6 +438,7 @@ export const paymentLinks = pgTable(
     uniqueIndex('uniq_payment_links_public_id').on(t.publicId),
     index('idx_payment_links_merchant_created').on(t.merchantId, t.createdAt),
     index('idx_payment_links_order_id').on(t.orderId),
+    index('idx_payment_links_page_created').on(t.pageId, t.createdAt),
   ],
 );
 

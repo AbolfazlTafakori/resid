@@ -71,6 +71,13 @@
       "when": 1798200000000,
       "tag": "0009_device_multi_merchant",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1798300000000,
+      "tag": "0010_payment_pages",
+      "breakpoints": true
     }
   ]
 }
