@@ -764,6 +764,41 @@ describe('IngestService Match Algorithm', () => {
       expect(repo.lockDepositKeys).toHaveBeenCalledWith(expect.anything(), ['merch-1', 'merch-2'], 10045n);
     });
 
+    // Every phone in the field today carries one shop. None of them may change behaviour because this
+    // feature exists — above all not a shop whose card is shared, whose stray deposits would otherwise
+    // be re-filed under the card's owner.
+    it('leaves a phone with a single shop filing exactly as it did before', async () => {
+      const updateInboundStatus = vi.fn().mockResolvedValue(undefined);
+      const findCardMerchantId = vi.fn().mockResolvedValue('owner-of-the-shared-card');
+      const { service } = makeIngestService({
+        parseInbound: melliFor('1111'),
+        findMerchantCards: vi.fn().mockResolvedValue([
+          {
+            id: 'a-shared-card',
+            bankCode: 'melli',
+            cardNumberMasked: '6037-99**-****-1111',
+            accountNumber: null,
+            sheba: '',
+            status: 'active' as const,
+          },
+        ]),
+        lockCandidateOrders: vi.fn().mockResolvedValue([]),
+        findCardMerchantId,
+        updateInboundStatus,
+      });
+
+      await service.ingestMessage(deviceCtx, {
+        ...baseInput,
+        body: 'بانک ملی ایران\nواریز به کارت *1111\nمبلغ: 10,045 ریال',
+      });
+
+      expect(findCardMerchantId).not.toHaveBeenCalled();
+      expect(updateInboundStatus).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ merchantId: undefined }),
+      );
+    });
+
     it('files a deposit nobody claimed under the shop that owns the account it landed in', async () => {
       const updateInboundStatus = vi.fn().mockResolvedValue(undefined);
       const { service } = makeIngestService({

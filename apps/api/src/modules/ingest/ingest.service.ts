@@ -56,6 +56,8 @@ interface CreditToMatch {
   body: string;
   paymentTime: Date;
   parsed: ParsedInboundData;
+  /** Every shop this phone relays for. One entry is the ordinary case: a phone with a single shop. */
+  carriedMerchantIds?: string[];
 }
 
 interface UnsettledCredit {
@@ -357,13 +359,17 @@ export class IngestService {
     merchantId?: string,
   ): Promise<UnsettledCredit> {
     const identifiedCardId = receiving.identified ? onlyCard(receiving) : null;
-    // A phone may carry several shops. A deposit nobody claimed still belongs to whoever owns the
-    // account it landed in, and that is the shop that has to see it — not whichever shop the phone
-    // happens to be paired with. When the message named no account there is nothing to go on, and it
-    // stays with the phone's own shop as it always did.
+    // A phone carrying several shops raises a question a phone with one shop never had: a deposit
+    // nobody claimed belongs to whoever owns the account it landed in, and that is the shop that has
+    // to see it — not whichever shop the phone happens to be paired with. Asked only of a phone that
+    // carries more than one, so every phone already in the field is left exactly as it was; a shop on
+    // a card it shares with another would otherwise find its stray deposits moved to the card's owner.
+    const carriesSeveralShops = (credit.carriedMerchantIds?.length ?? 1) > 1;
     const filedUnder =
       merchantId ??
-      (identifiedCardId ? ((await this.repo.findCardMerchantId(credit.tx, identifiedCardId)) ?? undefined) : undefined);
+      (carriesSeveralShops && identifiedCardId
+        ? ((await this.repo.findCardMerchantId(credit.tx, identifiedCardId)) ?? undefined)
+        : undefined);
     await this.repo.updateInboundStatus(credit.tx, {
       inboundId: credit.inboundId,
       matchStatus: outcome.matchStatus,
@@ -389,6 +395,7 @@ export class IngestService {
     await this.repo.lockDepositKeys(credit.tx, merchantIds, amountRial);
     const cards = await this.repo.findCardsOfMerchants(credit.tx, merchantIds);
     const receiving = resolveReceivingCards(cards, credit, credit.parsed);
+    credit = { ...credit, carriedMerchantIds: merchantIds };
     const deposits = await this.findDepositsOnSameCard(credit, amountRial, receiving);
     const report = { source: credit.source, body: credit.body, reference: credit.parsed.reference };
     const original = deposits.find((deposit) => isSameDeposit(report, deposit));
