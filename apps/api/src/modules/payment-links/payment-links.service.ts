@@ -17,6 +17,7 @@ import type { MerchantAuthContext } from '../../common/types/auth.types';
 import { OrderEffectsService } from '../../worker/order-effects.service';
 import { OrdersService } from '../orders/orders.service';
 import type { PaymentLinksQueryInput } from './payment-links.dto';
+import { PUBLIC_ID } from './payment-links-public.service';
 import { PaymentLinksRepository } from './payment-links.repository';
 
 export function serializeMerchantLinkSummary(row: {
@@ -67,6 +68,15 @@ export function serializeMerchantLinkSummary(row: {
     created_at: row.link.createdAt.toISOString(),
     updated_at: row.link.updatedAt.toISOString(),
   };
+}
+
+function linkNotFound(): AppProblemException {
+  return new AppProblemException({
+    status: HttpStatus.NOT_FOUND,
+    code: ERROR_CODES.PAYMENT_LINK_NOT_FOUND,
+    title: 'Payment Link Not Found',
+    detail: 'Payment link does not exist',
+  });
 }
 
 @Injectable()
@@ -258,15 +268,33 @@ export class PaymentLinksService {
     };
   }
 
-  async cancelMerchantLink(merchant: MerchantAuthContext, publicId: string) {
+  /** The customer gives up on the payment page; the link's secret id is what entitles them to. */
+  async cancelByCustomer(publicId: string) {
+    const joined = PUBLIC_ID.test(publicId)
+      ? await this.repo.findPublicJoinByPublicId(publicId)
+      : null;
+    if (!joined) throw linkNotFound();
+    return this.cancelMerchantLink(
+      {
+        merchantId: joined.link.merchantId,
+        apiKeyId: 'customer',
+        keyId: 'customer',
+        scopes: ['orders:write'],
+        settings: {},
+      },
+      publicId,
+      'customer',
+    );
+  }
+
+  async cancelMerchantLink(
+    merchant: MerchantAuthContext,
+    publicId: string,
+    cancelledBy: 'merchant' | 'customer' = 'merchant',
+  ) {
     const existing = await this.repo.findByPublicIdScoped(publicId, [merchant.merchantId]);
     if (!existing) {
-      throw new AppProblemException({
-        status: HttpStatus.NOT_FOUND,
-        code: ERROR_CODES.PAYMENT_LINK_NOT_FOUND,
-        title: 'Payment Link Not Found',
-        detail: 'Payment link does not exist',
-      });
+      throw linkNotFound();
     }
 
     await this.ordersService.cancelOrder(merchant, existing.link.orderId);
@@ -284,6 +312,7 @@ export class PaymentLinksService {
           order_ref: existing.link.orderRef,
           total_rial: bigIntRialToSafeNumber(existing.link.totalAmountRial),
           status: 'cancelled',
+          cancelled_by: cancelledBy,
         },
       });
     });
@@ -296,12 +325,7 @@ export class PaymentLinksService {
   async getScopedDetail(allowedMerchantIds: string[], publicId: string) {
     const row = await this.repo.findByPublicIdScoped(publicId, allowedMerchantIds);
     if (!row) {
-      throw new AppProblemException({
-        status: HttpStatus.NOT_FOUND,
-        code: ERROR_CODES.PAYMENT_LINK_NOT_FOUND,
-        title: 'Payment Link Not Found',
-        detail: 'Payment link does not exist',
-      });
+      throw linkNotFound();
     }
     const { events, deliveries } = await this.repo.findDetailArtifacts(
       row.link.publicId,

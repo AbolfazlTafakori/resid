@@ -453,6 +453,23 @@ describe('Phase 5 Integration Layer (Payment Links, Outbox, Webhooks, Poll, Simu
     );
     expect(verifyOutboxHeaderSignature(cancelledHook, secret)).toBe(true);
 
+    // The customer cancels from the payment page: once, and only a link that exists
+    const beforeCustomerIdx = capturedWebhooks.length;
+    const lCustomerRes = await merchantRequest('POST', '/v1/payment-links', { base_amount_rial: 420_000 });
+    const lCustomer = (await lCustomerRes.json()) as { id: string };
+    const publicCancel = (id: string) =>
+      fetch(`${apiUrl}/v1/public/payment-links/${id}/cancel`, { method: 'POST' });
+    expect((await publicCancel(lCustomer.id)).status).toBe(200);
+    expect((await publicCancel(lCustomer.id)).status).toBe(409);
+    expect((await publicCancel('nosuchlink')).status).toBe(404);
+    expect((await publicCancel('%00')).status).toBe(404);
+    const customerHook = await waitFor(() =>
+      capturedWebhooks
+        .slice(beforeCustomerIdx)
+        .find((w) => w.parsed.event === 'payment_link.cancelled' && w.parsed.data?.payment_link_id === lCustomer.id),
+    );
+    expect(customerHook.parsed.data).toMatchObject({ status: 'cancelled', cancelled_by: 'customer' });
+
     // 4. Expiry sweeps pending -> cooling -> expired and emits payment_link.expired
     const beforeExpIdx = capturedWebhooks.length;
     const lExpRes = await merchantRequest('POST', '/v1/payment-links', { base_amount_rial: 510_000 });

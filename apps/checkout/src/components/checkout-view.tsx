@@ -11,23 +11,26 @@ import {
   QrCode,
   ShieldCheck,
   Store,
+  Undo2,
 } from 'lucide-react';
 import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import * as React from 'react';
 import { AmountPanel } from '@/components/amount-panel';
 import { BankCard } from '@/components/bank-card';
+import { CancelDialog } from '@/components/cancel-dialog';
 import { SupportLinks } from '@/components/support-links';
 import {
   ExpiredTerminalCard,
   FinalCheckCard,
   PaidReviewCard,
   PaidSuccessCard,
+  resolveSafeCallback,
   ReversedCard,
 } from '@/components/terminal-views';
 import { buildBrandCssVariables, normalizeBrand } from '@/lib/brand-theme';
 import { formatCountdownMmSs, toLatinClipboardDigits } from '@/lib/format';
-import { type CheckoutLocale, getCheckoutStrings } from '@/lib/i18n';
+import { type CheckoutLocale, type CheckoutStrings, getCheckoutStrings } from '@/lib/i18n';
 import { usePaymentStatus } from '@/lib/use-payment-status';
 
 const BankLauncherSheet = dynamic(
@@ -167,6 +170,31 @@ function MerchantIdentityHeader({
   );
 }
 
+function CancelRow({
+  strings,
+  className,
+  onClick,
+}: {
+  strings: CheckoutStrings;
+  className: string;
+  onClick: () => void;
+}) {
+  return (
+    <div className={`items-center justify-between gap-3 text-xs ${className}`}>
+      <span className="text-muted-foreground">{strings.cancelPrompt}</span>
+      <button
+        type="button"
+        onClick={onClick}
+        className="inline-flex min-h-[40px] shrink-0 items-center gap-1.5 border border-border px-3.5 font-bold text-foreground transition hover:border-destructive/50 hover:text-destructive focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 0.75)' }}
+      >
+        <Undo2 className="h-4 w-4" aria-hidden="true" />
+        {strings.cancelAndReturn}
+      </button>
+    </div>
+  );
+}
+
 export function CheckoutView({
   initialLink,
   initialSecondsLeft,
@@ -179,7 +207,7 @@ export function CheckoutView({
   previewMode?: boolean;
 }) {
   const strings = getCheckoutStrings(locale);
-  const { link, secondsLeft, totalSeconds, phase, checkingState, checkNow } = usePaymentStatus({
+  const { link, secondsLeft, totalSeconds, phase, checkingState, checkNow, cancelPayment } = usePaymentStatus({
     initialLink,
     initialSecondsLeft,
     previewMode,
@@ -187,6 +215,7 @@ export function CheckoutView({
   const [copiedCard, setCopiedCard] = React.useState(false);
   const [qrOpen, setQrOpen] = React.useState(false);
   const [bankSheetOpen, setBankSheetOpen] = React.useState(false);
+  const [cancelOpen, setCancelOpen] = React.useState(false);
 
   const brand = normalizeBrand(link.brand);
   const brandVars = React.useMemo(() => buildBrandCssVariables(brand), [brand]);
@@ -206,6 +235,13 @@ export function CheckoutView({
     } catch {
       setCopiedCard(false);
     }
+  }
+
+  async function cancelAndReturn(): Promise<boolean> {
+    const cancelled = await cancelPayment();
+    const shopUrl = resolveSafeCallback(link);
+    if (cancelled && shopUrl) window.location.assign(shopUrl);
+    return cancelled;
   }
 
   const rootWrapperStyle: React.CSSProperties = {
@@ -303,7 +339,7 @@ export function CheckoutView({
 
           <div className="grid md:grid-cols-12 md:divide-x md:divide-x-reverse md:divide-border/75">
             {/* Primary Column: Bank Card & Quick Guide */}
-            <div className="p-5 sm:p-6 md:col-span-7">
+            <div className="flex flex-col p-5 sm:p-6 md:col-span-7">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-muted-foreground">
                   {locale === 'fa'
@@ -357,6 +393,12 @@ export function CheckoutView({
                   ))}
                 </ol>
               </div>
+
+              <CancelRow
+                strings={strings}
+                className="mt-auto hidden border-t border-border/70 pt-4 md:flex"
+                onClick={() => setCancelOpen(true)}
+              />
             </div>
 
             {/* Secondary Column: Clean Amount Summary & Actions */}
@@ -456,6 +498,12 @@ export function CheckoutView({
                     {checkingState === 'failed' ? strings.checkFailed : strings.stillWaiting}
                   </p>
                 )}
+
+                <CancelRow
+                  strings={strings}
+                  className="flex border-t border-border/70 pt-3 md:hidden"
+                  onClick={() => setCancelOpen(true)}
+                />
               </div>
             </div>
           </div>
@@ -492,6 +540,14 @@ export function CheckoutView({
               {strings.poweredBy}
             </Link>
           </footer>
+        )}
+
+        {cancelOpen && (
+          <CancelDialog
+            strings={strings}
+            onCancelPayment={cancelAndReturn}
+            onClose={() => setCancelOpen(false)}
+          />
         )}
 
         {qrOpen && (

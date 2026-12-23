@@ -32,7 +32,7 @@ Accept automated Iranian **card-to-card** payments in Telegram bots, websites, a
 
 ## 2. Outbox Events & Signed Webhook Format
 
-Every state transition (`payment_link.created`, `payment_link.viewed`, `payment_link.paid`, `payment_link.paid_review`, `payment_link.expired`, `payment_link.cancelled`, `payment_link.unmatched`, `payment_link.manual_confirmed`, `webhook.test`) is written to the `events` transactional outbox table inside the same PostgreSQL transaction as the state mutation.
+Every state transition (`payment_link.created`, `payment_link.viewed`, `payment_link.paid`, `payment_link.paid_review`, `payment_link.expired`, `payment_link.cancelled`, `payment_link.unmatched`, `payment_link.manual_confirmed`, `webhook.test`) is written to the `events` transactional outbox table inside the same PostgreSQL transaction as the state mutation. A `payment_link.cancelled` event also carries `cancelled_by`: `customer` when the payer cancelled on the checkout page, otherwise `merchant`.
 
 `payment_link.paid` can arrive after `payment_link.expired` for the same link: the customer paid in time but the bank message was relayed late, or an operator confirmed the expired order by hand. Accept the paid event in that case.
 

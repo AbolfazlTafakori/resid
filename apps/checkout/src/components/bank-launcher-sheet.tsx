@@ -3,7 +3,7 @@
 import { findBankEntry } from '@resid/shared';
 import { ExternalLink, Smartphone, X } from 'lucide-react';
 import * as React from 'react';
-import { BankMark } from '@/components/bank-logo';
+import { BankLogo } from '@/components/bank-logo';
 import type { CheckoutStrings } from '@/lib/i18n';
 
 function detectPlatform(): 'android' | 'ios' | 'desktop' {
@@ -59,7 +59,7 @@ export function BankLauncherSheet({
         <div className="mx-auto mb-3 h-1 w-10 rounded-full bg-muted-foreground/30 sm:hidden" aria-hidden="true" />
         <div className="mb-4 flex items-center justify-between gap-2">
           <div className="flex items-center gap-2.5">
-            <BankMark bankCode={bankCode} className="h-8 w-8 text-foreground" />
+            <BankLogo bankCode={bankCode} className="h-9 w-9" />
             <div>
               <h2 id="bank-sheet-title" className="text-base font-bold">
                 {strings.bankSheetTitle}

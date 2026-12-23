@@ -1,3 +1,6 @@
+import { Landmark } from 'lucide-react';
+import { BANK_LOGOS } from '@/assets/banks';
+
 export interface BankCardTheme {
   from: string;
   via: string;
@@ -41,32 +44,19 @@ export function getBankCardTheme(bankCode: string, fallbackAccent = '#059669'): 
   );
 }
 
-/** One-colour mark, printed straight on the card. */
-export function BankMark({ bankCode, className }: { bankCode: string; className?: string }) {
+/** The bank's own logo on a white tile, so its colours stay true on any card colour. */
+export function BankLogo({ bankCode, className }: { bankCode: string; className: string }) {
+  const logo = BANK_LOGOS[bankCode];
   return (
-    <svg
-      viewBox="6 6 28 28"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="2.2"
-      strokeLinecap="round"
-      strokeLinejoin="round"
+    <span
+      className={`inline-flex shrink-0 items-center justify-center rounded-[22%] bg-white p-[1.1%] ${className}`}
       aria-hidden="true"
-      className={className}
     >
-      {bankCode === 'blubank' ? (
-        <>
-          <path d="M13 13.5C16.5 10.5 23.5 10.5 27 13.5C29.5 15.8 29.5 20.5 25.5 22.8C27.8 24.4 27 28 23.2 29.2C19.2 30.4 14 29 12.5 26" />
-          <circle cx="19.5" cy="20" r="3" fill="currentColor" stroke="none" />
-        </>
-      ) : bankCode === 'mellat' || bankCode === 'parsian' ? (
-        <>
-          <path d="M20 8L31 20L20 32L9 20L20 8Z" />
-          <path d="M20 14.5L25 20L20 25.5L15 20L20 14.5Z" fill="currentColor" stroke="none" />
-        </>
+      {logo ? (
+        <img src={logo.src} alt="" className="h-[78%] w-[78%] object-contain" />
       ) : (
-        <path d="M9.5 16L20 9.5L30.5 16M13.5 18.5V27M20 18.5V27M26.5 18.5V27M10 30.5H30" />
+        <Landmark className="h-[62%] w-[62%] text-slate-700" />
       )}
-    </svg>
+    </span>
   );
 }

@@ -21,7 +21,7 @@ type JoinedPublicRow = NonNullable<
 >;
 
 /** Anything else cannot be a link, and characters such as NUL would make the query itself fail. */
-const PUBLIC_ID = /^[\w-]{1,64}$/;
+export const PUBLIC_ID = /^[\w-]{1,64}$/;
 
 function parseAfterTimestamp(raw: string | undefined): number {
   if (!raw) return 0;

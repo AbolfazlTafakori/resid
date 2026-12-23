@@ -7,7 +7,7 @@ import { sanitizeSupportUrl } from '@/lib/brand-theme';
 import { formatRial, formatTimestampDisplay } from '@/lib/format';
 import type { CheckoutLocale, CheckoutStrings } from '@/lib/i18n';
 
-function resolveSafeCallback(link: PublicPaymentLink): string | null {
+export function resolveSafeCallback(link: PublicPaymentLink): string | null {
   const candidate = link.signed_callback_url ?? link.callback_url;
   if (!candidate) return null;
   if (candidate.startsWith('http://') || candidate.startsWith('https://')) {
@@ -278,11 +278,7 @@ export function ExpiredTerminalCard({
   strings: CheckoutStrings;
 }) {
   const isCancelled = link.status === 'cancelled';
-  const safeCallback =
-    link.callback_url &&
-    (link.callback_url.startsWith('http://') || link.callback_url.startsWith('https://'))
-      ? link.callback_url
-      : null;
+  const safeCallback = resolveSafeCallback(link);
 
   return (
     <NoticeCard

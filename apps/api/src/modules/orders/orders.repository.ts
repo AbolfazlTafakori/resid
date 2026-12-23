@@ -39,11 +39,15 @@ import { createEmptyOrderSummary, fetchAndBuildOrderSummary } from './orders-sum
  * late second report of that deposit cannot pay a newer order. `pending`/`cooling` are listed here
  * too: a reservation racing a match still sees the old status and must stay blocked.
  */
+/**
+ * A total stays taken for a while after its order closed. That includes cancelled orders: money sent
+ * just before the cancel may arrive later and must not confirm somebody else's order.
+ */
 function heldTotalCondition(params: { merchantId: string; cardId: string; reuseWindowMs: number }) {
   const heldSince = new Date(Date.now() - params.reuseWindowMs).toISOString();
   return sql`${orders.merchantId} = ${params.merchantId} AND ${orders.cardId} = ${params.cardId} AND (
     ${orders.status} IN ('pending', 'cooling') OR (
-      ${orders.status} IN ('paid', 'paid_review', 'reversed')
+      ${orders.status} IN ('paid', 'paid_review', 'reversed', 'cancelled')
       AND coalesce(${orders.paidAt}, ${orders.updatedAt}) > ${heldSince}::timestamptz
     )
   )`;

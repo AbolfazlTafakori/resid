@@ -1258,6 +1258,20 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
       await releaseCodes();
     });
 
+    it('does not hand out the total of a just-cancelled order, whose money may still arrive', async () => {
+      const releaseCodes = await holdCodes(3000, 2);
+      const order = await reserve('CANCEL-HELD', 3000);
+      expect(order.total_amount_rial).toBe(3010);
+      expect((await merchantPost(`/v1/orders/${order.order_id}/cancel`, {})).status).toBe(200);
+
+      const res = await merchantPost('/v1/orders', {
+        merchant_order_ref: 'AFTER-CANCEL',
+        base_amount_rial: 3000,
+      });
+      expect(res.status).toBe(409);
+      await releaseCodes();
+    });
+
     it('confirms an on-time payment relayed after the order went cooling, including its link', async () => {
       const order = await reserve('LATE-RELAY', 130000);
       const row = await orderRow(order.order_id);

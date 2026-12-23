@@ -153,6 +153,17 @@ export function usePaymentStatus({
     setCheckingState(outcome === 'error' ? 'failed' : 'waiting');
   }, [previewMode, requestStatus]);
 
+  /** False when the server could not cancel, e.g. because the money arrived a moment before. */
+  const cancelPayment = React.useCallback(async (): Promise<boolean> => {
+    if (previewMode) return false;
+    const res = await fetch(`/api/cancel/${encodeURIComponent(initialLink.id)}`, {
+      method: 'POST',
+    }).catch(() => null);
+    // Also after a refusal, so the page shows what the payment really is now.
+    await requestStatus(100).catch(() => undefined);
+    return res?.ok ?? false;
+  }, [initialLink.id, previewMode, requestStatus]);
+
   const totalSeconds = Math.max(initialSeconds, TYPICAL_LINK_SECONDS);
-  return { link, secondsLeft, totalSeconds, phase, checkingState, checkNow };
+  return { link, secondsLeft, totalSeconds, phase, checkingState, checkNow, cancelPayment };
 }

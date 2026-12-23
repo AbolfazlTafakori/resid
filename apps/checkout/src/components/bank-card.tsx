@@ -1,6 +1,6 @@
 import { type PublicPaymentLink } from '@resid/shared';
 import { Check, Copy } from 'lucide-react';
-import { BankMark, getBankCardTheme } from '@/components/bank-logo';
+import { BankLogo, getBankCardTheme } from '@/components/bank-logo';
 import { splitCardGroups } from '@/lib/format';
 import type { CheckoutLocale, CheckoutStrings } from '@/lib/i18n';
 
@@ -108,7 +108,7 @@ export function BankCard({
             <span dir="auto" className="truncate text-[max(14px,4.4cqw)] font-bold">
               {locale === 'fa' ? link.bank_name_fa : link.bank_code.toUpperCase()}
             </span>
-            <BankMark bankCode={link.bank_code} className="h-[9cqw] w-[9cqw] shrink-0" />
+            <BankLogo bankCode={link.bank_code} className="h-[11cqw] w-[11cqw]" />
           </span>
         </span>
 

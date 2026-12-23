@@ -12,9 +12,9 @@ export interface CheckoutStrings {
   copiedAmount: string;
   payableLabel: string;
   orderAmountLabel: string;
-  codeIncludedHint: string;
   exactAmountTitle: string;
-  exactAmountBody: string;
+  exactAmountReason: string;
+  unitTip: string;
   wrongAmountWarning: string;
   previewNotice: string;
   qrButton: string;
@@ -59,6 +59,13 @@ export interface CheckoutStrings {
   qrModalTitle: string;
   qrModalHint: string;
   close: string;
+  cancelPrompt: string;
+  cancelAndReturn: string;
+  cancelDialogTitle: string;
+  cancelDialogBody: string;
+  cancelFailed: string;
+  cancelPayment: string;
+  continuePayment: string;
   bankSheetTitle: string;
   bankSheetLaunchAndroid: string;
   bankSheetLaunchIos: string;
@@ -80,11 +87,11 @@ const FA_STRINGS: CheckoutStrings = {
   copiedAmount: 'کپی شد',
   payableLabel: 'مبلغ قابل پرداخت',
   orderAmountLabel: 'مبلغ سفارش',
-  codeIncludedHint: 'کد یکتا بخشی از مبلغ قابل پرداخت است و باید همراه آن واریز شود.',
-  exactAmountTitle: 'مبلغ را دقیقاً برابر رقم زیر واریز کنید',
-  exactAmountBody:
-    'پرداخت شما با همین مبلغ شناسایی می‌شود. مبلغ به ریال است؛ هنگام انتقال، به ریال یا تومان بودن واحد پول در برنامه بانک خود توجه کنید.',
-  wrongAmountWarning: 'واریز با مبلغ متفاوت قابل پیگیری نخواهد بود.',
+  exactAmountTitle: 'با همین مبلغ، پرداختتان خودکار تأیید می‌شود',
+  exactAmountReason:
+    'رقم‌های رنگی فقط مخصوص سفارش شماست. مبلغ را بدون رند کردن بزنید تا نیازی به ارسال رسید نباشد.',
+  unitTip: 'این مبلغ به ریال است. اگر برنامه بانکتان تومان می‌گیرد، یک صفر از آخر آن کم کنید.',
+  wrongAmountWarning: 'مبلغ متفاوت به سفارش شما وصل نمی‌شود و قابل پیگیری نیست.',
   previewNotice: 'پیش‌نمایش است؛ این صفحه پرداخت یا رسید واقعی نیست.',
   qrButton: 'نسخه QR',
   openBank: 'باز کردن بانک',
@@ -137,6 +144,14 @@ const FA_STRINGS: CheckoutStrings = {
   qrModalTitle: 'کد QR اطلاعات کارت‌به‌کارت',
   qrModalHint: 'شامل شماره کارت، مبلغ دقیق به ریال و شناسه سفارش',
   close: 'بستن',
+  cancelPrompt: 'از پرداخت منصرف شدید؟',
+  cancelAndReturn: 'لغو و بازگشت',
+  cancelDialogTitle: 'این پرداخت لغو شود؟',
+  cancelDialogBody:
+    'اگر مبلغ را واریز کرده‌اید، لغو نکنید و چند دقیقه منتظر تأیید بمانید. پس از لغو، این لینک دیگر قابل پرداخت نیست.',
+  cancelFailed: 'لغو انجام نشد. چند لحظه بعد دوباره تلاش کنید.',
+  cancelPayment: 'بله، لغو شود',
+  continuePayment: 'ادامه پرداخت',
   bankSheetTitle: 'باز کردن همراه بانک',
   bankSheetLaunchAndroid: 'اجرای اپلیکیشن بانک (اندروید)',
   bankSheetLaunchIos: 'باز کردن اپ بانکی (iOS)',
@@ -162,11 +177,11 @@ const EN_STRINGS: CheckoutStrings = {
   copiedAmount: 'Copied',
   payableLabel: 'Amount to pay',
   orderAmountLabel: 'Order amount',
-  codeIncludedHint: 'The unique code is part of the amount to pay; transfer it too.',
-  exactAmountTitle: 'Transfer the exact amount below',
-  exactAmountBody:
-    'Your payment is identified by this amount. It is in Rial; check whether your bank app uses Rial or Toman when you transfer.',
-  wrongAmountWarning: 'A transfer with a different amount cannot be traced.',
+  exactAmountTitle: 'Pay this exact amount and it confirms by itself',
+  exactAmountReason:
+    'The coloured digits belong to your order alone. Do not round them and you will not need to send a receipt.',
+  unitTip: 'This amount is in Rial. If your bank app asks for Toman, drop the last zero.',
+  wrongAmountWarning: 'A different amount cannot be linked to your order or traced.',
   previewNotice: 'Preview only: this is not a real payment page or receipt.',
   qrButton: 'QR Code',
   openBank: 'Open Bank',
@@ -219,6 +234,14 @@ const EN_STRINGS: CheckoutStrings = {
   qrModalTitle: 'Card-to-Card Payment QR',
   qrModalHint: 'Contains destination card, exact Rial amount, and order reference',
   close: 'Close',
+  cancelPrompt: 'Changed your mind?',
+  cancelAndReturn: 'Cancel and return',
+  cancelDialogTitle: 'Cancel this payment?',
+  cancelDialogBody:
+    'If you have already transferred the money, do not cancel; wait a few minutes for confirmation. A cancelled link can no longer be paid.',
+  cancelFailed: 'Could not cancel. Try again in a moment.',
+  cancelPayment: 'Yes, cancel',
+  continuePayment: 'Keep paying',
   bankSheetTitle: 'Open Banking App',
   bankSheetLaunchAndroid: 'Launch Bank App (Android)',
   bankSheetLaunchIos: 'Open Bank App (iOS)',

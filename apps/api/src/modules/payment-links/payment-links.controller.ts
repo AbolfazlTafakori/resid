@@ -22,6 +22,7 @@ import {
 } from '@nestjs/swagger';
 import {
   createPaymentLinkSchema,
+  PUBLIC_LINK_CANCEL_RATE_LIMIT_PER_MIN,
   PUBLIC_LINK_POLL_RATE_LIMIT_PER_MIN,
   PUBLIC_LINK_RATE_LIMIT_PER_MIN,
 } from '@resid/shared';
@@ -179,6 +180,23 @@ export class PaymentLinksController {
       return;
     }
     return result;
+  }
+
+  @Post('public/payment-links/:id/cancel')
+  @HttpCode(HttpStatus.OK)
+  @ApiTags('public')
+  @ApiOperation({ summary: 'Customer cancels a pending payment link from the checkout page' })
+  async cancelPublic(
+    @Param('id') publicId: string,
+    @ClientIp() ip: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.publicService.enforcePublicRateLimit(
+      res,
+      `pub-cancel:${ip}`,
+      PUBLIC_LINK_CANCEL_RATE_LIMIT_PER_MIN,
+    );
+    return this.paymentLinksService.cancelByCustomer(publicId);
   }
 
   @Get('admin/payment-links')

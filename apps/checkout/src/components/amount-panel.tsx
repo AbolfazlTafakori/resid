@@ -1,7 +1,7 @@
 'use client';
 
 import { type PublicPaymentLink } from '@resid/shared';
-import { AlertTriangle, Check, Copy } from 'lucide-react';
+import { AlertTriangle, ArrowLeftRight, Check, Copy } from 'lucide-react';
 import * as React from 'react';
 import { formatRial } from '@/lib/format';
 import type { CheckoutStrings } from '@/lib/i18n';
@@ -15,18 +15,41 @@ function BreakdownRow({ label, value }: { label: string; value: string }) {
   );
 }
 
-function ExactAmountWarning({ strings }: { strings: CheckoutStrings }) {
+/** Colours the digits that belong to this order alone, so rounding them off feels wrong. */
+function HighlightedAmount({ link, strings }: { link: PublicPaymentLink; strings: CheckoutStrings }) {
+  const text = formatRial(link.total_amount_rial, strings);
+  const end = text.lastIndexOf(' ');
+  let start = end;
+  for (let digits = String(link.code).length; digits > 0 && start > 0; start -= 1) {
+    if (text[start - 1] !== ',') digits -= 1;
+  }
+  return (
+    <span className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[26px]">
+      {text.slice(0, start)}
+      <span className="text-warning">{text.slice(start, end)}</span>
+      {text.slice(end)}
+    </span>
+  );
+}
+
+function ExactAmountNotice({ strings }: { strings: CheckoutStrings }) {
   return (
     <div
       role="note"
-      className="mb-3 flex items-start gap-2 rounded-xl border border-warning/50 bg-warning/10 px-3 py-2.5 text-xs leading-relaxed text-foreground"
+      className="mt-3 rounded-xl border border-warning/40 bg-warning/10 px-3.5 py-3 text-xs leading-relaxed text-foreground"
     >
-      <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
-      <div className="space-y-1">
-        <p className="text-[13px] font-bold">{strings.exactAmountTitle}</p>
-        <p className="text-muted-foreground">{strings.exactAmountBody}</p>
-        <p className="font-semibold">{strings.wrongAmountWarning}</p>
-      </div>
+      <p className="text-[13px] font-bold">{strings.exactAmountTitle}</p>
+      <p className="mt-1">{strings.exactAmountReason}</p>
+      <ul className="mt-2 space-y-1.5 border-t border-warning/25 pt-2">
+        <li className="flex items-start gap-2">
+          <ArrowLeftRight className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+          <span>{strings.unitTip}</span>
+        </li>
+        <li className="flex items-start gap-2">
+          <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-warning" aria-hidden="true" />
+          <span>{strings.wrongAmountWarning}</span>
+        </li>
+      </ul>
     </div>
   );
 }
@@ -57,13 +80,9 @@ export function AmountPanel({
   const CopyIcon = copied ? Check : Copy;
   return (
     <div className="pb-3 tabular-nums">
-      <ExactAmountWarning strings={strings} />
-
       <span className="text-xs font-semibold text-muted-foreground">{strings.payableLabel}</span>
       <div className="mt-1 flex flex-wrap items-center justify-between gap-2">
-        <span className="text-2xl font-extrabold tracking-tight text-foreground sm:text-[26px]">
-          {formatRial(link.total_amount_rial, strings)}
-        </span>
+        <HighlightedAmount link={link} strings={strings} />
         <button
           type="button"
           onClick={() => void copyAmount()}
@@ -80,6 +99,8 @@ export function AmountPanel({
         </button>
       </div>
 
+      <ExactAmountNotice strings={strings} />
+
       <dl className="mt-3 space-y-1.5 border-t border-border/70 pt-2.5 text-xs">
         <BreakdownRow
           label={strings.orderAmountLabel}
@@ -89,14 +110,7 @@ export function AmountPanel({
           label={strings.uniqueCodeLabel}
           value={`+ ${formatRial(link.code, strings)}`}
         />
-        <BreakdownRow
-          label={strings.payableLabel}
-          value={`= ${formatRial(link.total_amount_rial, strings)}`}
-        />
       </dl>
-      <p className="mt-1.5 text-[11px] leading-relaxed text-muted-foreground">
-        {strings.codeIncludedHint}
-      </p>
     </div>
   );
 }

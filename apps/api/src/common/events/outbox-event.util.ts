@@ -19,6 +19,7 @@ export interface OutboxEventData {
   paid_at?: string | null;
   inbound_source?: string | null;
   inbound_id?: string;
+  cancelled_by?: 'merchant' | 'customer';
 }
 
 /**
@@ -44,6 +45,7 @@ export function buildOutboxEventEnvelope(params: {
         ? { inbound_source: params.data.inbound_source }
         : {}),
       ...(params.data.inbound_id !== undefined ? { inbound_id: params.data.inbound_id } : {}),
+      ...(params.data.cancelled_by !== undefined ? { cancelled_by: params.data.cancelled_by } : {}),
     },
   };
 }
