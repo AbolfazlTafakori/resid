@@ -130,6 +130,7 @@ describe('Phase 5 Payment Links & Outbox Webhooks (Unit)', () => {
   it('excludes PII and card holder unless exposeCardHolder is opted in and enforces public rate limit', async () => {
     let exposeCardHolder = false;
     let exposeCardNumber = true;
+    let status: 'pending' | 'expired' = 'pending';
     const now = new Date('2026-12-07T06:00:00Z');
     const repo = {
       findPublicJoinByPublicId: vi.fn(async () => ({
@@ -145,7 +146,7 @@ describe('Phase 5 Payment Links & Outbox Webhooks (Unit)', () => {
           baseAmountRial: 10000n,
           code: 182,
           totalAmountRial: 10182n,
-          status: 'pending' as const,
+          status,
           expiresAt: new Date(now.getTime() + 900_000),
           viewedAt: now,
           paidAt: null,
@@ -195,6 +196,18 @@ describe('Phase 5 Payment Links & Outbox Webhooks (Unit)', () => {
     expect(maskedHolderRes.card_holder_name).toBe('علی رضایی');
     expect(maskedHolderRes.card_number).toBe('6037-99**-****-1234');
     expect(maskedHolderRes.is_card_masked).toBe(true);
+
+    exposeCardNumber = true;
+    status = 'expired';
+    const closedRes = await svc.getPublicLink('K9vP2mNxQ8rT4wYb7cJd3fGh');
+    expect(closedRes.card_number).toBe('6037-99**-****-1234');
+    expect(closedRes.is_card_masked).toBe(true);
+
+    const lookups = vi.mocked(repo.findPublicJoinByPublicId).mock.calls.length;
+    for (const malformed of ['\u0000', "x'--", 'a'.repeat(65), '']) {
+      await expect(svc.getPublicLink(malformed)).rejects.toMatchObject({ status: 404 });
+    }
+    expect(repo.findPublicJoinByPublicId).toHaveBeenCalledTimes(lookups);
 
     const headers: Record<string, string> = {};
     const mockRes = { setHeader: (k: string, v: string) => { headers[k] = v; } } as unknown as Response;

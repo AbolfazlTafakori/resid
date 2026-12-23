@@ -5,28 +5,23 @@ const extraConnectSrc = process.env.NEXT_PUBLIC_API_ORIGIN
   : '';
 
 const apiInternalUrl = (process.env.API_BASE_URL ?? 'http://127.0.0.1:3001').replace(/\/+$/, '');
-const framePreviewOrigins = process.env.PREVIEW_ALLOWED_ORIGINS?.trim() || 'http://localhost:3000';
 
-const commonCspDirectives = [
+const cspValue = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https: http:",
+  "img-src 'self' data: https:",
   "font-src 'self' data:",
   `connect-src 'self'${extraConnectSrc}`,
   "base-uri 'self'",
   "form-action 'self'",
   "object-src 'none'",
-];
-
-const cspValue = [...commonCspDirectives, "frame-ancestors 'none'"].join('; ');
-const previewCspValue = [
-  ...commonCspDirectives,
-  `frame-ancestors 'self' ${framePreviewOrigins}`,
+  "frame-ancestors 'none'",
 ].join('; ');
 
 const nextConfig: NextConfig = {
   ...(process.env.NEXT_OUTPUT_STANDALONE === 'true' ? { output: 'standalone' as const } : {}),
+  poweredByHeader: false,
   htmlLimitedBots: /.*/,
   images: { unoptimized: true },
   transpilePackages: ['@resid/shared'],
@@ -42,22 +37,20 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       {
-        source: '/p/preview',
+        source: '/:path*',
         headers: [
-          { key: 'Content-Security-Policy', value: previewCspValue },
-          { key: 'X-Content-Type-Options', value: 'nosniff' },
-          { key: 'Referrer-Policy', value: 'no-referrer' },
-        ],
-      },
-      {
-        source: '/((?!p/preview).*)',
-        headers: [
-          { key: 'Content-Security-Policy', value: cspValue },
-          { key: 'X-Frame-Options', value: 'DENY' },
           { key: 'X-Content-Type-Options', value: 'nosniff' },
           { key: 'Referrer-Policy', value: 'no-referrer' },
           { key: 'Permissions-Policy', value: 'camera=(), microphone=(), geolocation=()' },
           { key: 'Strict-Transport-Security', value: 'max-age=31536000; includeSubDomains' },
+        ],
+      },
+      {
+        // Payment pages get a stricter policy with a per-request nonce in src/middleware.ts.
+        source: '/((?!p/).*)',
+        headers: [
+          { key: 'Content-Security-Policy', value: cspValue },
+          { key: 'X-Frame-Options', value: 'DENY' },
         ],
       },
     ];

@@ -1,7 +1,7 @@
 import type { BrandLogoPosition, BrandRadius, PublicPaymentLink } from '@resid/shared';
 import { CheckoutView } from '@/components/checkout-view';
 import { sanitizeHexColor, sanitizeLogoUrl, sanitizeSupportUrl } from '@/lib/brand-theme';
-import { resolveLocale } from '@/lib/i18n';
+import { getCheckoutStrings, resolveLocale } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,11 +75,19 @@ export default async function CheckoutPreviewPage({
   };
 
   return (
-    <CheckoutView
-      initialLink={syntheticLink}
-      initialSecondsLeft={840}
-      locale={locale}
-      previewMode
-    />
+    <>
+      <p
+        role="note"
+        className="sticky top-0 z-50 bg-warning px-4 py-2 text-center text-xs font-bold text-slate-950"
+      >
+        {getCheckoutStrings(locale).previewNotice}
+      </p>
+      <CheckoutView
+        initialLink={syntheticLink}
+        initialSecondsLeft={840}
+        locale={locale}
+        previewMode
+      />
+    </>
   );
 }

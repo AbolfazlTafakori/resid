@@ -437,24 +437,34 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     expect(j1.total_amount_rial).not.toBe(j2.total_amount_rial);
   });
 
+  /** Keeps every Toman-aligned code of a small order busy from `firstStep` (in Tomans) up. */
+  async function holdCodes(baseRial: number, firstStep: number): Promise<() => Promise<void>> {
+    const refPrefix = `HELD-${baseRial}-`;
+    const past = new Date(Date.now() - 60_000);
+    const rows = Array.from({ length: 999 - firstStep + 1 }, (_, idx) => {
+      const code = (firstStep + idx) * 10;
+      return {
+        merchantId: seeded.merchantId,
+        cardId: seeded.cardId,
+        merchantOrderRef: `${refPrefix}${code}`,
+        baseAmountRial: BigInt(baseRial),
+        code,
+        totalAmountRial: BigInt(baseRial + code),
+        status: 'cooling' as const,
+        reservedAt: past,
+        expiresAt: past,
+        cooldownUntil: new Date(Date.now() + 30 * 60_000),
+        metadata: {},
+      };
+    });
+    await drizzle.db.insert(orders).values(rows).onConflictDoNothing();
+    return async () => {
+      await drizzle.db.delete(orders).where(like(orders.merchantOrderRef, `${refPrefix}%`));
+    };
+  }
+
   it('T2 & T10: exhausted/cooling open-amount range triggers AMOUNT_RANGE_EXHAUSTED problem+json without leaking 23505', async () => {
-    // base=1000 => code_max=49 -> fill 1001..1049 in 'cooling' status via uniq_open_amount
-    const futureCooldown = new Date(Date.now() + 30 * 60_000);
-    const pastExpiry = new Date(Date.now() - 60_000);
-    const rows = Array.from({ length: 49 }, (_, idx) => ({
-      merchantId: seeded.merchantId,
-      cardId: seeded.cardId,
-      merchantOrderRef: `T2-COOL-${idx + 1}`,
-      baseAmountRial: 1000n,
-      code: idx + 1,
-      totalAmountRial: BigInt(1000 + idx + 1),
-      status: 'cooling' as const,
-      reservedAt: pastExpiry,
-      expiresAt: pastExpiry,
-      cooldownUntil: futureCooldown,
-      metadata: {},
-    }));
-    await drizzle.db.insert(orders).values(rows);
+    const releaseCodes = await holdCodes(1000, 1);
 
     const res = await merchantPost('/v1/orders', {
       merchant_order_ref: 'T2-EXHAUSTED-REQ',
@@ -464,6 +474,7 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     expect(res.headers.get('content-type')).toContain('application/problem+json');
     const problem = (await res.json()) as { code: string; status: number };
     expect(problem.code).toBe(ERROR_CODES.AMOUNT_RANGE_EXHAUSTED);
+    await releaseCodes();
   });
 
   it('T3: duplicate ingest sent twice returns dedupe=true and inserts exactly one inbound row', async () => {
@@ -1228,7 +1239,8 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     });
 
     it('does not hand out a just-paid total again', async () => {
-      // base=2000 leaves only the codes 10..40, so reuse would be certain without the guard
+      // Only the codes 10..40 are left, so reuse would be certain without the guard
+      const releaseCodes = await holdCodes(2000, 5);
       const orderIds: string[] = [];
       for (let i = 0; i < 4; i++) {
         const order = await reserve(`REUSE-${i}`, 2000);
@@ -1243,6 +1255,7 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
       expect(res.status).toBe(409);
       expect(((await res.json()) as { code: string }).code).toBe(ERROR_CODES.AMOUNT_RANGE_EXHAUSTED);
       expect(orderIds).toHaveLength(4);
+      await releaseCodes();
     });
 
     it('confirms an on-time payment relayed after the order went cooling, including its link', async () => {

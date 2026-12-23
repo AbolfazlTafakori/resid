@@ -2,8 +2,8 @@ import type { Metadata } from 'next';
 import { notFound } from 'next/navigation';
 import { CheckoutView } from '@/components/checkout-view';
 import { fetchPublicPaymentLink } from '@/lib/api';
-import { formatAmountNumber } from '@/lib/format';
-import { resolveLocale } from '@/lib/i18n';
+import { formatRial } from '@/lib/format';
+import { getCheckoutStrings, resolveLocale } from '@/lib/i18n';
 
 export const dynamic = 'force-dynamic';
 
@@ -27,11 +27,11 @@ export async function generateMetadata({
           : 'تأیید خودکار واریز کارت‌به‌کارت بدون نیاز به ارسال فیش',
     };
   }
-  const amount = formatAmountNumber(res.data.total_toman, locale);
+  const amount = formatRial(res.data.total_amount_rial, getCheckoutStrings(locale));
   const title =
     locale === 'en'
-      ? `Pay ${amount} Toman — ${res.data.merchant_name}`
-      : `پرداخت ${amount} تومان — ${res.data.merchant_name}`;
+      ? `Pay ${amount} — ${res.data.merchant_name}`
+      : `پرداخت ${amount} — ${res.data.merchant_name}`;
   const description =
     locale === 'en'
       ? `Order ${res.data.order_ref} • Instant card-to-card confirmation`

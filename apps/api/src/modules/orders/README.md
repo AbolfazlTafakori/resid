@@ -14,7 +14,7 @@ Implements unique-amount payment order reservation, lookup, cancellation, and co
 - `GET /v1/admin/orders/summary` (KPIs + 30-day revenue series + 14-day unmatched series + recent activity)
 
 ## Reserve Algorithm
-- `code_max = clamp(round(base_rial * 0.02), 49, 1999)`
-- Up to 5 random attempts using `ON CONFLICT (merchant_id, card_id, total_amount_rial) WHERE status IN ('pending', 'cooling') DO NOTHING`.
-- Throws `AMOUNT_RANGE_EXHAUSTED` after 5 collisions or `DUPLICATE_ORDER_REF` on duplicate reference.
+- `code_max` = 9,990 Rial (999 Toman) below 10,000,000 Rial, 99,990 Rial (9,999 Toman) from there up; near the 150,000,000 Rial card-to-card cap it shrinks so the total still fits
+- Up to 10 random attempts, then the codes still free, using `ON CONFLICT (merchant_id, card_id, total_amount_rial) WHERE status IN ('pending', 'cooling') DO NOTHING`.
+- Throws `AMOUNT_RANGE_EXHAUSTED` when no code is free or `DUPLICATE_ORDER_REF` on duplicate reference.
 - `expires_at = now + 15m`, `cooldown_until = now + 45m`.

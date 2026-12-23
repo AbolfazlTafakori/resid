@@ -1,6 +1,7 @@
 // The checkout app has no test runner of its own; its framework-free logic is covered here.
 import { describe, expect, it } from 'vitest';
-import { buildAmountBreakdown, toWholeToman } from '../../checkout/src/lib/amount';
+import { formatRial } from '../../checkout/src/lib/format';
+import { getCheckoutStrings } from '../../checkout/src/lib/i18n';
 import {
   isSettledStatus,
   POLL_PLANS,
@@ -71,23 +72,8 @@ describe('checkout poll loop', () => {
 });
 
 describe('checkout amount', () => {
-  it('offers Toman only when no Rial would be lost', () => {
-    expect(toWholeToman(2_500_410)).toBe(250_041);
-    expect(toWholeToman(2_500_415)).toBeNull();
-  });
-
-  it('breaks the payable amount down in one unit', () => {
-    expect(buildAmountBreakdown(2_500_000, 410, 2_500_410)).toEqual({
-      unit: 'toman',
-      order: 250_000,
-      code: 41,
-      total: 250_041,
-    });
-    expect(buildAmountBreakdown(2_500_000, 415, 2_500_415)).toEqual({
-      unit: 'rial',
-      order: 2_500_000,
-      code: 415,
-      total: 2_500_415,
-    });
+  it('is shown only in Rial, in both languages', () => {
+    expect(formatRial(3_990_900, getCheckoutStrings('fa'))).toBe('3,990,900 ریال');
+    expect(formatRial(3_990_900, getCheckoutStrings('en'))).toBe('3,990,900 Rial');
   });
 });

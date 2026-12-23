@@ -2,20 +2,21 @@ export type CheckoutLocale = 'fa' | 'en';
 
 export interface CheckoutStrings {
   trustBadge: string;
-  tomanUnit: string;
   rialUnit: string;
   uniqueCodeLabel: string;
   destCardLabel: string;
   holderLabel: string;
   copyCard: string;
   copiedCard: string;
-  copyRial: string;
-  copyToman: string;
+  copyAmount: string;
   copiedAmount: string;
   payableLabel: string;
   orderAmountLabel: string;
   codeIncludedHint: string;
   exactAmountWarning: string;
+  unitWarning: string;
+  wrongAmountWarning: string;
+  previewNotice: string;
   qrButton: string;
   openBank: string;
   countdownLabel: string;
@@ -69,21 +70,22 @@ export interface CheckoutStrings {
 
 const FA_STRINGS: CheckoutStrings = {
   trustBadge: 'تأیید خودکار واریز، بدون فیش',
-  tomanUnit: 'تومان',
   rialUnit: 'ریال',
   uniqueCodeLabel: 'کد یکتا',
   destCardLabel: 'شماره کارت مقصد',
   holderLabel: 'به نام:',
   copyCard: 'کپی شماره کارت',
   copiedCard: 'کپی شد',
-  copyRial: 'کپی به ریال',
-  copyToman: 'کپی به تومان',
+  copyAmount: 'کپی مبلغ',
   copiedAmount: 'کپی شد',
   payableLabel: 'مبلغ قابل پرداخت',
   orderAmountLabel: 'مبلغ سفارش',
   codeIncludedHint: 'کد یکتا بخشی از مبلغ قابل پرداخت است و باید همراه آن واریز شود.',
-  exactAmountWarning:
-    'مبلغ را دقیقاً و بدون رند کردن واریز کنید؛ رقم‌های آخر، سفارش شما را مشخص می‌کنند.',
+  exactAmountWarning: 'دقیقاً همین مبلغ را واریز کنید؛ حتی یک ریال کمتر، بیشتر یا رندشده نباشد.',
+  unitWarning:
+    'مبلغ این صفحه به ریال است. پیش از انتقال ببینید برنامه بانک شما مبلغ را به ریال می‌گیرد یا تومان.',
+  wrongAmountWarning: 'واریز با مبلغ اشتباه قابل پیگیری نیست.',
+  previewNotice: 'پیش‌نمایش است؛ این صفحه پرداخت یا رسید واقعی نیست.',
   qrButton: 'نسخه QR',
   openBank: 'باز کردن بانک',
   countdownLabel: 'مهلت پرداخت:',
@@ -123,7 +125,7 @@ const FA_STRINGS: CheckoutStrings = {
   instructionsSummary: 'راهنمای پرداخت سریع کارت‌به‌کارت (3 مرحله)',
   steps: [
     'دکمه «کپی شماره کارت» را بزنید تا شماره کارت با ارقام انگلیسی کپی شود.',
-    'همراه بانک خود را باز کرده و دقیقاً مبلغ ریالی/تومانی نمایش‌داده‌شده (همراه با کد یکتا) را انتقال دهید.',
+    'همراه بانک خود را باز کرده و دقیقاً مبلغ نمایش‌داده‌شده به ریال (همراه با کد یکتا) را انتقال دهید.',
     'چند ثانیه منتظر بمانید تا تأیید خودکار انجام شود یا دکمه «پرداخت کردم؟» را لمس کنید.',
   ],
   noscriptHint: 'جاوااسکریپت در مرورگر شما غیرفعال است؛ شماره کارت و مبلغ را به صورت دستی در همراه بانک وارد کنید.',
@@ -150,21 +152,22 @@ const FA_STRINGS: CheckoutStrings = {
 
 const EN_STRINGS: CheckoutStrings = {
   trustBadge: 'Instant automatic card-to-card confirmation',
-  tomanUnit: 'Toman',
   rialUnit: 'Rial',
   uniqueCodeLabel: 'Unique code',
   destCardLabel: 'Destination card number',
   holderLabel: 'Account holder:',
   copyCard: 'Copy Card',
   copiedCard: 'Copied',
-  copyRial: 'Copy in Rial',
-  copyToman: 'Copy in Toman',
+  copyAmount: 'Copy amount',
   copiedAmount: 'Copied',
   payableLabel: 'Amount to pay',
   orderAmountLabel: 'Order amount',
   codeIncludedHint: 'The unique code is part of the amount to pay; transfer it too.',
-  exactAmountWarning:
-    'Transfer exactly this amount, without rounding. The last digits identify your order.',
+  exactAmountWarning: 'Transfer exactly this amount: not one Rial more or less, and never rounded.',
+  unitWarning:
+    'The amount on this page is in Rial. Before you transfer, check whether your bank app expects Rial or Toman.',
+  wrongAmountWarning: 'A transfer with a wrong amount cannot be traced.',
+  previewNotice: 'Preview only: this is not a real payment page or receipt.',
   qrButton: 'QR Code',
   openBank: 'Open Bank',
   countdownLabel: 'Expires in:',

@@ -1,5 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { computeCodeMax, rialToTomanDisplay } from '@resid/shared';
+import {
+  CARD_TO_CARD_MAX_RIAL,
+  computeCodeMax,
+  pickUniqueAmountCodeRial,
+  rialToTomanDisplay,
+} from '@resid/shared';
 import {
   hmacSha256Hex,
   openSecret,
@@ -14,14 +19,23 @@ import {
 import { generateTotpCode, generateTotpSecret, verifyTotpCode } from '../../src/modules/auth/totp.util';
 
 describe('Money, HMAC, and TOTP helpers', () => {
-  it('computes code_max clamped to [49, 9999] (4-digit, addition-only suffix)', () => {
-    expect(computeCodeMax(1000n)).toBe(49);
-    expect(computeCodeMax(10000n)).toBe(200);
-    expect(computeCodeMax(100000n)).toBe(2000);
-    // large orders get the full 4-digit range for more concurrent unique amounts
-    expect(computeCodeMax(500000n)).toBe(9999);
-    expect(computeCodeMax(1000000n)).toBe(9999);
-    expect(computeCodeMax(2000000000n)).toBe(9999);
+  it('adds up to 999 Toman to small orders and 9,999 Toman to large ones', () => {
+    expect(computeCodeMax(1000n)).toBe(9_990);
+    expect(computeCodeMax(9_999_990n)).toBe(9_990);
+    expect(computeCodeMax(10_000_000n)).toBe(99_990);
+    expect(computeCodeMax(2_000_000_000n)).toBe(99_990);
+    for (const base of [1_000n, 3_990_000n, 10_000_000n, 149_950_000n, 149_990_000n]) {
+      const smallest = pickUniqueAmountCodeRial(base, (min) => min);
+      const largest = pickUniqueAmountCodeRial(base, (_min, maxExclusive) => maxExclusive - 1);
+      expect(smallest).toBe(10);
+      expect(largest).toBeGreaterThanOrEqual(9_990);
+      expect(base + BigInt(largest)).toBeLessThanOrEqual(CARD_TO_CARD_MAX_RIAL);
+    }
+    expect(pickUniqueAmountCodeRial(3_990_000n, (_min, max) => max - 1)).toBe(9_990);
+    expect(pickUniqueAmountCodeRial(50_000_000n, (_min, max) => max - 1)).toBe(99_990);
+  });
+
+  it('formats Toman amounts and card numbers', () => {
     expect(rialToTomanDisplay(10045n)).toEqual({ tomanWhole: '1004', remainderRial: 5 });
   });
 

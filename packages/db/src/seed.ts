@@ -23,7 +23,7 @@ import {
 
 /**
  * Iranian banks cap one card-to-card transfer at 150,000,000 Rial, and the unique code adds up to
- * 9,999 Rial to an order, so the base amount has to leave room for it.
+ * 9,990 Rial to an order this close to it, so the base amount has to leave room for it.
  */
 const MAX_CARD_TO_CARD_BASE_RIAL = 149_990_000n;
 

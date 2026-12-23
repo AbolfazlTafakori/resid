@@ -3,7 +3,7 @@
 import { QrCode, X } from 'lucide-react';
 import * as React from 'react';
 import type { CheckoutLocale, CheckoutStrings } from '@/lib/i18n';
-import { formatAmountNumber, formatCardGroups, toLatinClipboardDigits } from '@/lib/format';
+import { formatCardGroups, formatRial, toLatinClipboardDigits } from '@/lib/format';
 
 export function QrModal({
   open,
@@ -107,9 +107,9 @@ export function QrModal({
             </span>
           </div>
           <div className="flex items-center justify-between gap-3 py-2.5">
-            <span className="text-muted-foreground">{strings.amountLabel}</span>
+            <span className="text-muted-foreground">{strings.payableLabel}</span>
             <span className="font-bold text-foreground">
-              {formatAmountNumber(totalRial, locale)} {strings.rialUnit}
+              {formatRial(totalRial, strings)}
             </span>
           </div>
         </div>

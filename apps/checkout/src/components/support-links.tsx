@@ -1,6 +1,7 @@
 import { type PublicPaymentLink } from '@resid/shared';
 import { Globe, type LucideIcon, Phone, Send } from 'lucide-react';
 import { sanitizeSupportUrl } from '@/lib/brand-theme';
+import { toAsciiDigits } from '@/lib/format';
 import type { CheckoutStrings } from '@/lib/i18n';
 
 function SupportLink({
@@ -30,6 +31,16 @@ function SupportLink({
   );
 }
 
+/** Merchants type these freely; anything but a plain username or number must not shape the link. */
+function telegramUsername(raw: string | null): string | null {
+  return /^(?:(?:https?:\/\/)?t\.me\/|@)?(\w{4,32})\/?$/.exec(raw?.trim() ?? '')?.[1] ?? null;
+}
+
+function dialablePhone(raw: string | null): string | null {
+  const digits = toAsciiDigits(raw ?? '').replace(/[^\d+]/g, '');
+  return /^\+?\d{3,15}$/.test(digits) ? digits : null;
+}
+
 export function SupportLinks({
   link,
   strings,
@@ -38,22 +49,24 @@ export function SupportLinks({
   strings: CheckoutStrings;
 }) {
   const websiteUrl = sanitizeSupportUrl(link.brand.support_url);
-  if (!link.support_telegram && !link.support_phone && !websiteUrl) return null;
+  const telegram = telegramUsername(link.support_telegram);
+  const phone = dialablePhone(link.support_phone);
+  if (!telegram && !phone && !websiteUrl) return null;
 
   return (
     <div className="mt-4 flex flex-wrap items-center justify-center gap-3 text-xs text-muted-foreground">
       <span>{strings.supportPrefix}</span>
-      {link.support_telegram && (
+      {telegram && (
         <SupportLink
-          href={`https://t.me/${link.support_telegram.replace(/^@/, '')}`}
+          href={`https://t.me/${telegram}`}
           icon={Send}
           external
         >
           <span>{strings.supportTelegram}</span>
         </SupportLink>
       )}
-      {link.support_phone && (
-        <SupportLink href={`tel:${link.support_phone}`} icon={Phone} external={false}>
+      {phone && (
+        <SupportLink href={`tel:${phone}`} icon={Phone} external={false}>
           <span dir="ltr">{link.support_phone}</span>
         </SupportLink>
       )}

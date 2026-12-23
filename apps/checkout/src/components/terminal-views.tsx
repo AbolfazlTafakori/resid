@@ -4,7 +4,7 @@ import Link from 'next/link';
 import type * as React from 'react';
 import { SupportLinks } from '@/components/support-links';
 import { sanitizeSupportUrl } from '@/lib/brand-theme';
-import { formatAmountNumber, formatTimestampDisplay } from '@/lib/format';
+import { formatRial, formatTimestampDisplay } from '@/lib/format';
 import type { CheckoutLocale, CheckoutStrings } from '@/lib/i18n';
 
 function resolveSafeCallback(link: PublicPaymentLink): string | null {
@@ -92,9 +92,7 @@ export function PaidSuccessCard({
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">{strings.amountLabel}</span>
             <span className="font-extrabold tabular-nums text-foreground">
-              {link.total_amount_rial % 10 === 0
-                ? `${formatAmountNumber(link.total_toman, locale)} ${strings.tomanUnit}`
-                : `${formatAmountNumber(link.total_amount_rial, locale)} ${strings.rialUnit}`}
+              {formatRial(link.total_amount_rial, strings)}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2 text-xs">
@@ -170,9 +168,7 @@ export function PaidReviewCard({
           <div className="flex items-center justify-between gap-2">
             <span className="text-muted-foreground">{strings.amountLabel}</span>
             <span className="font-bold tabular-nums text-foreground">
-              {link.total_amount_rial % 10 === 0
-                ? `${formatAmountNumber(link.total_toman, locale)} ${strings.tomanUnit}`
-                : `${formatAmountNumber(link.total_amount_rial, locale)} ${strings.rialUnit}`}
+              {formatRial(link.total_amount_rial, strings)}
             </span>
           </div>
           <div className="flex items-center justify-between gap-2">

@@ -20,6 +20,9 @@ type JoinedPublicRow = NonNullable<
   Awaited<ReturnType<PaymentLinksRepository['findPublicJoinByPublicId']>>
 >;
 
+/** Anything else cannot be a link, and characters such as NUL would make the query itself fail. */
+const PUBLIC_ID = /^[\w-]{1,64}$/;
+
 function parseAfterTimestamp(raw: string | undefined): number {
   if (!raw) return 0;
   if (/^\d+$/.test(raw)) {
@@ -63,7 +66,9 @@ export class PaymentLinksPublicService {
     const settings = joined.merchantSettings;
     let cardNumber = joined.cardMasked;
     let isMasked = true;
-    if (settings.exposeCardNumber !== false && joined.cardEncrypted) {
+    // Nobody should pay a closed link, so its page no longer gives out the full card number.
+    const isPayable = joined.link.status === 'pending';
+    if (isPayable && settings.exposeCardNumber !== false && joined.cardEncrypted) {
       try {
         cardNumber = openSecret(
           joined.cardEncrypted,
@@ -206,8 +211,10 @@ export class PaymentLinksPublicService {
     };
   }
 
-  async getPublicLink(publicId: string): Promise<PublicPaymentLink> {
-    const joined = await this.repo.findPublicJoinByPublicId(publicId);
+  private async findLinkOrThrow(publicId: string): Promise<JoinedPublicRow> {
+    const joined = PUBLIC_ID.test(publicId)
+      ? await this.repo.findPublicJoinByPublicId(publicId)
+      : null;
     if (!joined) {
       throw new AppProblemException({
         status: HttpStatus.NOT_FOUND,
@@ -216,6 +223,11 @@ export class PaymentLinksPublicService {
         detail: 'Payment link does not exist',
       });
     }
+    return joined;
+  }
+
+  async getPublicLink(publicId: string): Promise<PublicPaymentLink> {
+    const joined = await this.findLinkOrThrow(publicId);
     const viewedAt = await this.recordFirstViewIfNeeded(joined);
     return this.serializePublicLinkPayload(joined, viewedAt);
   }
@@ -276,15 +288,7 @@ export class PaymentLinksPublicService {
     waitMs?: number;
     abortedSignal: { aborted: boolean; onAbort: (cb: () => void) => void };
   }) {
-    const initial = await this.repo.findPublicJoinByPublicId(params.publicId);
-    if (!initial) {
-      throw new AppProblemException({
-        status: HttpStatus.NOT_FOUND,
-        code: ERROR_CODES.PAYMENT_LINK_NOT_FOUND,
-        title: 'Payment Link Not Found',
-        detail: 'Payment link does not exist',
-      });
-    }
+    const initial = await this.findLinkOrThrow(params.publicId);
 
     const afterMs = parseAfterTimestamp(params.after);
     if (

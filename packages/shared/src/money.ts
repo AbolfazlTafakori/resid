@@ -20,40 +20,37 @@ export function addRial(a: Rial, b: Rial): Rial {
   return (a + b) as Rial;
 }
 
-/**
- * Upper bound (inclusive) of the unique per-order suffix. The suffix is only ever ADDED to the
- * base amount — never subtracted — so the customer-facing total is always >= the order amount.
- * It stays within the last 4 digits (max 9999 Rial) and is capped at ~2% of the base, so for a
- * 1,000,000 Rial order the total lands at e.g. 1,000,143. A wider range means more simultaneously
- * reservable unique amounts per card, which matters for high-throughput festival-style traffic.
- */
-export const MAX_ORDER_CODE = 9999;
+/** One card-to-card transfer cannot be larger than this at Iranian banks. */
+export const CARD_TO_CARD_MAX_RIAL = 150_000_000n;
+/** Orders from 1,000,000 Toman up get the wide code range. */
+export const LARGE_ORDER_MIN_RIAL = 10_000_000n;
+/** Up to 999 Toman for small orders and 9,999 Toman for large ones. */
+export const SMALL_ORDER_MAX_CODE = 9_990;
+export const LARGE_ORDER_MAX_CODE = 99_990;
 
+/**
+ * Largest unique code (in Rial) that may be added to an order. It is only ever added, never
+ * subtracted. A wider range means more orders of one price can be open on a card at the same time.
+ * Near the card-to-card cap the range shrinks, so the total still fits in one transfer.
+ */
 export function computeCodeMax(baseAmountRial: bigint): number {
   if (baseAmountRial <= 0n) {
     throw new RangeError('baseAmountRial must be positive');
   }
-  const scaled = Math.round(Number(baseAmountRial) * 0.02);
-  return Math.min(MAX_ORDER_CODE, Math.max(49, scaled));
+  const range = baseAmountRial >= LARGE_ORDER_MIN_RIAL ? LARGE_ORDER_MAX_CODE : SMALL_ORDER_MAX_CODE;
+  const roomToCap = Number(CARD_TO_CARD_MAX_RIAL - baseAmountRial);
+  return roomToCap >= SMALL_ORDER_MAX_CODE ? Math.min(range, roomToCap) : range;
 }
 
-/**
- * Picks a unique positive Rial suffix aligned to whole Tomans (multiples of 10 Rials) whenever
- * the code range permits, so `total_amount_rial % 10 === 0` and displayed Toman * 10 === Rial.
- */
+/** Picks a unique positive Rial suffix that makes the total a whole number of Tomans. */
 export function pickUniqueAmountCodeRial(
   baseAmountRial: bigint,
   randomIntFn: (min: number, maxExclusive: number) => number,
 ): number {
   const codeMax = computeCodeMax(baseAmountRial);
   const alignOffset = Number((10n - (baseAmountRial % 10n)) % 10n);
-  const remaining = codeMax - alignOffset;
-  if (remaining >= 10) {
-    const maxTomanSteps = Math.floor(remaining / 10);
-    const tomanStep = randomIntFn(1, maxTomanSteps + 1);
-    return alignOffset + tomanStep * 10;
-  }
-  return randomIntFn(1, codeMax + 1);
+  const maxTomanSteps = Math.floor((codeMax - alignOffset) / 10);
+  return alignOffset + randomIntFn(1, maxTomanSteps + 1) * 10;
 }
 
 export function bigIntRialToSafeNumber(value: bigint): number {

@@ -164,7 +164,7 @@ describe('OrdersService Reserve Algorithm', () => {
   });
 
   it('throws AMOUNT_RANGE_EXHAUSTED after 10 collisions when no code is free', async () => {
-    const everyTotal = new Set(Array.from({ length: 200 }, (_, i) => BigInt(10001 + i)));
+    const everyTotal = new Set(Array.from({ length: 9_999 }, (_, i) => BigInt(10001 + i)));
     const { service, repo } = createOrdersService({
       tryInsertReservation: vi.fn<TryInsertFn>().mockResolvedValue(null),
       findHeldTotals: vi.fn<OrdersRepository['findHeldTotals']>().mockResolvedValue(everyTotal),
@@ -194,9 +194,9 @@ describe('OrdersService Reserve Algorithm', () => {
           } as Awaited<ReturnType<TryInsertFn>>)
         : null,
     );
-    // base 10000 allows codes 10..200; all but 170 are held
+    // base 10000 allows codes 10..9990; all but 170 are held
     const held = new Set(
-      Array.from({ length: 20 }, (_, i) => 10000n + BigInt((i + 1) * 10)).filter(
+      Array.from({ length: 999 }, (_, i) => 10000n + BigInt((i + 1) * 10)).filter(
         (total) => total !== 10170n,
       ),
     );

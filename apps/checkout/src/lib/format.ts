@@ -1,4 +1,4 @@
-import type { CheckoutLocale } from './i18n';
+import type { CheckoutLocale, CheckoutStrings } from './i18n';
 
 export function toAsciiDigits(input: string): string {
   return input
@@ -6,8 +6,8 @@ export function toAsciiDigits(input: string): string {
     .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660));
 }
 
-export function formatAmountNumber(amount: number, _locale?: CheckoutLocale): string {
-  return Math.trunc(amount).toLocaleString('en-US');
+export function formatRial(amountRial: number, strings: Pick<CheckoutStrings, 'rialUnit'>): string {
+  return `${Math.trunc(amountRial).toLocaleString('en-US')} ${strings.rialUnit}`;
 }
 
 export function formatCardGroups(rawCard: string, _locale?: CheckoutLocale): string {

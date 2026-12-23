@@ -549,7 +549,7 @@ export function CheckoutView({
                   </span>
                 </div>
 
-                <AmountPanel link={link} locale={locale} strings={strings} />
+                <AmountPanel link={link} strings={strings} />
 
                 <div className="border-y border-border/70 text-xs">
                   <div className="flex items-center justify-between gap-2 py-2.5">
