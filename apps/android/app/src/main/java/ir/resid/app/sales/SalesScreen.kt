@@ -1,5 +1,7 @@
 package ir.resid.app.sales
 
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -56,6 +58,11 @@ import ir.resid.app.ui.ResidToneNote
 
 private val periods = listOf(1 to "امروز", 7 to "7 روز", 30 to "30 روز")
 
+/** From this many shops on, the list gets a search box; below it, scrolling is faster than typing. */
+private const val SEARCH_FROM = 6
+
+private fun shopName(item: ShopReport): String = item.report?.shop?.name ?: item.shop.name
+
 @Composable
 fun SalesScreen(
     state: SalesUiState,
@@ -68,9 +75,38 @@ fun SalesScreen(
 ) {
     var adding by rememberSaveable { mutableStateOf(false) }
     var removing by remember { mutableStateOf<ReportShopEntity?>(null) }
+    // Which shop is being looked at on its own. A shopkeeper with one shop never leaves the list;
+    // one carrying forty opens a shop and sees nothing else.
+    var openShopId by rememberSaveable { mutableStateOf<String?>(null) }
+    var search by rememberSaveable { mutableStateOf("") }
+    val openShop = state.shops.firstOrNull { it.shop.merchantId == openShopId }
     val startAdding = {
         onClearConnectError()
         adding = true
+    }
+
+    if (openShop != null) {
+        BackHandler { openShopId = null }
+        ShopDetail(
+            item = openShop,
+            state = state,
+            onSelectDays = onSelectDays,
+            onRefresh = onRefresh,
+            onBack = { openShopId = null },
+            onRemove = { removing = openShop.shop },
+        )
+        removing?.let { shop ->
+            RemoveShopDialog(
+                shop = shop,
+                onDismiss = { removing = null },
+                onConfirm = {
+                    onRemove(shop)
+                    removing = null
+                    openShopId = null
+                },
+            )
+        }
+        return
     }
 
     Column(
@@ -85,8 +121,34 @@ fun SalesScreen(
         } else {
             PeriodRow(state = state, onSelectDays = onSelectDays, onRefresh = onRefresh)
             if (state.shops.size > 1) AllShops(state)
-            state.shops.forEach { item ->
-                ShopCard(item = item, loading = state.loading, onRemove = { removing = item.shop })
+            if (state.shops.size == 1) {
+                // One shop has nowhere to drill into: everything it has is shown where it stands.
+                val only = state.shops.first()
+                ShopCard(item = only, loading = state.loading, onRemove = { removing = only.shop })
+            } else {
+                if (state.shops.size >= SEARCH_FROM) {
+                    OutlinedTextField(
+                        value = search,
+                        onValueChange = { search = it },
+                        label = { Text("جست‌وجوی فروشگاه") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+                val shown = state.shops.filter { item ->
+                    val q = search.trim()
+                    q.isEmpty() || shopName(item).contains(q, ignoreCase = true)
+                }
+                if (shown.isEmpty()) {
+                    Text(
+                        text = "فروشگاهی با این نام پیدا نشد.",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                shown.forEach { item ->
+                    ShopRow(item = item, loading = state.loading, onOpen = { openShopId = item.shop.merchantId })
+                }
             }
             OutlinedButton(
                 onClick = startAdding,
@@ -108,25 +170,13 @@ fun SalesScreen(
         AddShopDialog(state = state, onConnect = onConnect, onDismiss = { adding = false })
     }
     removing?.let { shop ->
-        ResidRtlDialog(
-            onDismissRequest = { removing = null },
-            title = { Text("حذف از این گوشی", style = MaterialTheme.typography.titleMedium) },
-            text = {
-                Text(
-                    "«${shop.name}» از این گوشی برداشته می‌شود. خود فروشگاه و فروش آن دست نمی‌خورد. برای دیدن دوباره، کد تازه لازم است.",
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+        RemoveShopDialog(
+            shop = shop,
+            onDismiss = { removing = null },
+            onConfirm = {
+                onRemove(shop)
+                removing = null
             },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        onRemove(shop)
-                        removing = null
-                    },
-                    shape = RoundedCornerShape(12.dp),
-                ) { Text("حذف") }
-            },
-            dismissButton = { TextButton(onClick = { removing = null }) { Text("انصراف") } },
         )
     }
 }
@@ -374,6 +424,142 @@ private fun AddShopDialog(
                 enabled = !state.connecting && code.isNotBlank(),
                 shape = RoundedCornerShape(12.dp),
             ) { Text(if (state.connecting) "در حال اتصال..." else "افزودن") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },
+    )
+}
+
+/**
+ * One line per shop: the name, what it took, and which way that is going. Everything else waits
+ * behind a tap. With one shop this would be a step backwards, so the list only uses it from two on.
+ */
+@Composable
+private fun ShopRow(item: ShopReport, loading: Boolean, onOpen: () -> Unit) {
+    val sales = item.report?.shop
+    ResidSectionCard(modifier = Modifier.clickable(onClick = onOpen)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = shopName(item),
+                    style = MaterialTheme.typography.titleSmall,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                val note = when {
+                    item.error != null -> item.error
+                    sales == null && loading -> "در حال خواندن فروش..."
+                    sales == null -> null
+                    else -> "${SalesFormat.number(sales.paidCount.toLong())} پرداخت موفق"
+                }
+                if (note != null) {
+                    Text(
+                        text = note,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (item.error != null) {
+                            ResidTheme.colors.onDangerContainer
+                        } else {
+                            MaterialTheme.colorScheme.onSurfaceVariant
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+            if (sales != null) {
+                Column(horizontalAlignment = Alignment.End) {
+                    Text(
+                        text = SalesFormat.toman(sales.grossRial),
+                        style = MaterialTheme.typography.titleSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    SalesFormat.change(sales.grossRial, sales.previousGrossRial)?.let { change ->
+                        Text(
+                            text = change.text,
+                            style = MaterialTheme.typography.labelSmall,
+                            color = when (change.direction) {
+                                ChangeDirection.UP -> ResidTheme.colors.onSuccessContainer
+                                ChangeDirection.DOWN -> ResidTheme.colors.onDangerContainer
+                                ChangeDirection.SAME -> MaterialTheme.colorScheme.onSurfaceVariant
+                            },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** One shop, alone on the screen, with the period controls to hand so the figures can be read. */
+@Composable
+private fun ShopDetail(
+    item: ShopReport,
+    state: SalesUiState,
+    onSelectDays: (Int) -> Unit,
+    onRefresh: () -> Unit,
+    onBack: () -> Unit,
+    onRemove: () -> Unit,
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .verticalScroll(rememberScrollState())
+            .padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        TextButton(onClick = onBack) { Text("بازگشت به فهرست فروشگاه‌ها") }
+        Text(
+            text = shopName(item),
+            style = MaterialTheme.typography.titleLarge,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+        PeriodRow(state = state, onSelectDays = onSelectDays, onRefresh = onRefresh)
+        if (item.error != null) {
+            ResidToneNote(
+                title = item.error,
+                tone = ResidStatusTone.Warning,
+                detail = if (item.report != null) "عددهای زیر از آخرین بار خوانده‌شده است." else null,
+            )
+        }
+        val report = item.report
+        if (report != null) {
+            ResidSectionCard {
+                ShopNumbers(report.shop)
+            }
+            ResidSectionCard {
+                ShopDetails(report)
+            }
+        } else if (item.error == null && state.loading) {
+            Text(
+                text = "در حال خواندن فروش...",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+        TextButton(onClick = onRemove, modifier = Modifier.fillMaxWidth()) {
+            Text("حذف از این گوشی", color = MaterialTheme.colorScheme.error)
+        }
+    }
+}
+
+/** Asked the same way wherever a shop is dropped, so the warning never differs between screens. */
+@Composable
+private fun RemoveShopDialog(shop: ReportShopEntity, onDismiss: () -> Unit, onConfirm: () -> Unit) {
+    ResidRtlDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("حذف از این گوشی", style = MaterialTheme.typography.titleMedium) },
+        text = {
+            Text(
+                "«${shop.name}» از این گوشی برداشته می‌شود. خود فروشگاه و فروش آن دست نمی‌خورد. برای دیدن دوباره، کد تازه لازم است.",
+                style = MaterialTheme.typography.bodyMedium,
+            )
+        },
+        confirmButton = {
+            Button(onClick = onConfirm, shape = RoundedCornerShape(12.dp)) { Text("حذف") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("انصراف") } },
     )
