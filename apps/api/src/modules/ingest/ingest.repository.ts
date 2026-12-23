@@ -5,6 +5,7 @@ import type { MerchantCard } from './receiving-cards';
 import {
   alerts,
   cards,
+  deviceMerchants,
   devices,
   inboundMessages,
   merchants,
@@ -127,12 +128,41 @@ export class IngestRepository {
    * one always sees what the first committed.
    */
   async lockDepositKey(tx: DbTx, merchantId: string, amountRial: bigint): Promise<void> {
-    const key = `deposit:${merchantId}:${amountRial.toString()}`;
-    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+    await this.lockDepositKeys(tx, [merchantId], amountRial);
+  }
+
+  /**
+   * One lock per shop the phone carries, always in the same order, so two messages of the same amount
+   * arriving at once are still settled one after the other and never deadlock against each other.
+   */
+  async lockDepositKeys(tx: DbTx, merchantIds: string[], amountRial: bigint): Promise<void> {
+    for (const merchantId of [...merchantIds].sort()) {
+      const key = `deposit:${merchantId}:${amountRial.toString()}`;
+      await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
+    }
   }
 
   /** Inactive cards count too: money for an order made before a card was switched off still arrives. */
   async findMerchantCards(tx: DbTx, merchantId: string): Promise<MerchantCard[]> {
+    return this.findCardsOfMerchants(tx, [merchantId]);
+  }
+
+  /**
+   * Every merchant a phone relays for: the one it is paired with, plus any other the panel has added
+   * to it. Returned sorted so callers that take locks take them in one order whatever the phone.
+   */
+  async findDeviceMerchantIds(tx: DbTx, deviceId: string, homeMerchantId: string): Promise<string[]> {
+    const rows = await tx
+      .select({ merchantId: deviceMerchants.merchantId })
+      .from(deviceMerchants)
+      .where(eq(deviceMerchants.deviceId, deviceId));
+    const ids = new Set<string>([homeMerchantId, ...rows.map((row) => row.merchantId)]);
+    return [...ids].sort();
+  }
+
+  /** The cards of every shop a phone carries — the set a message from it may be about. */
+  async findCardsOfMerchants(tx: DbTx, merchantIds: string[]): Promise<MerchantCard[]> {
+    if (merchantIds.length === 0) return [];
     return tx
       .select({
         id: cards.id,
@@ -143,7 +173,17 @@ export class IngestRepository {
         status: cards.status,
       })
       .from(cards)
-      .where(and(eq(cards.merchantId, merchantId), isNull(cards.deletedAt)));
+      .where(and(inArray(cards.merchantId, merchantIds), isNull(cards.deletedAt)));
+  }
+
+  /** Which shop a card belongs to, so a message is filed under the shop whose account received it. */
+  async findCardMerchantId(tx: DbTx, cardId: string): Promise<string | null> {
+    const [row] = await tx
+      .select({ merchantId: cards.merchantId })
+      .from(cards)
+      .where(eq(cards.id, cardId))
+      .limit(1);
+    return row?.merchantId ?? null;
   }
 
   async findMatchedDeposits(

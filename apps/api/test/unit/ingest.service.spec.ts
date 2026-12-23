@@ -61,6 +61,9 @@ function makeIngestService(overrides: {
   parseReversal?: BankPatternsService['parseReversal'];
   isRegisteredSender?: BankPatternsService['isRegisteredSender'];
   findMerchantCards?: IngestRepository['findMerchantCards'];
+  findDeviceMerchantIds?: IngestRepository['findDeviceMerchantIds'];
+  findCardsOfMerchants?: IngestRepository['findCardsOfMerchants'];
+  findCardMerchantId?: IngestRepository['findCardMerchantId'];
   findMatchedDeposits?: IngestRepository['findMatchedDeposits'];
   findOrdersForExplanation?: IngestRepository['findOrdersForExplanation'];
 }) {
@@ -76,7 +79,17 @@ function makeIngestService(overrides: {
       }),
     findByDedupeHash: overrides.findByDedupeHash ?? vi.fn(),
     lockDepositKey: vi.fn().mockResolvedValue(undefined),
+    lockDepositKeys: vi.fn().mockResolvedValue(undefined),
     findMerchantCards: overrides.findMerchantCards ?? vi.fn().mockResolvedValue([]),
+    // A phone carrying one shop, which is what these tests describe: the set is just its own shop,
+    // and the cards come from the same fake as before, so every existing expectation still holds.
+    findDeviceMerchantIds:
+      overrides.findDeviceMerchantIds ??
+      vi.fn().mockImplementation(async (_tx: DbTx, _deviceId: string, home: string) => [home]),
+    findCardsOfMerchants:
+      overrides.findCardsOfMerchants ??
+      vi.fn().mockImplementation(async (tx: DbTx) => repo.findMerchantCards(tx, 'merch-1')),
+    findCardMerchantId: overrides.findCardMerchantId ?? vi.fn().mockResolvedValue(null),
     findMatchedDeposits: overrides.findMatchedDeposits ?? vi.fn().mockResolvedValue([]),
     findOrdersForExplanation: overrides.findOrdersForExplanation ?? vi.fn().mockResolvedValue([]),
     lockCandidateOrders: overrides.lockCandidateOrders ?? vi.fn().mockResolvedValue([]),
@@ -666,6 +679,112 @@ describe('IngestService Match Algorithm', () => {
 
     expect(res).toMatchObject({ replayed: false, match_status: 'reversed', order_id: 'ord-1' });
     expect(bankPatterns.parseInbound).not.toHaveBeenCalled();
+  });
+  // One phone standing next to the accounts of two shops. Which shop a deposit belongs to is settled by
+  // the card the message names, never by the phone — so the phone carrying both is not a way for one
+  // shop's money to land in the other's till.
+  describe('A relay phone carrying several shops', () => {
+    const twoShops = {
+      findDeviceMerchantIds: vi.fn().mockResolvedValue(['merch-1', 'merch-2']),
+      findCardsOfMerchants: vi.fn().mockResolvedValue([
+        {
+          id: 'card-of-shop-1',
+          bankCode: 'melli',
+          cardNumberMasked: '6037-99**-****-1111',
+          accountNumber: null,
+          sheba: '',
+          status: 'active' as const,
+        },
+        {
+          id: 'card-of-shop-2',
+          bankCode: 'melli',
+          cardNumberMasked: '6037-99**-****-2222',
+          accountNumber: null,
+          sheba: '',
+          status: 'active' as const,
+        },
+      ]),
+    };
+
+    function melliFor(cardLast4: string) {
+      return vi.fn().mockResolvedValue({
+        ok: true,
+        parsed: {
+          bankCode: 'melli',
+          patternId: 'pat-1',
+          patternVersion: 1,
+          amountRial: 10045,
+          cardLast4,
+          rawAmountText: '10,045',
+          amountUnit: 'rial',
+        },
+      });
+    }
+
+    it('pays the order of the shop whose card the message names, not the phone\'s own shop', async () => {
+      const lockCandidateOrders = vi.fn().mockResolvedValue([
+        {
+          id: 'ord-of-shop-2',
+          merchantId: 'merch-2',
+          cardId: 'card-of-shop-2',
+          baseAmountRial: 10000n,
+          code: 45,
+          totalAmountRial: 10045n,
+          status: 'pending',
+        },
+      ]);
+      const { service } = makeIngestService({
+        ...twoShops,
+        parseInbound: melliFor('2222'),
+        lockCandidateOrders,
+      });
+
+      const res = await service.ingestMessage(deviceCtx, {
+        ...baseInput,
+        body: 'بانک ملی ایران\nواریز به کارت *2222\nمبلغ: 10,045 ریال',
+      });
+
+      expect(res.match).toBe(true);
+      expect(res.order_id).toBe('ord-of-shop-2');
+      // Only the second shop's card was ever considered, so the first shop's orders could not be paid.
+      expect(lockCandidateOrders).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ cardIds: ['card-of-shop-2'] }),
+      );
+    });
+
+    it('takes a lock for every shop it carries, so two messages of one amount are settled in turn', async () => {
+      const { service, repo } = makeIngestService({ ...twoShops, parseInbound: melliFor('1111') });
+
+      await service.ingestMessage(deviceCtx, {
+        ...baseInput,
+        body: 'بانک ملی ایران\nواریز به کارت *1111\nمبلغ: 10,045 ریال',
+      });
+
+      expect(repo.lockDepositKeys).toHaveBeenCalledWith(expect.anything(), ['merch-1', 'merch-2'], 10045n);
+    });
+
+    it('files a deposit nobody claimed under the shop that owns the account it landed in', async () => {
+      const updateInboundStatus = vi.fn().mockResolvedValue(undefined);
+      const { service } = makeIngestService({
+        ...twoShops,
+        parseInbound: melliFor('2222'),
+        lockCandidateOrders: vi.fn().mockResolvedValue([]),
+        findCardMerchantId: vi.fn().mockResolvedValue('merch-2'),
+        updateInboundStatus,
+      });
+
+      const res = await service.ingestMessage(deviceCtx, {
+        ...baseInput,
+        body: 'بانک ملی ایران\nواریز به کارت *2222\nمبلغ: 10,045 ریال',
+      });
+
+      expect(res.match).toBe(false);
+      expect(updateInboundStatus).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({ merchantId: 'merch-2', cardId: 'card-of-shop-2' }),
+      );
+    });
   });
 });
 

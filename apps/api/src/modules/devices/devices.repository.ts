@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { bankPackages, cards, devices, merchants } from '@resid/db';
+import { bankPackages, cards, deviceMerchants, devices, merchants } from '@resid/db';
 import { and, asc, count, desc, eq, gt, inArray, isNull, type SQL } from 'drizzle-orm';
 import { DrizzleService } from '../../common/db/drizzle.service';
 
@@ -299,6 +299,41 @@ export class DevicesRepository {
       .where(eq(devices.id, id))
       .returning();
     return updated[0] ?? null;
+  }
+
+  /** The extra shops a phone carries, besides the one it is paired with. */
+  async findExtraMerchants(deviceId: string): Promise<{ id: string; name: string; slug: string }[]> {
+    return this.drizzle.db
+      .select({ id: merchants.id, name: merchants.name, slug: merchants.slug })
+      .from(deviceMerchants)
+      .innerJoin(merchants, eq(deviceMerchants.merchantId, merchants.id))
+      .where(eq(deviceMerchants.deviceId, deviceId))
+      .orderBy(asc(merchants.name));
+  }
+
+  /** Adding one twice is not an error: the phone already carries it, which is what was asked for. */
+  async addExtraMerchant(deviceId: string, merchantId: string): Promise<void> {
+    await this.drizzle.db
+      .insert(deviceMerchants)
+      .values({ deviceId, merchantId })
+      .onConflictDoNothing();
+  }
+
+  async removeExtraMerchant(deviceId: string, merchantId: string): Promise<void> {
+    await this.drizzle.db
+      .delete(deviceMerchants)
+      .where(
+        and(eq(deviceMerchants.deviceId, deviceId), eq(deviceMerchants.merchantId, merchantId)),
+      );
+  }
+
+  async merchantExists(merchantId: string): Promise<boolean> {
+    const [row] = await this.drizzle.db
+      .select({ id: merchants.id })
+      .from(merchants)
+      .where(eq(merchants.id, merchantId))
+      .limit(1);
+    return !!row;
   }
 
   async getActiveAllowedPackages(): Promise<string[]> {

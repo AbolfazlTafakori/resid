@@ -64,6 +64,13 @@
       "when": 1798020000000,
       "tag": "0008_shared_cards_and_reports",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798200000000,
+      "tag": "0009_device_multi_merchant",
+      "breakpoints": true
     }
   ]
 }

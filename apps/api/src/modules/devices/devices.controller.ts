@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
@@ -32,6 +33,7 @@ import type { AdminAuthContext, DeviceAuthContext } from '../../common/types/aut
 import { toCsv } from '../../common/utils/csv.util';
 import {
   CreateDevicePairingDto,
+  DeviceMerchantDto,
   DevicesQueryDto,
   devicesQuerySchema,
   HeartbeatDeviceDto,
@@ -215,6 +217,49 @@ export class DevicesController {
     @Param('id', ParseUUIDPipe) id: string,
   ) {
     return this.devicesService.getDiagnosticBundle(admin, id);
+  }
+
+  @Get('admin/devices/:id/merchants')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiTags('admin/devices')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'List the merchants this phone relays for' })
+  async listDeviceMerchants(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+  ) {
+    return this.devicesService.listMerchants(admin, id);
+  }
+
+  @Post('admin/devices/:id/merchants')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiTags('admin/devices')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'Also relay this phone for another merchant' })
+  async addDeviceMerchant(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Body() body: DeviceMerchantDto,
+    @ClientIp() ip: string,
+  ) {
+    return this.devicesService.addMerchant(admin, id, body.merchant_id, ip);
+  }
+
+  @Delete('admin/devices/:id/merchants/:merchantId')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiTags('admin/devices')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'Stop relaying this phone for a merchant' })
+  async removeDeviceMerchant(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Param('merchantId', ParseUUIDPipe) merchantId: string,
+    @ClientIp() ip: string,
+  ) {
+    return this.devicesService.removeMerchant(admin, id, merchantId, ip);
   }
 
   @Post('admin/devices/:id/dev-override/rotate')

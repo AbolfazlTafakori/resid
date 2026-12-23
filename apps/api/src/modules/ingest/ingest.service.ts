@@ -64,6 +64,8 @@ interface UnsettledCredit {
   failureReason: FailureReason;
   orderId: string | null;
   candidatesCount: number;
+  /** The shop whose account the message was about, when the message said. */
+  merchantId?: string;
 }
 
 type MatchOutcome =
@@ -354,22 +356,38 @@ export class IngestService {
     outcome: Omit<UnsettledCredit, 'matched'>,
     merchantId?: string,
   ): Promise<UnsettledCredit> {
+    const identifiedCardId = receiving.identified ? onlyCard(receiving) : null;
+    // A phone may carry several shops. A deposit nobody claimed still belongs to whoever owns the
+    // account it landed in, and that is the shop that has to see it — not whichever shop the phone
+    // happens to be paired with. When the message named no account there is nothing to go on, and it
+    // stays with the phone's own shop as it always did.
+    const filedUnder =
+      merchantId ??
+      (identifiedCardId ? ((await this.repo.findCardMerchantId(credit.tx, identifiedCardId)) ?? undefined) : undefined);
     await this.repo.updateInboundStatus(credit.tx, {
       inboundId: credit.inboundId,
       matchStatus: outcome.matchStatus,
       parsed: credit.parsed,
       matchedOrderId: outcome.orderId,
-      ...(receiving.identified ? { cardId: onlyCard(receiving) } : {}),
-      merchantId,
+      ...(identifiedCardId ? { cardId: identifiedCardId } : {}),
+      merchantId: filedUnder,
       failureReason: outcome.failureReason,
     });
-    return { matched: false, ...outcome };
+    return { matched: false, ...outcome, merchantId: filedUnder };
   }
 
   private async applyCandidatesInTx(credit: CreditToMatch): Promise<MatchOutcome> {
     const amountRial: Rial = toRial(credit.parsed.amountRial);
-    await this.repo.lockDepositKey(credit.tx, credit.merchantId, amountRial);
-    const cards = await this.repo.findMerchantCards(credit.tx, credit.merchantId);
+    // Every shop this phone carries, not just the one it was paired with: it stands next to a set of
+    // bank accounts, and which shop a deposit belongs to is settled below by the card the message
+    // names. For a phone carrying one shop this is exactly what it was before.
+    const merchantIds = await this.repo.findDeviceMerchantIds(
+      credit.tx,
+      credit.deviceId,
+      credit.merchantId,
+    );
+    await this.repo.lockDepositKeys(credit.tx, merchantIds, amountRial);
+    const cards = await this.repo.findCardsOfMerchants(credit.tx, merchantIds);
     const receiving = resolveReceivingCards(cards, credit, credit.parsed);
     const deposits = await this.findDepositsOnSameCard(credit, amountRial, receiving);
     const report = { source: credit.source, body: credit.body, reference: credit.parsed.reference };
@@ -563,7 +581,7 @@ export class IngestService {
     });
     return this.buildCreditTxResult({
       tx,
-      merchantId: device.merchantId,
+      merchantId: (!matchOutcome.matched && matchOutcome.merchantId) || device.merchantId,
       inboundId,
       source: input.source,
       parsed,
@@ -699,7 +717,8 @@ export class IngestService {
     }
 
     const totalAmountRial: Rial = toRial(reversal.amountRial);
-    const cards = await this.repo.findMerchantCards(tx, device.merchantId);
+    const merchantIds = await this.repo.findDeviceMerchantIds(tx, device.deviceId, device.merchantId);
+    const cards = await this.repo.findCardsOfMerchants(tx, merchantIds);
     const cardId = onlyCard(resolveReceivingCards(cards, device, reversal));
     if (!cardId) return this.recordOrphanReversal(tx, inboundId, device.merchantId, totalAmountRial);
     const windowStart = new Date(Date.now() - this.config.env.REVERSAL_WINDOW_HOURS * 3_600_000);

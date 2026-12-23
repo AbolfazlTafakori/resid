@@ -577,6 +577,88 @@ export class DevicesService {
     return before;
   }
 
+  /**
+   * The shops a phone carries. One phone stands next to a set of bank accounts and relays their
+   * messages; which shop a deposit belongs to is settled by the card the message names, so a phone can
+   * serve several shops at once. The phone is told nothing of this and needs no change: it relays the
+   * same messages either way. The shop it was paired with is always one of them and cannot be removed —
+   * re-pair the phone to change that one.
+   */
+  async listMerchants(admin: AdminAuthContext, deviceId: string) {
+    const device = await this.requireScopedDevice(admin, deviceId);
+    const extra = await this.repo.findExtraMerchants(deviceId);
+    return {
+      paired_merchant_id: device.merchantId,
+      merchants: extra.map((m) => ({ id: m.id, name: m.name, slug: m.slug })),
+    };
+  }
+
+  async addMerchant(admin: AdminAuthContext, deviceId: string, merchantId: string, ip: string) {
+    const device = await this.requireScopedDevice(admin, deviceId);
+
+    // Only shops this admin actually administers, so adding a shop to a phone can never be a way to
+    // read another tenant's deposits.
+    await this.tenancy.resolveMerchantScope(
+      merchantId,
+      admin.memberships.map((m) => m.merchantId),
+    );
+
+    if (merchantId === device.merchantId) {
+      throw new AppProblemException({
+        status: HttpStatus.CONFLICT,
+        code: ERROR_CODES.VALIDATION_ERROR,
+        title: 'Already Paired',
+        detail: 'This phone is already paired with that merchant',
+      });
+    }
+    if (!(await this.repo.merchantExists(merchantId))) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Merchant Not Found',
+        detail: 'Merchant does not exist',
+      });
+    }
+
+    await this.repo.addExtraMerchant(deviceId, merchantId);
+    await this.audit.log({
+      actorUserId: admin.userId,
+      merchantId: device.merchantId,
+      action: 'device.add_merchant',
+      entity: 'device',
+      entityId: deviceId,
+      before: null,
+      after: { merchant_id: merchantId },
+      ip,
+    });
+    return this.listMerchants(admin, deviceId);
+  }
+
+  async removeMerchant(admin: AdminAuthContext, deviceId: string, merchantId: string, ip: string) {
+    const device = await this.requireScopedDevice(admin, deviceId);
+    if (merchantId === device.merchantId) {
+      throw new AppProblemException({
+        status: HttpStatus.CONFLICT,
+        code: ERROR_CODES.VALIDATION_ERROR,
+        title: 'Paired Merchant',
+        detail: 'The merchant a phone is paired with is removed by re-pairing it, not here',
+      });
+    }
+
+    await this.repo.removeExtraMerchant(deviceId, merchantId);
+    await this.audit.log({
+      actorUserId: admin.userId,
+      merchantId: device.merchantId,
+      action: 'device.remove_merchant',
+      entity: 'device',
+      entityId: deviceId,
+      before: { merchant_id: merchantId },
+      after: null,
+      ip,
+    });
+    return this.listMerchants(admin, deviceId);
+  }
+
   async rotateDevOverrideCode(admin: AdminAuthContext, deviceId: string, ip: string) {
     const before = await this.requireScopedDevice(admin, deviceId);
 

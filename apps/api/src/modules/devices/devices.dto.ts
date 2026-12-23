@@ -127,3 +127,9 @@ export class HeartbeatDeviceDto implements HeartbeatDeviceInput {
   @ApiPropertyOptional({ type: 'array' })
   recent_events?: HeartbeatDeviceInput['recent_events'];
 }
+
+/** Which other shop a relay phone should also carry. */
+export class DeviceMerchantDto {
+  @ApiProperty({ format: 'uuid' })
+  merchant_id!: string;
+}

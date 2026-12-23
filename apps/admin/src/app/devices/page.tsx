@@ -36,7 +36,7 @@ import {
   DialogTitle,
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
-import { Select } from '@/components/ui/input';
+import { Input, Select } from '@/components/ui/input';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
@@ -629,6 +629,9 @@ export default function DevicesHealthGridPage() {
                 ))}
               </div>
 
+              {/* The shops this one phone carries. */}
+              <DeviceMerchants deviceId={detailDevice.id} />
+
               {/* Owner Developer HTTP Override Section */}
               <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/80 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
                 <div className="flex items-center justify-between gap-2">
@@ -708,5 +711,106 @@ export default function DevicesHealthGridPage() {
         </DialogContent>
       </Dialog>
     </AdminShell>
+  );
+}
+
+interface DeviceMerchantList {
+  paired_merchant_id: string;
+  merchants: { id: string; name: string; slug: string }[];
+}
+
+/**
+ * One phone can stand next to the accounts of several shops. Which shop a deposit belongs to is settled
+ * by the card the bank message names, so carrying another shop here is safe: it widens which accounts
+ * this phone's messages may be about, and nothing else. The phone itself needs no change — it relays the
+ * same messages either way. The shop it was paired with is always carried and is changed by re-pairing.
+ */
+function DeviceMerchants({ deviceId }: { deviceId: string }) {
+  const qc = useQueryClient();
+  const [merchantId, setMerchantId] = React.useState('');
+
+  const list = useQuery({
+    queryKey: ['device-merchants', deviceId],
+    queryFn: () => bffFetch<DeviceMerchantList>(`devices/${deviceId}/merchants`),
+  });
+
+  const add = useMutation({
+    mutationFn: (id: string) =>
+      bffFetch<DeviceMerchantList>(`devices/${deviceId}/merchants`, {
+        method: 'POST',
+        body: JSON.stringify({ merchant_id: id }),
+      }),
+    onSuccess: () => {
+      toast.success('فروشگاه به این گوشی اضافه شد');
+      setMerchantId('');
+      void qc.invalidateQueries({ queryKey: ['device-merchants', deviceId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const remove = useMutation({
+    mutationFn: (id: string) =>
+      bffFetch<DeviceMerchantList>(`devices/${deviceId}/merchants/${id}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      toast.success('فروشگاه از این گوشی برداشته شد');
+      void qc.invalidateQueries({ queryKey: ['device-merchants', deviceId] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const extra = list.data?.merchants ?? [];
+
+  return (
+    <div className="space-y-2 rounded-lg border p-3">
+      <div className="font-semibold">فروشگاه‌هایی که این گوشی پوشش می‌دهد</div>
+      <p className="text-[11px] leading-relaxed text-muted-foreground">
+        این گوشی پیامک حساب‌های چند فروشگاه را می‌خواند. اینکه هر واریز مال کدام فروشگاه است، از روی
+        کارتی که در خود پیامک آمده تعیین می‌شود، نه از روی گوشی. فروشگاهی که گوشی با آن جفت شده همیشه
+        پوشش داده می‌شود و با «جفت‌سازی دوباره» عوض می‌شود.
+      </p>
+
+      {extra.length > 0 ? (
+        <div className="space-y-1.5">
+          {extra.map((m) => (
+            <div key={m.id} className="flex items-center justify-between gap-2 rounded border bg-muted/30 px-3 py-2">
+              <span className="font-medium">
+                {m.name} <span dir="ltr" className="font-mono text-[11px] text-muted-foreground">({m.slug})</span>
+              </span>
+              <Button
+                type="button"
+                size="sm"
+                variant="outline"
+                disabled={remove.isPending}
+                onClick={() => remove.mutate(m.id)}
+              >
+                برداشتن
+              </Button>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <p className="text-[11px] text-muted-foreground">
+          فعلاً فقط همان فروشگاهی که گوشی با آن جفت شده.
+        </p>
+      )}
+
+      <div className="flex items-center gap-2 pt-1">
+        <Input
+          dir="ltr"
+          value={merchantId}
+          onChange={(e: React.ChangeEvent<HTMLInputElement>) => setMerchantId(e.target.value)}
+          placeholder="شناسه فروشگاه (UUID)"
+          className="font-mono text-[11px]"
+        />
+        <Button
+          type="button"
+          size="sm"
+          disabled={merchantId.trim().length === 0 || add.isPending}
+          onClick={() => add.mutate(merchantId.trim())}
+        >
+          افزودن
+        </Button>
+      </div>
+    </div>
   );
 }

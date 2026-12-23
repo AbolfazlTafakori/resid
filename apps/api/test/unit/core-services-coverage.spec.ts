@@ -328,7 +328,12 @@ describe('Core Services Coverage & D4 Money Guardrails', () => {
       tryInsertNewInbound: vi.fn(async () => null),
       findByDedupeHash: vi.fn(async () => null),
       lockDepositKey: vi.fn(async () => undefined),
+      lockDepositKeys: vi.fn(async () => undefined),
       findMerchantCards: vi.fn(async () => []),
+      // One shop on this phone, as before.
+      findDeviceMerchantIds: vi.fn(async (_tx: unknown, _deviceId: string, home: string) => [home]),
+      findCardsOfMerchants: vi.fn(async () => []),
+      findCardMerchantId: vi.fn(async () => null),
       findMatchedDeposits: vi.fn(async () => []),
       findOrdersForExplanation: vi.fn(async () => []),
       lockInboundById: vi.fn(async () => lockedInbound),

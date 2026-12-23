@@ -231,6 +231,27 @@ export const devices = pgTable('devices', {
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
 
+// The extra merchants one relay phone also carries, besides the merchant it is paired with. A phone
+// stands next to a set of bank accounts and reads their SMS; which shop a deposit belongs to is settled
+// by the card the message names, not by the phone, so one phone can serve several shops at once. The
+// phone itself knows nothing about this: it relays the same messages either way.
+export const deviceMerchants = pgTable(
+  'device_merchants',
+  {
+    deviceId: uuid('device_id')
+      .notNull()
+      .references(() => devices.id, { onDelete: 'cascade' }),
+    merchantId: uuid('merchant_id')
+      .notNull()
+      .references(() => merchants.id, { onDelete: 'cascade' }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.deviceId, t.merchantId] }),
+    index('idx_device_merchants_merchant').on(t.merchantId),
+  ],
+);
+
 export const orders = pgTable(
   'orders',
   {
