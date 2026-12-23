@@ -157,12 +157,12 @@ function creditKind(bankText: string): TransactionKind {
 
 /**
  * True when the bank says money it had credited was taken back. A payer's note ("بابت مرجوعی"), a
- * refunded purchase and a transfer that never arrived must not undo a paid order.
+ * refunded purchase, a transfer that never arrived and money coming back ("+") must not undo a paid order.
  */
 export function isClawback(normalizedBody: string): boolean {
   const bankText = normalizedBody.replace(PAYER_TEXT, ' ');
   const haystack = compact(bankText);
-  if (haystack.includes('خرید')) return false;
+  if (haystack.includes('خرید') || matchesSigned(bankText, PLUS_AMOUNT)) return false;
   const { kind } = detectUnsettled(bankText) ?? { kind: 'unknown' };
   return kind === 'reversal' || (kind === 'failed' && haystack.includes('واریز'));
 }

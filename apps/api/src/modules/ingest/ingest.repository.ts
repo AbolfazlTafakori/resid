@@ -214,6 +214,21 @@ export class IngestRepository {
   }
 
   /** Orders on one card that can explain why an amount found no open order to pay. */
+  async findCardIdsByBank(tx: DbTx, merchantId: string, bankCode: string): Promise<string[]> {
+    const rows = await tx
+      .select({ id: cards.id })
+      .from(cards)
+      .where(
+        and(
+          eq(cards.merchantId, merchantId),
+          eq(cards.bankCode, bankCode),
+          eq(cards.status, 'active'),
+          isNull(cards.deletedAt),
+        ),
+      );
+    return rows.map((row) => row.id);
+  }
+
   async findOrdersForExplanation(
     tx: DbTx,
     params: { merchantId: string; cardId: string | null; amountRial: bigint; since: Date },

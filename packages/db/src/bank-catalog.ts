@@ -93,6 +93,14 @@ export const AMOUNT_FIRST_BANK_PATTERN: { regex: string; fields: BankPatternFiel
   },
 };
 
+/**
+ * Maskan writes "<transaction>:+<amount>" and the account on the next line, with invisible direction
+ * marks around the signed amount. Only the sign tells a deposit from a withdrawal.
+ */
+const SIGNED_AMOUNT_LINE_REGEX =
+  '(?:^|\\n)[^\\n\\d:+\\-]{2,40}:[ \\t\\u200E\\u200F\\u202A-\\u202E\\u2066-\\u2069]{0,6}\\+[ \\t]?' +
+  '(\\d{1,3}(?:[,٬،]\\d{3}){1,4}|\\d{4,13})(?![\\d,٬،.])[^\\n\\d]{0,12}\\n[ \\t]{0,4}حساب[ \\t]{0,4}:';
+
 export const BANK_CATALOG: readonly BankCatalogEntry[] = [
   {
     bankCode: 'melli',
@@ -936,6 +944,47 @@ export const BANK_CATALOG: readonly BankCatalogEntry[] = [
       label: 'برداشت پارسیان (منفی)',
       sender: 'ParsianBank',
       body: 'بانک پارسیان\nخرید فروشگاهی\nمبلغ: 180,000 ریال',
+    },
+  },
+  {
+    bankCode: 'maskan',
+    bankNameFa: 'بانک مسکن',
+    priority: 220,
+    verifiedBySample: true,
+    senderVerified: true,
+    senders: ['Bank Maskan', 'Maskan Bank'],
+    notes: 'Signed amounts in Rial, without a bank name: "انتقال اینترنت:+2,007,160"',
+    regex: SIGNED_AMOUNT_LINE_REGEX,
+    fields: {
+      amountGroup: 1,
+      amountUnit: 'rial',
+      creditKeywords: STANDARD_FIELDS.creditKeywords,
+      debitKeywords: STANDARD_FIELDS.debitKeywords,
+    },
+    samples: [
+      {
+        label: 'انتقال اینترنتی با علامت مثبت و نویسه‌های نامرئی جهت متن',
+        sender: 'Bank Maskan',
+        body: 'انتقال اينترنت:\u200E+2,007,160\u200E\nحساب:710000000022\nمانده:2,412,631\n0930-14:51',
+        expectedAmountRial: 2007160,
+      },
+      {
+        label: 'همان قالب با ارقام فارسی',
+        sender: 'Bank Maskan',
+        body: 'انتقال:\u200E+۱,۵۰۰,۳۲۰\u200E\nحساب:۷۱۰۰۰۰۰۰۰۰۲۲\nمانده:۳,۰۰۰,۰۰۰\n۰۹۳۰-۱۴:۵۱',
+        expectedAmountRial: 1500320,
+      },
+      {
+        label: 'قالب کامل با نام بانک',
+        sender: 'Bank Maskan',
+        body: 'بانک مسکن\nواریز به حساب\nمبلغ: 640,210 ریال',
+        expectedAmountRial: 640210,
+      },
+    ],
+    debitSample: {
+      label: 'خرید اینترنتی با علامت منفی',
+      sender: 'Bank Maskan',
+      body: 'خريد اينترنت:\u200E-4,500,000\u200E\nحساب:710000000022\nمانده:405,471\n0930-01:53',
     },
   },
 ];

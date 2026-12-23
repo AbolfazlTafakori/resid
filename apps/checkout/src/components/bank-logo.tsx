@@ -18,6 +18,7 @@ const BANK_CARD_THEMES: Record<string, BankCardTheme> = {
   resalat: { from: '#047857', via: '#06523C', to: '#04291E', accentHex: '#047857' },
   enbank: { from: '#6D28D9', via: '#481A94', to: '#210A47', accentHex: '#7c3aed' },
   karafarin: { from: '#0F766E', via: '#0B4F4A', to: '#052725', accentHex: '#0f766e' },
+  maskan: { from: '#EA580C', via: '#9A3412', to: '#431407', accentHex: '#ea580c' },
   kosar: { from: '#059669', via: '#066145', to: '#043023', accentHex: '#059669' },
   iranzamin: { from: '#1E40AF', via: '#162D7A', to: '#0A163D', accentHex: '#1d4ed8' },
   gardeshgari: { from: '#C2410C', via: '#802B0B', to: '#3B1305', accentHex: '#c2410c' },

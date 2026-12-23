@@ -153,6 +153,7 @@ export class BankPatternsService implements OnModuleInit {
       ['خاورمیانه', 'khavarmianeh'],
       ['صادرات', 'saderat'],
       ['پارسیان', 'parsian'],
+      ['مسکن', 'maskan'],
     ];
     for (const [kw, code] of shortHints) {
       if (normalized.includes(kw)) {

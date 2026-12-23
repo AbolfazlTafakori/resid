@@ -29,6 +29,7 @@ object SmsSenderMatcher {
         BankSmsPreset("shahr", "بانک شهر (Shahr)", listOf("Shahr", "ShahrBank")),
         BankSmsPreset("resalat", "بانک رسالت (Resalat)", listOf("Resalat", "QMBResalat")),
         BankSmsPreset("sina", "بانک سینا (Sina)", listOf("Sina", "SinaBank")),
+        BankSmsPreset("maskan", "بانک مسکن (Bank Maskan)", listOf("BankMaskan", "MaskanBank")),
         BankSmsPreset("ayandeh", "بانک آینده (Ayandeh)", listOf("Ayandeh", "BankAyandeh")),
     )
 

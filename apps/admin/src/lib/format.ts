@@ -258,6 +258,7 @@ export const BANK_LABELS_FA: Record<string, string> = {
   resalat: 'بانک قرض‌الحسنه رسالت',
   enbank: 'بانک اقتصاد نوین',
   karafarin: 'بانک کارآفرین',
+  maskan: 'بانک مسکن',
   kosar: 'بانک سپه (کوثر سابق)',
   iranzamin: 'بانک ایران‌زمین',
   gardeshgari: 'بانک گردشگری',

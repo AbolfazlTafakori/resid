@@ -1034,6 +1034,80 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     expect(o3Row?.status).toBe('pending');
   });
 
+  it('sends the SMS of a second bank on the same phone to the card of that bank', async () => {
+    const [maskanCard] = await drizzle.db
+      .insert(cards)
+      .values({
+        merchantId: seeded.merchantId,
+        bankCode: 'maskan',
+        cardNumberMasked: '6280-23**-****-7788',
+        sheba: 'IR060170000000100324200055',
+        ownerName: 'Maskan Card',
+        status: 'active',
+      })
+      .returning();
+    if (!maskanCard) throw new Error('card was not created');
+    const reserved = await merchantPost('/v1/orders', {
+      merchant_order_ref: 'TWO-BANKS-MELLI',
+      base_amount_rial: 2_600_000,
+      card_id: seeded.cardId,
+    });
+    const own = (await reserved.json()) as { order_id: string; code: number; total_amount_rial: number };
+    const statusOf = async (id: string) =>
+      (await drizzle.db.select().from(orders).where(eq(orders.id, id)))[0]?.status;
+    const maskanSms = (line: string, balance: string) => ({
+      source: 'sms' as const,
+      sender: 'Bank Maskan',
+      package_name: null,
+      body: `${line}\nحساب:710000000022\nمانده:${balance}\n0930-14:51`,
+      bank_ts: new Date().toISOString(),
+    });
+    const amount = own.total_amount_rial.toLocaleString('en-US');
+    const deposit = `انتقال اينترنت:\u200E+${amount}\u200E`;
+
+    // Only the other bank's order has this amount: Maskan money must not pay it.
+    const early = await (await deviceIngest(maskanSms(deposit, '2,412,631'))).json();
+    expect(early).toMatchObject({ match: false, match_status: 'unmatched' });
+    expect(await statusOf(own.order_id)).toBe('pending');
+
+    const now = new Date();
+    const [maskanOrder] = await drizzle.db
+      .insert(orders)
+      .values({
+        merchantId: seeded.merchantId,
+        cardId: maskanCard.id,
+        merchantOrderRef: 'TWO-BANKS-MASKAN',
+        baseAmountRial: 2_600_000n,
+        code: own.code,
+        totalAmountRial: BigInt(own.total_amount_rial),
+        status: 'pending',
+        reservedAt: now,
+        expiresAt: new Date(now.getTime() + 15 * 60_000),
+        cooldownUntil: new Date(now.getTime() + 45 * 60_000),
+        metadata: {},
+      })
+      .returning();
+    if (!maskanOrder) throw new Error('order was not created');
+
+    const debit = `خريد اينترنت:\u200E-${amount}\u200E`;
+    const spent = await (await deviceIngest(maskanSms(debit, '405,471'))).json();
+    expect(spent).toMatchObject({ match: false, match_status: 'invalid' });
+    const paid = await (await deviceIngest(maskanSms(deposit, '9,412,631'))).json();
+    expect(paid).toMatchObject({ match: true, order_id: maskanOrder.id });
+    expect(await statusOf(own.order_id)).toBe('pending');
+
+    // The same amount arriving at the phone's own bank still pays its own order.
+    const ownDeposit = await deviceIngest({
+      source: 'sms',
+      sender: 'BankMelli',
+      package_name: null,
+      body: `بانک ملی ایران\nواریز به حساب\nمبلغ: ${amount} ریال\nمانده: 7,000,000 ریال`,
+      bank_ts: new Date().toISOString(),
+    });
+    expect(await ownDeposit.json()).toMatchObject({ match: true, order_id: own.order_id });
+    await drizzle.db.update(cards).set({ status: 'inactive' }).where(eq(cards.id, maskanCard.id));
+  });
+
   describe('wrong-order and missed-payment guards', () => {
     // These tests spend merchant API budget that the later load tests need in full.
     afterAll(async () => {

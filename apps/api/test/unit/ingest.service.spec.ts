@@ -77,6 +77,7 @@ function makeIngestService(overrides: {
     findByDedupeHash: overrides.findByDedupeHash ?? vi.fn(),
     lockDepositKey: vi.fn().mockResolvedValue(undefined),
     findCardIdByLast4: overrides.findCardIdByLast4 ?? vi.fn().mockResolvedValue(null),
+    findCardIdsByBank: vi.fn().mockResolvedValue([]),
     findMatchedDeposits: overrides.findMatchedDeposits ?? vi.fn().mockResolvedValue([]),
     findOrdersForExplanation: overrides.findOrdersForExplanation ?? vi.fn().mockResolvedValue([]),
     lockCandidateOrders: overrides.lockCandidateOrders ?? vi.fn().mockResolvedValue([]),

@@ -418,6 +418,35 @@ describe('Amount safety, generic fallback and bank attribution', () => {
     expect(validatePatternSafety(GENERIC_BANK_PATTERN.regex).ok).toBe(true);
   });
 
+  describe('real Mellat and Maskan SMS', () => {
+    const LRM = '\u200E';
+    const maskan = (line: string) =>
+      `${line}\nحساب:710000000022\nمانده:2,412,631\n0930-14:51`;
+
+    it.each([
+      ['Bank Mellat', 'حساب9800000015\nواریز100,000,000\nمانده174,020,540\n05/10/01-19:01', 'mellat', 100_000_000],
+      ['Bank Maskan', maskan(`انتقال اينترنت:${LRM}+2,007,160${LRM}`), 'maskan', 2_007_160],
+      ['Bank Maskan', maskan('انتقال اينترنت:+2,007,160'), 'maskan', 2_007_160],
+    ])('%s deposit is read in Rial', (sender, body, bankCode, amountRial) => {
+      const res = parse(body, sender);
+      expect(res).toMatchObject({ ok: true, parsed: { bankCode, amountRial, amountUnit: 'rial' } });
+    });
+
+    it.each([
+      ['Bank Mellat', 'حساب9800000015\nبرداشت16,950,000\nمانده152,015,540\n05/10/01-20:35'],
+      ['Bank Maskan', maskan(`خريد اينترنت:${LRM}-4,500,000${LRM}`)],
+      ['Bank Maskan', maskan(`انتقال اينترنت:${LRM}-2,007,160${LRM}`)],
+      ['Bank Maskan', maskan(`انتقال:${LRM}-9,000,000${LRM}`)],
+    ])('%s withdrawal is never a deposit', (sender, body) => {
+      expect(parse(body, sender)).toEqual({ ok: false, reason: 'DEBIT_OR_NON_CREDIT_MESSAGE' });
+    });
+
+    it('returned money ("+") does not undo a paid order', () => {
+      expect(isReversalMessage(maskan(`برگشت انتقال:${LRM}+2,007,160${LRM}`))).toBe(false);
+      expect(isReversalMessage(maskan(`برگشت انتقال:${LRM}-2,007,160${LRM}`))).toBe(true);
+    });
+  });
+
   describe('Blu app notifications (amount before the caption)', () => {
     const fromBlu = (body: string) =>
       parseBankMessage({

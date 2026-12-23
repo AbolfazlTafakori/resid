@@ -26,7 +26,7 @@ Notice that `bank_senders` and `bank_packages` are marked conservatively with **
 
 ---
 
-## 2. Seeded Bank Regex & SMS Sender Catalog (21 Banks)
+## 2. Seeded Bank Regex & SMS Sender Catalog (22 Banks)
 
 | # | `bank_code` | Bank Name | Priority | Credit Samples | Debit Block Tested | Seeded Default Senders | Sender Status | Notes |
 |---|---|---|---|---:|:---:|---|---|---|
@@ -51,6 +51,7 @@ Notice that `bank_senders` and `bank_packages` are marked conservatively with **
 | 19 | `digipay` | دیجی‌پی | 190 | 3 | Yes | `DigiPay` | `TODO_VERIFY` | Wallet top-up / card transfer notifications |
 | 20 | `saderat` | بانک صادرات ایران | 200 | 3 | Yes | `BankSaderat` | `TODO_VERIFY` | Sepehr deposit alerts |
 | 21 | `parsian` | بانک پارسیان | 210 | 3 | Yes | `ParsianBank` | `TODO_VERIFY` | Parsian deposit alerts |
+| 22 | `maskan` | بانک مسکن | 220 | 3 | Yes | `Bank Maskan`, `Maskan Bank` | Verified | Signed Rial amounts (`انتقال اینترنت:+2,007,160`); app package not known yet |
 
 > **Important**: `BANK_CATALOG` SMS templates follow real Iranian banking phrasing, and regex matching runs against message text regardless of sender match (sender lookup adds bank prioritization first). Because Iranian bank short-codes vary by gateway operator, verify actual sender IDs on your shop SIM in `/inbound` and manage them live via `/bank-patterns`.
 

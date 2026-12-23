@@ -50,11 +50,21 @@ interface CreditToMatch {
   merchantId: string;
   deviceId: string;
   cardId: string | null;
+  cardBankCode?: string;
   source: 'sms' | 'notification';
   sender: string;
   body: string;
   paymentTime: Date;
   parsed: ParsedInboundData;
+}
+
+/** The merchant's cards a bank message can be about. */
+interface ReceivingCards {
+  /** Null when the bank is known but the merchant has several cards there. */
+  cardId: string | null;
+  cardIds: string[];
+  /** The message itself points to the card, rather than just coming from its phone. */
+  identified: boolean;
 }
 
 interface UnsettledCredit {
@@ -293,17 +303,32 @@ export class IngestService {
     });
   }
 
-  private async resolveMessageCardId(credit: CreditToMatch): Promise<string | null> {
-    const { cardLast4 } = credit.parsed;
-    if (!cardLast4) return credit.cardId;
-    const named = await this.repo.findCardIdByLast4(credit.tx, credit.merchantId, cardLast4);
-    return named ?? credit.cardId;
+  /**
+   * One phone can receive the SMS of several banks, so a message about another bank than the phone's
+   * own card belongs to the merchant's card at that bank.
+   */
+  private async resolveReceivingCards(
+    tx: DbTx,
+    phone: { merchantId: string; cardId: string | null; cardBankCode?: string },
+    message: { cardLast4?: string; bankCode: string },
+  ): Promise<ReceivingCards> {
+    const named = message.cardLast4
+      ? await this.repo.findCardIdByLast4(tx, phone.merchantId, message.cardLast4)
+      : null;
+    if (named) return { cardId: named, cardIds: [named], identified: true };
+
+    if (phone.cardBankCode && message.bankCode !== phone.cardBankCode) {
+      const cardIds = await this.repo.findCardIdsByBank(tx, phone.merchantId, message.bankCode);
+      const [only] = cardIds;
+      if (only) return { cardId: cardIds.length === 1 ? only : null, cardIds, identified: true };
+    }
+    return { cardId: phone.cardId, cardIds: phone.cardId ? [phone.cardId] : [], identified: false };
   }
 
   private async findDepositsOnSameCard(
     credit: CreditToMatch,
     amountRial: Rial,
-    cardId: string | null,
+    receiving: ReceivingCards,
   ) {
     const deposits = await this.repo.findMatchedDeposits(credit.tx, {
       merchantId: credit.merchantId,
@@ -312,11 +337,13 @@ export class IngestService {
       paymentTimeIso: credit.paymentTime.toISOString(),
     });
     const incoming = {
-      cardId,
       deviceId: credit.deviceId,
-      namesCard: Boolean(credit.parsed.cardLast4),
+      namesCard: receiving.identified || Boolean(credit.parsed.cardLast4),
     };
-    return deposits.filter((deposit) => isOnSameCard(deposit, incoming));
+    const cardIds = receiving.cardIds.length > 0 ? receiving.cardIds : [null];
+    return deposits.filter((deposit) =>
+      cardIds.some((cardId) => isOnSameCard(deposit, { ...incoming, cardId })),
+    );
   }
 
   private rejectBeforeMatching(credit: CreditToMatch): FailureReason | null {
@@ -328,10 +355,11 @@ export class IngestService {
   private async explainNoCandidate(
     credit: CreditToMatch,
     amountRial: Rial,
+    cardId: string | null,
   ): Promise<FailureReason> {
     const orders = await this.repo.findOrdersForExplanation(credit.tx, {
       merchantId: credit.merchantId,
-      cardId: credit.cardId,
+      cardId,
       amountRial,
       since: new Date(credit.paymentTime.getTime() - EXPLAIN_LOOKBACK_MS),
     });
@@ -344,6 +372,7 @@ export class IngestService {
 
   private async closeWithoutOrder(
     credit: CreditToMatch,
+    receiving: ReceivingCards,
     outcome: Omit<UnsettledCredit, 'matched'>,
   ): Promise<UnsettledCredit> {
     await this.repo.updateInboundStatus(credit.tx, {
@@ -351,6 +380,7 @@ export class IngestService {
       matchStatus: outcome.matchStatus,
       parsed: credit.parsed,
       matchedOrderId: outcome.orderId,
+      ...(receiving.identified && receiving.cardId ? { cardId: receiving.cardId } : {}),
       failureReason: outcome.failureReason,
     });
     return { matched: false, ...outcome };
@@ -359,12 +389,12 @@ export class IngestService {
   private async applyCandidatesInTx(credit: CreditToMatch): Promise<MatchOutcome> {
     const amountRial: Rial = toRial(credit.parsed.amountRial);
     await this.repo.lockDepositKey(credit.tx, credit.merchantId, amountRial);
-    const cardId = await this.resolveMessageCardId(credit);
-    const deposits = await this.findDepositsOnSameCard(credit, amountRial, cardId);
+    const receiving = await this.resolveReceivingCards(credit.tx, credit, credit.parsed);
+    const deposits = await this.findDepositsOnSameCard(credit, amountRial, receiving);
     const report = { source: credit.source, body: credit.body, reference: credit.parsed.reference };
     const original = deposits.find((deposit) => isSameDeposit(report, deposit));
     if (original) {
-      return this.closeWithoutOrder(credit, {
+      return this.closeWithoutOrder(credit, receiving, {
         matchStatus: 'ignored',
         failureReason: 'DUPLICATE_NOTIFICATION',
         orderId: original.orderId,
@@ -375,7 +405,7 @@ export class IngestService {
     const unmatched = { matchStatus: 'unmatched' as const, orderId: null };
     const rejection = this.rejectBeforeMatching(credit);
     if (rejection) {
-      return this.closeWithoutOrder(credit, {
+      return this.closeWithoutOrder(credit, receiving, {
         ...unmatched,
         failureReason: rejection,
         candidatesCount: 0,
@@ -384,30 +414,34 @@ export class IngestService {
 
     const lockedOrders = await this.repo.lockCandidateOrders(credit.tx, {
       merchantId: credit.merchantId,
-      cardId: credit.cardId,
+      cardId: receiving.cardId,
       totalAmountRial: amountRial,
       paymentTimeIso: credit.paymentTime.toISOString(),
       graceMinutes: this.config.env.MATCH_WINDOW_GRACE_MINUTES,
       ...(credit.parsed.cardLast4 ? { cardLast4: credit.parsed.cardLast4 } : {}),
     });
     // After an earlier deposit of this amount, only an order still waiting may take another one.
-    const candidates = selectCandidates(lockedOrders, credit.paymentTime, deposits.length === 0);
+    const candidates = selectCandidates(
+      receiving.cardId ? lockedOrders : lockedOrders.filter((o) => receiving.cardIds.includes(o.cardId)),
+      credit.paymentTime,
+      deposits.length === 0,
+    );
     const order = candidates.length === 1 ? candidates[0] : undefined;
     if (order) return this.settleOrder(credit, order);
 
     if (candidates.length > 1) {
-      return this.closeWithoutOrder(credit, {
+      return this.closeWithoutOrder(credit, receiving, {
         ...unmatched,
         failureReason: 'MULTIPLE_MATCHING_ORDERS',
         candidatesCount: candidates.length,
       });
     }
-    return this.closeWithoutOrder(credit, {
+    return this.closeWithoutOrder(credit, receiving, {
       ...unmatched,
       failureReason:
         deposits.length > 0
           ? 'POSSIBLE_DOUBLE_PAYMENT'
-          : await this.explainNoCandidate(credit, amountRial),
+          : await this.explainNoCandidate(credit, amountRial, receiving.cardId),
       candidatesCount: 0,
     });
   }
@@ -544,6 +578,7 @@ export class IngestService {
       merchantId: device.merchantId,
       deviceId: device.deviceId,
       cardId: device.cardId,
+      cardBankCode: device.cardBankCode,
       source: input.source,
       sender: input.sender,
       body: input.body,
@@ -688,13 +723,12 @@ export class IngestService {
     }
 
     const totalAmountRial: Rial = toRial(reversal.amountRial);
-    const namedCardId = reversal.cardLast4
-      ? await this.repo.findCardIdByLast4(tx, device.merchantId, reversal.cardLast4)
-      : null;
+    const { cardId } = await this.resolveReceivingCards(tx, device, reversal);
+    if (!cardId) return this.recordOrphanReversal(tx, inboundId, device.merchantId, totalAmountRial);
     const windowStart = new Date(Date.now() - this.config.env.REVERSAL_WINDOW_HOURS * 3_600_000);
     const paidOrder = await this.repo.lockReversiblePaidOrder(tx, {
       merchantId: device.merchantId,
-      cardId: namedCardId ?? device.cardId,
+      cardId,
       totalAmountRial,
       windowStart,
     });

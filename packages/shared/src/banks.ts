@@ -2,8 +2,9 @@ export interface BankDirectoryEntry {
   bankCode: string;
   nameFa: string;
   nameEn: string;
-  androidPackage: string;
-  iosScheme: string;
+  /** Null while the bank's real app id or link scheme has not been confirmed. */
+  androidPackage: string | null;
+  iosScheme: string | null;
   webUrl: string;
   accentHex: string;
 }
@@ -197,6 +198,15 @@ export const BANK_DIRECTORY: readonly BankDirectoryEntry[] = [
     iosScheme: 'parsianmobile://',
     webUrl: 'https://ib.parsian-bank.ir',
     accentHex: '#991b1b',
+  },
+  {
+    bankCode: 'maskan',
+    nameFa: 'بانک مسکن',
+    nameEn: 'Bank Maskan',
+    androidPackage: null,
+    iosScheme: null,
+    webUrl: 'https://www.bank-maskan.ir',
+    accentHex: '#ea580c',
   },
 ] as const;
 

@@ -40,7 +40,7 @@ export function BankLauncherSheet({
   const entry = findBankEntry(bankCode);
   const schemeRaw = entry?.iosScheme ?? '';
   const schemeName = schemeRaw.replace('://', '');
-  const androidIntentUrl = entry
+  const androidIntentUrl = entry?.androidPackage
     ? `intent://open#Intent;scheme=${schemeName || 'https'};package=${entry.androidPackage};S.browser_fallback_url=${encodeURIComponent(entry.webUrl)};end`
     : null;
 
@@ -88,7 +88,7 @@ export function BankLauncherSheet({
             </a>
           )}
 
-          {platform === 'ios' && entry && (
+          {platform === 'ios' && entry?.iosScheme && (
             <a
               href={entry.iosScheme}
               className="flex min-h-[44px] w-full items-center justify-center gap-2 rounded-xl bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground shadow-sm transition hover:opacity-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"

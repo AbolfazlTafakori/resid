@@ -20,6 +20,7 @@ const CARD_PALETTES: Record<string, [string, string, string]> = {
   resalat: ['#047857', '#06523C', '#04291E'],
   enbank: ['#6D28D9', '#481A94', '#210A47'],
   karafarin: ['#0F766E', '#0B4F4A', '#052725'],
+  maskan: ['#EA580C', '#9A3412', '#431407'],
   kosar: ['#059669', '#066145', '#043023'],
   iranzamin: ['#1E40AF', '#162D7A', '#0A163D'],
   gardeshgari: ['#C2410C', '#802B0B', '#3B1305'],
