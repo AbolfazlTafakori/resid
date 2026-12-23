@@ -156,6 +156,8 @@ export class PaymentPagesService {
       idempotencyKey,
     );
 
+    await this.repo.stampPage(created.id, page.id);
+
     // The reservation adds a unique code on top of what was asked for, so the real total is only
     // known once the payment exists — and the fee is taken from that total, not from the figure fed
     // in. Reporting the earlier guess would understate what the payer sends and what the shop keeps.

@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { merchants, paymentPages, plans, type ResidDatabase } from '@resid/db';
+import { merchants, paymentLinks, paymentPages, plans, type ResidDatabase } from '@resid/db';
 import type { MerchantSettings } from '@resid/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { DrizzleService } from '../../common/db/drizzle.service';
@@ -107,5 +107,17 @@ export class PaymentPagesRepository {
       .where(and(eq(merchants.id, merchantId), isNull(merchants.deletedAt)))
       .limit(1);
     return row?.planActive ? (row.feePercent ?? '0.00') : '0.00';
+  }
+
+  /**
+   * Marks which page a payment came from. Kept as a column of its own rather than left in metadata,
+   * so a shop can ask what one page has taken without searching through JSON, and so a page that is
+   * deleted does not take its payments' history with it.
+   */
+  async stampPage(linkPublicId: string, pageId: string): Promise<void> {
+    await this.db
+      .update(paymentLinks)
+      .set({ pageId })
+      .where(eq(paymentLinks.publicId, linkPublicId));
   }
 }
