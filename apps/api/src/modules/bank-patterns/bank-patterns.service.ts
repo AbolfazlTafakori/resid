@@ -23,6 +23,7 @@ import {
   parseBankMessage,
   type ParseResult,
   parseSinglePattern,
+  type ReversalResult,
   validatePatternSafety,
 } from './bank-parser';
 import { canonicalSender } from '../ingest/sender-identity';
@@ -102,7 +103,7 @@ export class BankPatternsService implements OnModuleInit {
     packageName?: string | null;
     preferredBankCode?: string;
     forceReload?: boolean;
-  }): Promise<{ ok: true; amountRial: number; cardLast4?: string; bankCode: string } | { ok: false }> {
+  }): Promise<ReversalResult> {
     if (
       params.forceReload ||
       Date.now() - this.lastLoadedAt > 30_000 ||

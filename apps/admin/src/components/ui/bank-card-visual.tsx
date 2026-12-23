@@ -55,6 +55,7 @@ export function BankCardVisual({
   status,
   createdAt,
   isPreview = false,
+  details,
   actions,
 }: {
   bankCode: string;
@@ -64,6 +65,7 @@ export function BankCardVisual({
   status?: 'active' | 'inactive';
   createdAt?: string;
   isPreview?: boolean;
+  details?: React.ReactNode;
   actions?: React.ReactNode;
 }) {
   const bankEntry = findBankEntry(bankCode);
@@ -234,6 +236,7 @@ export function BankCardVisual({
               <span className="text-[11px] text-muted-foreground">ثبت نشده</span>
             )}
           </div>
+          {details}
         </div>
 
         {actions && (

@@ -2539,6 +2539,8 @@ export interface components {
             card_number_masked: string;
             /** @example IR060170000000100324200001 */
             sheba: string;
+            /** @example 1234567890 */
+            account_number?: string | null;
             /** @example فروشگاه نمونه */
             owner_name: string;
             /** @enum {string} */
@@ -2548,6 +2550,7 @@ export interface components {
             bank_code?: string;
             card_number_masked?: string;
             sheba?: string;
+            account_number?: string | null;
             owner_name?: string;
             /** @enum {string} */
             status?: "active" | "inactive";

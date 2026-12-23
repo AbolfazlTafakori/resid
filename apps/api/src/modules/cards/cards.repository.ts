@@ -54,6 +54,7 @@ export class CardsRepository {
     cardNumberMasked: string;
     cardNumberEncrypted?: string | null;
     sheba: string;
+    accountNumber?: string | null;
     ownerName: string;
     status: 'active' | 'inactive';
   }) {
@@ -69,6 +70,7 @@ export class CardsRepository {
       cardNumberMasked: string;
       cardNumberEncrypted: string | null;
       sheba: string;
+      accountNumber: string | null;
       ownerName: string;
       status: 'active' | 'inactive';
     }>,

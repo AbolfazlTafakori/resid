@@ -6044,6 +6044,11 @@
             "type": "string",
             "example": "IR060170000000100324200001"
           },
+          "account_number": {
+            "type": "string",
+            "example": "1234567890",
+            "nullable": true
+          },
           "owner_name": {
             "type": "string",
             "example": "فروشگاه نمونه"
@@ -6074,6 +6079,10 @@
           },
           "sheba": {
             "type": "string"
+          },
+          "account_number": {
+            "type": "string",
+            "nullable": true
           },
           "owner_name": {
             "type": "string"

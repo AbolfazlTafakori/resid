@@ -5,6 +5,11 @@ import { CreditCard, Plus, Power, Trash2 } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { MerchantShell } from '@/components/merchant-shell';
+import {
+  ACCOUNT_NUMBER_HINT,
+  AccountNumberRow,
+  cleanAccountNumber,
+} from '@/components/ui/account-number-row';
 import { BankCardVisual } from '@/components/ui/bank-card-visual';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -20,6 +25,7 @@ interface CardItem {
   bank_code: string;
   card_number_masked: string;
   sheba: string;
+  account_number: string | null;
   owner_name: string;
   status: 'active' | 'inactive';
   created_at: string;
@@ -35,6 +41,7 @@ export default function MerchantCardsPage() {
   const [bankCode, setBankCode] = React.useState('melli');
   const [cardFull, setCardFull] = React.useState('');
   const [sheba, setSheba] = React.useState('');
+  const [accountNumber, setAccountNumber] = React.useState('');
   const [ownerName, setOwnerName] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<CardItem | null>(null);
 
@@ -57,6 +64,7 @@ export default function MerchantCardsPage() {
           bank_code: bankCode,
           card_number: normalizedCard,
           sheba: sheba.trim().toUpperCase(),
+          account_number: cleanAccountNumber(accountNumber),
           owner_name: ownerName.trim(),
         }),
       });
@@ -65,7 +73,21 @@ export default function MerchantCardsPage() {
       toast.success('کارت بانکی ثبت شد');
       setCardFull('');
       setSheba('');
+      setAccountNumber('');
       setOwnerName('');
+      void qc.invalidateQueries({ queryKey: ['merchant-portal', 'cards'] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const accountMutation = useMutation({
+    mutationFn: (params: { id: string; accountNumber: string | null }) =>
+      merchantBffFetch(`cards/${params.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ account_number: params.accountNumber }),
+      }),
+    onSuccess: () => {
+      toast.success('شماره حساب ذخیره شد');
       void qc.invalidateQueries({ queryKey: ['merchant-portal', 'cards'] });
     },
     onError: (err) => toast.error(err.message),
@@ -168,6 +190,23 @@ export default function MerchantCardsPage() {
                   className="font-mono text-xs"
                 />
               </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="mc-account">شماره حساب (طبق پیامک بانک)</Label>
+                <Input
+                  id="mc-account"
+                  dir="ltr"
+                  required
+                  inputMode="numeric"
+                  placeholder="1234567890"
+                  aria-describedby="mc-account-hint"
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value)}
+                  className="font-mono text-xs"
+                />
+                <p id="mc-account-hint" className="text-[11px] text-muted-foreground">
+                  {ACCOUNT_NUMBER_HINT}
+                </p>
+              </div>
               <div className="space-y-1.5">
                 <Label htmlFor="mc-owner">نام دارنده حساب</Label>
                 <Input
@@ -229,6 +268,14 @@ export default function MerchantCardsPage() {
               sheba={c.sheba}
               status={c.status}
               createdAt={c.created_at}
+              details={
+                <AccountNumberRow
+                  accountNumber={c.account_number}
+                  onSave={(value) =>
+                    accountMutation.mutateAsync({ id: c.id, accountNumber: value })
+                  }
+                />
+              }
               actions={
                 <>
                   <Button

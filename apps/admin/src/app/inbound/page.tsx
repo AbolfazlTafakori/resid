@@ -61,6 +61,7 @@ interface ParsedMessage {
   amountRial?: number;
   bankCode?: string;
   cardLast4?: string;
+  accountNumber?: string;
   reference?: string;
   transactionKind?: string;
 }
@@ -410,6 +411,7 @@ export default function InboundPage() {
                           <p className="text-muted-foreground">
                             بانک: <span dir="ltr" className="font-mono">{item.parsed.bankCode ?? '—'}</span>
                             {item.parsed.cardLast4 ? ` · کارت *${item.parsed.cardLast4}` : ''}
+                            {item.parsed.accountNumber ? ` · حساب ${item.parsed.accountNumber}` : ''}
                           </p>
                         </div>
                       ) : (

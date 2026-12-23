@@ -145,6 +145,8 @@ export const cards = pgTable('cards', {
   cardNumberMasked: text('card_number_masked').notNull(),
   cardNumberEncrypted: text('card_number_encrypted'),
   sheba: text('sheba').notNull(),
+  /** As printed in the bank's SMS; tells apart several accounts that share one sender. */
+  accountNumber: text('account_number'),
   ownerName: text('owner_name').notNull(),
   status: cardStatusEnum('status').notNull().default('active'),
   deletedAt: timestamp('deleted_at', { withTimezone: true }),
@@ -254,6 +256,7 @@ export const inboundMessages = pgTable(
     index('idx_inbound_new')
       .on(t.merchantId, t.receivedAt)
       .where(sql`${t.matchStatus} = 'new'`),
+    index('idx_inbound_device_sender').on(t.deviceId, sql`lower(${t.sender})`),
   ],
 );
 

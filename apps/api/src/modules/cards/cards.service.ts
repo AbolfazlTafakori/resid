@@ -24,12 +24,14 @@ function buildCardUpdatePatch(input: UpdateCardInput, encKey?: string) {
     encryptedPatch = { cardNumberEncrypted: sealSecret(input.card_number, encKey) };
   }
   return {
-    ...(input.bank_code !== undefined ? { bankCode: input.bank_code } : {}),
-    ...(masked !== undefined ? { cardNumberMasked: masked } : {}),
+    // The query builder leaves out columns whose value is undefined.
+    bankCode: input.bank_code,
+    cardNumberMasked: masked,
     ...encryptedPatch,
-    ...(input.sheba !== undefined ? { sheba: input.sheba } : {}),
-    ...(input.owner_name !== undefined ? { ownerName: input.owner_name } : {}),
-    ...(input.status !== undefined ? { status: input.status } : {}),
+    sheba: input.sheba,
+    accountNumber: input.account_number,
+    ownerName: input.owner_name,
+    status: input.status,
   };
 }
 
@@ -40,6 +42,7 @@ function mapCard(row: {
   cardNumberMasked: string;
   cardNumberEncrypted?: string | null;
   sheba: string;
+  accountNumber?: string | null;
   ownerName: string;
   status: 'active' | 'inactive';
   createdAt: Date;
@@ -52,6 +55,7 @@ function mapCard(row: {
     card_number_masked: row.cardNumberMasked,
     has_full_card: Boolean(row.cardNumberEncrypted),
     sheba: row.sheba,
+    account_number: row.accountNumber ?? null,
     owner_name: row.ownerName,
     status: row.status,
     created_at: row.createdAt.toISOString(),
@@ -104,6 +108,7 @@ export class CardsService {
       cardNumberMasked: masked,
       cardNumberEncrypted: encrypted,
       sheba: input.sheba,
+      accountNumber: input.account_number ?? null,
       ownerName: input.owner_name,
       status: input.status ?? 'active',
     });

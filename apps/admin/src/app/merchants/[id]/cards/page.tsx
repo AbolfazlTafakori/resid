@@ -8,6 +8,11 @@ import { toast } from 'sonner';
 import { AdminShell } from '@/components/admin-shell';
 import { MerchantTabs } from '@/components/merchant-tabs';
 import { PaginationControls } from '@/components/pagination-controls';
+import {
+  ACCOUNT_NUMBER_HINT,
+  AccountNumberRow,
+  cleanAccountNumber,
+} from '@/components/ui/account-number-row';
 import { BankCardVisual } from '@/components/ui/bank-card-visual';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
@@ -24,6 +29,7 @@ interface CardItem {
   card_number_masked: string;
   has_full_card?: boolean;
   sheba: string;
+  account_number: string | null;
   owner_name: string;
   status: 'active' | 'inactive';
   created_at: string;
@@ -38,6 +44,7 @@ export default function MerchantCardsPage() {
   const [cardFull, setCardFull] = React.useState('');
   const [cardMasked, setCardMasked] = React.useState('');
   const [sheba, setSheba] = React.useState('');
+  const [accountNumber, setAccountNumber] = React.useState('');
   const [ownerName, setOwnerName] = React.useState('');
   const [deleteTarget, setDeleteTarget] = React.useState<CardItem | null>(null);
 
@@ -62,6 +69,7 @@ export default function MerchantCardsPage() {
           ...(normalizedFull ? { card_number: normalizedFull } : {}),
           ...(cardMasked.trim() ? { card_number_masked: cardMasked.trim() } : {}),
           sheba: sheba.trim().toUpperCase(),
+          account_number: cleanAccountNumber(accountNumber),
           owner_name: ownerName.trim(),
         }),
       });
@@ -71,7 +79,21 @@ export default function MerchantCardsPage() {
       setCardFull('');
       setCardMasked('');
       setSheba('');
+      setAccountNumber('');
       setOwnerName('');
+      void qc.invalidateQueries({ queryKey: ['merchant-cards', id] });
+    },
+    onError: (err) => toast.error(err.message),
+  });
+
+  const accountMutation = useMutation({
+    mutationFn: (params: { id: string; accountNumber: string | null }) =>
+      bffFetch(`merchants/${id}/cards/${params.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ account_number: params.accountNumber }),
+      }),
+    onSuccess: () => {
+      toast.success('شماره حساب ذخیره شد');
       void qc.invalidateQueries({ queryKey: ['merchant-cards', id] });
     },
     onError: (err) => toast.error(err.message),
@@ -167,16 +189,32 @@ export default function MerchantCardsPage() {
                 />
               </div>
               <div className="space-y-1.5">
-                <Label htmlFor="c-sheba">شماره شبا</Label>
+                <Label htmlFor="c-sheba">شماره شبا (اختیاری)</Label>
                 <Input
                   id="c-sheba"
                   dir="ltr"
-                  required
                   placeholder="IR060170000000100324200001"
                   value={sheba}
                   onChange={(e) => setSheba(e.target.value)}
                   className="font-mono text-xs"
                 />
+              </div>
+              <div className="space-y-1.5 sm:col-span-2">
+                <Label htmlFor="c-account">شماره حساب (طبق پیامک بانک)</Label>
+                <Input
+                  id="c-account"
+                  dir="ltr"
+                  required
+                  inputMode="numeric"
+                  placeholder="1234567890"
+                  aria-describedby="c-account-hint"
+                  value={accountNumber}
+                  onChange={(e) => setAccountNumber(e.target.value)}
+                  className="font-mono text-xs"
+                />
+                <p id="c-account-hint" className="text-[11px] text-muted-foreground">
+                  {ACCOUNT_NUMBER_HINT}
+                </p>
               </div>
               <div className="space-y-1.5 sm:col-span-2">
                 <Label htmlFor="c-owner">نام دارنده</Label>
@@ -246,6 +284,14 @@ export default function MerchantCardsPage() {
                   sheba={c.sheba}
                   status={c.status}
                   createdAt={c.created_at}
+                  details={
+                    <AccountNumberRow
+                      accountNumber={c.account_number}
+                      onSave={(value) =>
+                        accountMutation.mutateAsync({ id: c.id, accountNumber: value })
+                      }
+                    />
+                  }
                   actions={
                     <>
                       <Button

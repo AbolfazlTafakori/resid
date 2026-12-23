@@ -42,12 +42,13 @@ export class CardsController {
     const result = await this.cardsService.list(admin, merchantId, query);
     if (query.export === 'csv') {
       const csv = toCsv(
-        ['id', 'bank_code', 'card_number_masked', 'sheba', 'owner_name', 'status', 'created_at'],
+        ['id', 'bank_code', 'card_number_masked', 'sheba', 'account_number', 'owner_name', 'status', 'created_at'],
         result.items.map((c) => [
           c.id,
           c.bank_code,
           c.card_number_masked,
           c.sheba,
+          c.account_number,
           c.owner_name,
           c.status,
           c.created_at,

@@ -60,6 +60,8 @@ export const parsedInboundSchema = z.object({
   patternVersion: z.number().int().min(1),
   amountRial: z.number().int().positive(),
   cardLast4: z.string().optional(),
+  /** The merchant's account named in the message; `*` stands for a masked part. */
+  accountNumber: z.string().optional(),
   reference: z.string().optional(),
   rawAmountText: z.string(),
   amountUnit: z.enum(['rial', 'toman']),
@@ -235,6 +237,11 @@ export const createApiKeySchema = z.object({
 export type CreateApiKeyInput = z.infer<typeof createApiKeySchema>;
 
 // Admin Cards
+const accountNumberSchema = z
+  .string()
+  .trim()
+  .regex(/^\d{4,26}$/, 'Account number must be 4 to 26 digits');
+
 export const createCardSchema = z
   .object({
     bank_code: z.string().trim().min(2).max(32),
@@ -247,7 +254,8 @@ export const createCardSchema = z
     sheba: z
       .string()
       .trim()
-      .regex(/^IR\d{24}$/, 'SHEBA must match IR followed by 24 digits'),
+      .regex(/^(?:IR\d{24})?$/, 'SHEBA must be empty or IR followed by 24 digits'),
+    account_number: accountNumberSchema.nullable().optional(),
     owner_name: z.string().trim().min(2).max(120),
     status: z.enum(['active', 'inactive']).optional(),
   })
@@ -268,8 +276,9 @@ export const updateCardSchema = z.object({
   sheba: z
     .string()
     .trim()
-    .regex(/^IR\d{24}$/)
+    .regex(/^(?:IR\d{24})?$/)
     .optional(),
+  account_number: accountNumberSchema.nullable().optional(),
   owner_name: z.string().trim().min(2).max(120).optional(),
   status: z.enum(['active', 'inactive']).optional(),
 });

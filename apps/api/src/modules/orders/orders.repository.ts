@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import {
+  bankSenders,
   cards,
   devices,
   inboundMessages,
@@ -20,12 +21,15 @@ import {
   gte,
   ilike,
   inArray,
+  isNotNull,
   isNull,
   lte,
+  ne,
   or,
   sql,
   type SQL,
 } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 import { DrizzleService } from '../../common/db/drizzle.service';
 import { combineConditions, executePaginatedQuery } from '../../common/db/pagination.util';
 import { createEmptyOrderSummary, fetchAndBuildOrderSummary } from './orders-summary.helper';
@@ -87,26 +91,48 @@ export class OrdersRepository {
   }
 
   /**
-   * Auto-selects the active card currently carrying the fewest open (pending/cooling) orders, so
-   * high-volume traffic is spread across a merchant's cards. This both balances load and preserves
-   * the most free unique-amount slots per card. Cards with a phone online come first, because a
-   * payment to an unwatched card is never seen. Ties are broken randomly to avoid herd selection.
+   * True when an online phone hears about deposits to this card: it is paired with the card, or it
+   * receives the SMS of the card's bank and the deposit can be told apart from its own card's.
    */
-  async findLeastLoadedActiveCard(merchantId: string) {
-    const openCount = sql<number>`COUNT(${orders.id}) FILTER (WHERE ${orders.status} IN ('pending', 'cooling'))`;
+  private isWatchedByOnlinePhone(): SQL {
     const onlineSince = new Date(Date.now() - DEVICE_HEALTH_OFFLINE_SECONDS * 1000);
-    const hasOnlineDevice = exists(
+    const phoneCard = alias(cards, 'phone_card');
+    const phoneHearsBank = exists(
+      this.drizzle.db
+        .select({ id: inboundMessages.id })
+        .from(inboundMessages)
+        .innerJoin(bankSenders, sql`lower(${inboundMessages.sender}) = lower(${bankSenders.sender})`)
+        .where(
+          and(eq(inboundMessages.deviceId, devices.id), eq(bankSenders.bankCode, cards.bankCode)),
+        ),
+    );
+    return exists(
       this.drizzle.db
         .select({ id: devices.id })
         .from(devices)
+        .innerJoin(phoneCard, eq(devices.cardId, phoneCard.id))
         .where(
           and(
-            eq(devices.cardId, cards.id),
+            eq(devices.merchantId, cards.merchantId),
             eq(devices.status, 'active'),
             gt(devices.lastHeartbeatAt, onlineSince),
+            or(
+              eq(devices.cardId, cards.id),
+              and(eq(phoneCard.bankCode, cards.bankCode), isNotNull(cards.accountNumber)),
+              and(ne(phoneCard.bankCode, cards.bankCode), phoneHearsBank),
+            ),
           ),
         ),
     );
+  }
+
+  /**
+   * Picks a random active card among those with the fewest open orders, so traffic spreads evenly
+   * and every card keeps the most free unique amounts. Cards watched by an online phone come first,
+   * because a payment to an unwatched card is never seen.
+   */
+  async findLeastLoadedActiveCard(merchantId: string) {
+    const openCount = sql<number>`COUNT(${orders.id}) FILTER (WHERE ${orders.status} IN ('pending', 'cooling'))`;
     const rows = await this.drizzle.db
       .select({ card: cards, openCount })
       .from(cards)
@@ -115,7 +141,7 @@ export class OrdersRepository {
         and(eq(cards.merchantId, merchantId), eq(cards.status, 'active'), isNull(cards.deletedAt)),
       )
       .groupBy(cards.id)
-      .orderBy(desc(hasOnlineDevice), asc(openCount), sql`random()`)
+      .orderBy(desc(this.isWatchedByOnlinePhone()), asc(openCount), sql`random()`)
       .limit(1);
     return rows[0]?.card ?? null;
   }

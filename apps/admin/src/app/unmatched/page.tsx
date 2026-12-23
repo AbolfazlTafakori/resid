@@ -49,6 +49,7 @@ interface UnmatchedItem {
     amountRial?: number;
     bankCode?: string;
     cardLast4?: string;
+    accountNumber?: string;
     reference?: string;
     transactionKind?: string;
   } | null;
@@ -408,6 +409,10 @@ export default function UnmatchedPage() {
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">4 رقم کارت:</span>
                           <span dir="ltr" className="font-mono font-medium">{selected.parsed?.cardLast4 ?? '—'}</span>
+                        </div>
+                        <div className="flex justify-between">
+                          <span className="text-muted-foreground">شماره حساب:</span>
+                          <span dir="ltr" className="font-mono font-medium">{selected.parsed?.accountNumber ?? '—'}</span>
                         </div>
                         <div className="flex justify-between">
                           <span className="text-muted-foreground">پیگیری:</span>

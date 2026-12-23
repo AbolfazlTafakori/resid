@@ -25,6 +25,7 @@ const sampleCard = {
   bankCode: 'melli',
   cardNumberMasked: '6037-99**-****-1234',
   cardNumberEncrypted: null,
+  accountNumber: null,
   sheba: 'IR060170000000100324200001',
   ownerName: 'Test Shop',
   status: 'active' as const,

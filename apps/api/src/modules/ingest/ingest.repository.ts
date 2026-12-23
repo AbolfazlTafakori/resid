@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
-import { cardLast4Of } from './card-last4';
 import type { MatchedDeposit } from './duplicate-deposit';
 import type { ExplainableOrder } from './explain-unmatched';
+import type { MerchantCard } from './receiving-cards';
 import {
   alerts,
   cards,
@@ -94,11 +94,10 @@ export class IngestRepository {
     tx: DbTx,
     params: {
       merchantId: string;
-      cardId?: string | null;
+      cardIds: string[];
       totalAmountRial: bigint;
       /** Already clamped to the receipt time, so it is never in the future. */
       paymentTimeIso: string;
-      cardLast4?: string;
       /**
        * Grace window (minutes) subtracted from an order's reservation time. The matcher trusts
        * the device's SMS-receipt time (bank_ts); this grace absorbs clock skew and delivery delay.
@@ -109,50 +108,13 @@ export class IngestRepository {
     const graceMinutes = Number.isFinite(params.graceMinutes) ? Number(params.graceMinutes) : 5;
     const openStatus = inArray(orders.status, ['pending', 'cooling']);
     const reservedBeforePayment = sql`${params.paymentTimeIso}::timestamptz >= ${orders.reservedAt} - (${graceMinutes} * interval '1 minute')`;
-    if (params.cardLast4 && params.cardLast4.length === 4) {
-      const rows = await tx
-        .select({ order: orders, cardMasked: cards.cardNumberMasked })
-        .from(orders)
-        .innerJoin(cards, eq(orders.cardId, cards.id))
-        .where(
-          and(
-            eq(orders.merchantId, params.merchantId),
-            eq(orders.totalAmountRial, params.totalAmountRial),
-            openStatus,
-            isNull(cards.deletedAt),
-            reservedBeforePayment,
-          ),
-        )
-        .for('update', { of: orders });
-
-      const byLast4 = rows
-        .filter((r) => cardLast4Of(r.cardMasked) === params.cardLast4)
-        .map((r) => r.order);
-
-      if (byLast4.length > 0) {
-        return byLast4;
-      }
-
-      // The money went to another card of this merchant, so no order on a different card is paid by it.
-      if (await this.findCardIdByLast4(tx, params.merchantId, params.cardLast4)) {
-        return [];
-      }
-      if (params.cardId) {
-        // An unknown last4 is usually the payer's own card: fall back to the device-bound card.
-        return rows.filter((r) => r.order.cardId === params.cardId).map((r) => r.order);
-      }
-      return rows.map((r) => r.order);
-    }
-
     const conditions: SQL[] = [
       eq(orders.merchantId, params.merchantId),
       eq(orders.totalAmountRial, params.totalAmountRial),
+      inArray(orders.cardId, params.cardIds),
       openStatus,
       reservedBeforePayment,
     ];
-    if (params.cardId) {
-      conditions.push(eq(orders.cardId, params.cardId));
-    }
 
     return tx
       .select()
@@ -170,12 +132,19 @@ export class IngestRepository {
     await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${key}, 0))`);
   }
 
-  async findCardIdByLast4(tx: DbTx, merchantId: string, last4: string): Promise<string | null> {
-    const rows = await tx
-      .select({ id: cards.id, masked: cards.cardNumberMasked })
+  /** Inactive cards count too: money for an order made before a card was switched off still arrives. */
+  async findMerchantCards(tx: DbTx, merchantId: string): Promise<MerchantCard[]> {
+    return tx
+      .select({
+        id: cards.id,
+        bankCode: cards.bankCode,
+        cardNumberMasked: cards.cardNumberMasked,
+        accountNumber: cards.accountNumber,
+        sheba: cards.sheba,
+        status: cards.status,
+      })
       .from(cards)
       .where(and(eq(cards.merchantId, merchantId), isNull(cards.deletedAt)));
-    return rows.find((card) => cardLast4Of(card.masked) === last4)?.id ?? null;
   }
 
   async findMatchedDeposits(
@@ -214,27 +183,13 @@ export class IngestRepository {
   }
 
   /** Orders on one card that can explain why an amount found no open order to pay. */
-  async findCardIdsByBank(tx: DbTx, merchantId: string, bankCode: string): Promise<string[]> {
-    const rows = await tx
-      .select({ id: cards.id })
-      .from(cards)
-      .where(
-        and(
-          eq(cards.merchantId, merchantId),
-          eq(cards.bankCode, bankCode),
-          eq(cards.status, 'active'),
-          isNull(cards.deletedAt),
-        ),
-      );
-    return rows.map((row) => row.id);
-  }
-
   async findOrdersForExplanation(
     tx: DbTx,
-    params: { merchantId: string; cardId: string | null; amountRial: bigint; since: Date },
+    params: { merchantId: string; cardIds: string[]; amountRial: bigint; since: Date },
   ): Promise<ExplainableOrder[]> {
     const conditions: Array<SQL | undefined> = [
       eq(orders.merchantId, params.merchantId),
+      inArray(orders.cardId, params.cardIds),
       or(
         and(
           eq(orders.totalAmountRial, params.amountRial),
@@ -244,9 +199,6 @@ export class IngestRepository {
         and(eq(orders.status, 'pending'), eq(orders.baseAmountRial, params.amountRial)),
       ),
     ];
-    if (params.cardId) {
-      conditions.push(eq(orders.cardId, params.cardId));
-    }
     return tx.select().from(orders).where(and(...conditions));
   }
 
@@ -431,7 +383,7 @@ export class IngestRepository {
       matchStatus: 'matched' | 'unmatched' | 'ignored' | 'invalid' | 'reversed';
       parsed: ParsedInboundData | null;
       matchedOrderId: string | null;
-      cardId?: string;
+      cardId?: string | null;
       failureReason: string | null;
     },
   ) {
@@ -441,7 +393,7 @@ export class IngestRepository {
         matchStatus: params.matchStatus,
         parsed: params.parsed,
         matchedOrderId: params.matchedOrderId,
-        ...(params.cardId ? { cardId: params.cardId } : {}),
+        ...(params.cardId !== undefined ? { cardId: params.cardId } : {}),
         failureReason: params.failureReason,
         updatedAt: new Date(),
       })

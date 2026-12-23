@@ -32,6 +32,9 @@ export class CreateCardDto implements CreateCardInput {
   @ApiProperty({ example: 'IR060170000000100324200001' })
   sheba!: string;
 
+  @ApiPropertyOptional({ example: '1234567890', nullable: true, type: String })
+  account_number?: string | null;
+
   @ApiProperty({ example: 'فروشگاه نمونه' })
   owner_name!: string;
 
@@ -48,6 +51,9 @@ export class UpdateCardDto implements UpdateCardInput {
 
   @ApiPropertyOptional()
   sheba?: string;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  account_number?: string | null;
 
   @ApiPropertyOptional()
   owner_name?: string;

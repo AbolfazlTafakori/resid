@@ -14,6 +14,7 @@ import {
   type ParsedInboundData,
 } from '@resid/shared';
 import { isSafePattern } from 'redos-detector';
+import { readAccountNumber } from './account-number';
 import { classifyTransaction, isClawback } from './transaction-classifier';
 
 export const GENERIC_PATTERN_ID = '00000000-0000-4000-8000-000000000001';
@@ -339,6 +340,7 @@ function buildParsedResult(
   if (!amount.ok) return amount;
 
   const cardLast4 = extractCardLast4(fields, match.groups);
+  const accountNumber = readAccountNumber(input);
   const reference =
     fields.refGroup !== undefined ? match.groups[fields.refGroup]?.trim() : undefined;
 
@@ -350,6 +352,7 @@ function buildParsedResult(
       patternVersion: pattern.version,
       amountRial: amount.amountRial,
       ...(cardLast4 ? { cardLast4 } : {}),
+      ...(accountNumber ? { accountNumber } : {}),
       ...(reference ? { reference } : {}),
       rawAmountText: amount.rawAmountText,
       amountUnit: amount.amountUnit,
@@ -454,15 +457,23 @@ function matchPattern(pattern: BankPatternCandidate, normalizedBody: string): Pa
   return buildParsedResult(pattern, execRes.match, normalizedBody);
 }
 
+export type ReversalResult =
+  | {
+      ok: true;
+      amountRial: number;
+      cardLast4?: string;
+      accountNumber?: string;
+      bankCode: string;
+    }
+  | { ok: false };
+
 /**
  * Extracts the amount (and card last-4 when present) from a reversal/failure message by running
  * the bank patterns WITHOUT the credit/debit gate, so a "واریز ناموفق/برگشت مبلغ X" can be linked
  * back to the paid order it reverses. Returns ok:false when the body is not a reversal or no
  * pattern yields a trustworthy amount.
  */
-export function extractReversalDetails(
-  params: PatternQuery,
-): { ok: true; amountRial: number; cardLast4?: string; bankCode: string } | { ok: false } {
+export function extractReversalDetails(params: PatternQuery): ReversalResult {
   if (!isReversalMessage(params.body)) return { ok: false };
   const normalizedBody = normalizeBankText(params.body);
   const senderBankCodes = findOriginBankCodes(params);
@@ -477,6 +488,7 @@ export function extractReversalDetails(
         amountRial: built.parsed.amountRial,
         bankCode: attributeBank(built.parsed.bankCode, senderBankCodes),
         ...(built.parsed.cardLast4 ? { cardLast4: built.parsed.cardLast4 } : {}),
+        ...(built.parsed.accountNumber ? { accountNumber: built.parsed.accountNumber } : {}),
       };
     }
   }

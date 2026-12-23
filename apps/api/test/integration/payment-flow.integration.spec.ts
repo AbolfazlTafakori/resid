@@ -19,7 +19,7 @@ import { seedDatabase, type SeedOutput } from '@resid/db/seed';
 import { ERROR_CODES, MAX_ORDER_AMOUNT_RIAL } from '@resid/shared';
 import { hmacSha256Hex, sealSecret, timingSafeEqualHex } from '@resid/shared/server';
 import cookieParser from 'cookie-parser';
-import { and, count, eq, sql } from 'drizzle-orm';
+import { and, count, eq, like, sql } from 'drizzle-orm';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../../src/app.module';
 import { DrizzleService } from '../../src/common/db/drizzle.service';
@@ -1106,6 +1106,95 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     });
     expect(await ownDeposit.json()).toMatchObject({ match: true, order_id: own.order_id });
     await drizzle.db.update(cards).set({ status: 'inactive' }).where(eq(cards.id, maskanCard.id));
+  });
+
+  it('separates several accounts of one bank by the account number in the SMS', async () => {
+    const accounts = ['9800000015', '9800000023', '9800000031'];
+    const inserted = await drizzle.db
+      .insert(cards)
+      .values(
+        accounts.map((accountNumber, i) => ({
+          merchantId: seeded.merchantId,
+          bankCode: 'mellat',
+          cardNumberMasked: `6104-33**-****-900${i}`,
+          sheba: '',
+          accountNumber,
+          ownerName: `Mellat ${i}`,
+          status: 'active' as const,
+        })),
+      )
+      .returning();
+    const cardOf = (accountNumber: string) =>
+      inserted.find((card) => card.accountNumber === accountNumber)?.id ?? '';
+    const now = new Date();
+    const total = 3_400_120;
+    const opened = await drizzle.db
+      .insert(orders)
+      .values(
+        // The same amount is open on two accounts at once; only the account number tells them apart.
+        ['9800000015', '9800000023'].map((accountNumber) => ({
+          merchantId: seeded.merchantId,
+          cardId: cardOf(accountNumber),
+          merchantOrderRef: `ACCOUNT-${accountNumber}`,
+          baseAmountRial: 3_400_000n,
+          code: 120,
+          totalAmountRial: BigInt(total),
+          status: 'pending' as const,
+          reservedAt: now,
+          expiresAt: new Date(now.getTime() + 15 * 60_000),
+          cooldownUntil: new Date(now.getTime() + 45 * 60_000),
+          metadata: {},
+        })),
+      )
+      .returning();
+    const orderOf = (accountNumber: string) =>
+      opened.find((order) => order.cardId === cardOf(accountNumber))?.id;
+    const deposit = async (accountNumber: string, balance: string) =>
+      (
+        await deviceIngest({
+          source: 'sms',
+          sender: 'Bank Mellat',
+          package_name: null,
+          body: `حساب${accountNumber}\nواریز3,400,120\nمانده${balance}\n05/10/01-19:01`,
+          bank_ts: new Date().toISOString(),
+        })
+      ).json();
+
+    expect(await deposit('9800000031', '5,000,000')).toMatchObject({ match_status: 'unmatched' });
+    expect(await deposit('9811111111', '6,000,000')).toMatchObject({
+      match_status: 'unmatched',
+      failure_reason: 'UNKNOWN_ACCOUNT',
+    });
+    expect(await deposit('9800000023', '7,000,000')).toMatchObject({
+      match: true,
+      order_id: orderOf('9800000023'),
+    });
+    // The same amount on the other account is a second payment, not a repeat of the first one.
+    expect(await deposit('9800000015', '8,000,000')).toMatchObject({
+      match: true,
+      order_id: orderOf('9800000015'),
+    });
+
+    // The phone has relayed this bank's SMS, so new orders are spread over its cards too.
+    const used = new Set<string>();
+    for (let i = 0; i < 12; i++) {
+      const res = await merchantPost('/v1/orders', {
+        merchant_order_ref: `SPREAD-${i}`,
+        base_amount_rial: 4_000_000,
+      });
+      const { order_id } = (await res.json()) as { order_id: string };
+      const [row] = await drizzle.db.select().from(orders).where(eq(orders.id, order_id));
+      if (row) used.add(row.cardId);
+    }
+    for (const card of inserted) expect(used).toContain(card.id);
+    await drizzle.db
+      .update(orders)
+      .set({ status: 'cancelled' })
+      .where(like(orders.merchantOrderRef, 'SPREAD-%'));
+    await drizzle.db
+      .update(cards)
+      .set({ status: 'inactive' })
+      .where(and(eq(cards.merchantId, seeded.merchantId), eq(cards.bankCode, 'mellat')));
   });
 
   describe('wrong-order and missed-payment guards', () => {

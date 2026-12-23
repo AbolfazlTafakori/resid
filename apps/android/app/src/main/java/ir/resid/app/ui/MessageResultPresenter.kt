@@ -21,6 +21,7 @@ object MessageResultPresenter {
         "ORDER_CANCELLED" to "سفارش این مبلغ پیش‌تر لغو شده است",
         "POSSIBLE_DOUBLE_PAYMENT" to "احتمال پرداخت دوباره همین سفارش",
         "UNTRUSTED_SENDER" to "فرستنده یک شماره شخصی است، نه بانک",
+        "UNKNOWN_ACCOUNT" to "واریز به حسابی است که در کارت‌ها ثبت نشده",
         "MANUAL_REVIEW_KIND" to "این نوع واریز نیاز به بررسی دستی دارد",
         "MISSING_CREDIT_KEYWORD" to "نشانه‌ای از واریز در متن نیست",
         "PENDING_OR_BLOCKED_MESSAGE" to "مبلغ هنوز قطعی نشده یا مسدود است",

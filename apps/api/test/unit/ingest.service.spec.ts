@@ -60,7 +60,7 @@ function makeIngestService(overrides: {
   parseInbound?: BankPatternsService['parseInbound'];
   parseReversal?: BankPatternsService['parseReversal'];
   isRegisteredSender?: BankPatternsService['isRegisteredSender'];
-  findCardIdByLast4?: IngestRepository['findCardIdByLast4'];
+  findMerchantCards?: IngestRepository['findMerchantCards'];
   findMatchedDeposits?: IngestRepository['findMatchedDeposits'];
   findOrdersForExplanation?: IngestRepository['findOrdersForExplanation'];
 }) {
@@ -76,8 +76,7 @@ function makeIngestService(overrides: {
       }),
     findByDedupeHash: overrides.findByDedupeHash ?? vi.fn(),
     lockDepositKey: vi.fn().mockResolvedValue(undefined),
-    findCardIdByLast4: overrides.findCardIdByLast4 ?? vi.fn().mockResolvedValue(null),
-    findCardIdsByBank: vi.fn().mockResolvedValue([]),
+    findMerchantCards: overrides.findMerchantCards ?? vi.fn().mockResolvedValue([]),
     findMatchedDeposits: overrides.findMatchedDeposits ?? vi.fn().mockResolvedValue([]),
     findOrdersForExplanation: overrides.findOrdersForExplanation ?? vi.fn().mockResolvedValue([]),
     lockCandidateOrders: overrides.lockCandidateOrders ?? vi.fn().mockResolvedValue([]),
@@ -369,6 +368,16 @@ describe('IngestService Match Algorithm', () => {
       }),
       lockCandidateOrders,
       updateInboundStatus,
+      findMerchantCards: vi.fn().mockResolvedValue([
+        {
+          id: 'card-2-ending-7812',
+          bankCode: 'melli',
+          cardNumberMasked: '6037-99**-****-7812',
+          accountNumber: null,
+          sheba: '',
+          status: 'active',
+        },
+      ]),
     });
 
     const res = await service.ingestMessage(deviceCtx, {
@@ -381,8 +390,7 @@ describe('IngestService Match Algorithm', () => {
     expect(lockCandidateOrders).toHaveBeenCalledWith(
       expect.anything(),
       expect.objectContaining({
-        cardId: 'card-1',
-        cardLast4: '7812',
+        cardIds: ['card-2-ending-7812'],
       }),
     );
     expect(updateInboundStatus).toHaveBeenCalledWith(
