@@ -21,7 +21,7 @@ export class PaymentPagesService {
   ) {}
 
   async create(
-    merchant: MerchantAuthContext,
+    merchantId: string,
     input: {
       title: string;
       note?: string;
@@ -42,7 +42,7 @@ export class PaymentPagesService {
     }
     const row = await this.repo.create({
       publicId: generateBase62Token(16),
-      merchantId: merchant.merchantId,
+      merchantId,
       title: input.title.trim(),
       note: input.note?.trim() || null,
       minAmountRial: min,
@@ -54,13 +54,13 @@ export class PaymentPagesService {
     return this.toOwnerDto(row);
   }
 
-  async list(merchant: MerchantAuthContext) {
-    const rows = await this.repo.listForMerchant(merchant.merchantId);
+  async list(merchantId: string) {
+    const rows = await this.repo.listForMerchant(merchantId);
     return { items: rows.map((row) => this.toOwnerDto(row)) };
   }
 
-  async setActive(merchant: MerchantAuthContext, id: string, active: boolean) {
-    const row = await this.repo.findForMerchant(merchant.merchantId, id);
+  async setActive(merchantId: string, id: string, active: boolean) {
+    const row = await this.repo.findForMerchant(merchantId, id);
     if (!row) throw this.notFound();
     await this.repo.setActive(row.id, active);
     return this.toOwnerDto({ ...row, active });

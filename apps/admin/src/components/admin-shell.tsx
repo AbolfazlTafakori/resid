@@ -20,6 +20,7 @@ import {
   Menu,
   MessageSquare,
   Moon,
+  QrCode,
   Receipt,
   Regex,
   Search,
@@ -100,6 +101,7 @@ const NAV_GROUPS: Array<{ title: string; items: NavItem[] }> = [
       { href: '/dashboard', label: 'داشبورد', icon: LayoutDashboard },
       { href: '/orders', label: 'سفارش‌ها', icon: ShoppingBag },
       { href: '/payment-links', label: 'لینک‌های پرداخت', icon: Link2 },
+      { href: '/payment-pages', label: 'صفحه‌های پرداخت', icon: QrCode },
     ],
   },
   {

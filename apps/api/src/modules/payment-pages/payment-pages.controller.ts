@@ -1,5 +1,6 @@
 import {
   Body,
+  ForbiddenException,
   Controller,
   Get,
   HttpCode,
@@ -7,17 +8,24 @@ import {
   Param,
   ParseUUIDPipe,
   Post,
+  Query,
   Res,
   UseGuards,
 } from '@nestjs/common';
-import { ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
+import { ApiCookieAuth, ApiOperation, ApiSecurity, ApiTags } from '@nestjs/swagger';
 import type { Response } from 'express';
 import {
   ClientIp,
+  CurrentAdmin,
   CurrentMerchant,
   RequireScopes,
+  Roles,
 } from '../../common/decorators/auth.decorators';
+import { AdminJwtGuard } from '../../common/guards/admin-jwt.guard';
 import { MerchantHmacGuard } from '../../common/guards/merchant-hmac.guard';
+import { RolesGuard } from '../../common/guards/roles.guard';
+import { TenancyService } from '../../common/tenancy/tenancy.service';
+import type { AdminAuthContext } from '../../common/types/auth.types';
 import type { MerchantAuthContext } from '../../common/types/auth.types';
 import { PaymentLinksPublicService } from '../payment-links/payment-links-public.service';
 import { CreatePaymentPageDto, StartPaymentDto } from './payment-pages.dto';
@@ -37,7 +45,22 @@ export class PaymentPagesController {
   constructor(
     private readonly pages: PaymentPagesService,
     private readonly publicService: PaymentLinksPublicService,
+    private readonly tenancy: TenancyService,
   ) {}
+
+  /**
+   * Which shop an admin's action lands on. A payment page is a shop's own standing address, so it
+   * is made and withdrawn inside one shop rather than across every shop the person can see.
+   */
+  private async adminScope(admin: AdminAuthContext, requested?: string): Promise<string> {
+    const allowed = admin.memberships.map((m) => m.merchantId);
+    const scoped = await this.tenancy.resolveMerchantScope(requested, allowed);
+    const merchantId = scoped ?? allowed[0];
+    if (!merchantId) {
+      throw new ForbiddenException('This account belongs to no shop');
+    }
+    return merchantId;
+  }
 
   @Post('payment-pages')
   @HttpCode(HttpStatus.CREATED)
@@ -50,7 +73,7 @@ export class PaymentPagesController {
     @CurrentMerchant() merchant: MerchantAuthContext,
     @Body() body: CreatePaymentPageDto,
   ) {
-    return this.pages.create(merchant, body);
+    return this.pages.create(merchant.merchantId, body);
   }
 
   @Get('payment-pages')
@@ -60,7 +83,7 @@ export class PaymentPagesController {
   @ApiSecurity('merchant-hmac')
   @ApiOperation({ summary: 'List this shop\'s payment pages' })
   async list(@CurrentMerchant() merchant: MerchantAuthContext) {
-    return this.pages.list(merchant);
+    return this.pages.list(merchant.merchantId);
   }
 
   @Post('payment-pages/:id/disable')
@@ -73,7 +96,7 @@ export class PaymentPagesController {
     @CurrentMerchant() merchant: MerchantAuthContext,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.pages.setActive(merchant, id, false);
+    return this.pages.setActive(merchant.merchantId, id, false);
   }
 
   @Post('payment-pages/:id/enable')
@@ -86,7 +109,62 @@ export class PaymentPagesController {
     @CurrentMerchant() merchant: MerchantAuthContext,
     @Param('id', ParseUUIDPipe) id: string,
   ) {
-    return this.pages.setActive(merchant, id, true);
+    return this.pages.setActive(merchant.merchantId, id, true);
+  }
+
+  @Get('admin/payment-pages')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin', 'support')
+  @ApiTags('admin/payment-pages')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'The payment pages of the shops this account belongs to' })
+  async listAdmin(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Query('merchant_id') merchantId?: string,
+  ) {
+    return this.pages.list(await this.adminScope(admin, merchantId));
+  }
+
+  @Post('admin/payment-pages')
+  @HttpCode(HttpStatus.CREATED)
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiTags('admin/payment-pages')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'Open a standing payment page for a shop' })
+  async createAdmin(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Body() body: CreatePaymentPageDto & { merchant_id?: string },
+  ) {
+    return this.pages.create(await this.adminScope(admin, body.merchant_id), body);
+  }
+
+  @Post('admin/payment-pages/:id/disable')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiTags('admin/payment-pages')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'Stop accepting payments on a page' })
+  async disableAdmin(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('merchant_id') merchantId?: string,
+  ) {
+    return this.pages.setActive(await this.adminScope(admin, merchantId), id, false);
+  }
+
+  @Post('admin/payment-pages/:id/enable')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  @ApiTags('admin/payment-pages')
+  @ApiCookieAuth('resid_access_token')
+  @ApiOperation({ summary: 'Accept payments on a page again' })
+  async enableAdmin(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('id', ParseUUIDPipe) id: string,
+    @Query('merchant_id') merchantId?: string,
+  ) {
+    return this.pages.setActive(await this.adminScope(admin, merchantId), id, true);
   }
 
   @Get('public/payment-pages/:id')
