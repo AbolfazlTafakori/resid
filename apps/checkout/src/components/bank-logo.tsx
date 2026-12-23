@@ -41,43 +41,31 @@ export function getBankCardTheme(bankCode: string, fallbackAccent = '#059669'): 
   );
 }
 
-export function BankLogo({ bankCode, size = 34 }: { bankCode: string; size?: number }) {
-  const theme = getBankCardTheme(bankCode);
-  const accent = theme.accentHex;
-
+/** One-colour mark, printed straight on the card. */
+export function BankMark({ bankCode, className }: { bankCode: string; className?: string }) {
   return (
     <svg
-      width={size}
-      height={size}
-      viewBox="0 0 40 40"
+      viewBox="6 6 28 28"
       fill="none"
+      stroke="currentColor"
+      strokeWidth="2.2"
+      strokeLinecap="round"
+      strokeLinejoin="round"
       aria-hidden="true"
-      className="shrink-0"
+      className={className}
     >
-      <defs>
-        <linearGradient id={`bg-${bankCode}`} x1="0" y1="0" x2="40" y2="40" gradientUnits="userSpaceOnUse">
-          <stop offset="0%" stopColor="#FFFFFF" />
-          <stop offset="100%" stopColor="#F1F5F9" />
-        </linearGradient>
-      </defs>
-      <rect width="40" height="40" rx="11" fill={`url(#bg-${bankCode})`} />
-      <rect x="0.75" y="0.75" width="38.5" height="38.5" rx="10.25" stroke={accent} strokeOpacity="0.28" strokeWidth="1.5" />
       {bankCode === 'blubank' ? (
         <>
-          <path d="M13 13.5C16.5 10.5 23.5 10.5 27 13.5C29.5 15.8 29.5 20.5 25.5 22.8C27.8 24.4 27 28 23.2 29.2C19.2 30.4 14 29 12.5 26" stroke={accent} strokeWidth="2.6" strokeLinecap="round" />
-          <circle cx="19.5" cy="20" r="3" fill={accent} />
+          <path d="M13 13.5C16.5 10.5 23.5 10.5 27 13.5C29.5 15.8 29.5 20.5 25.5 22.8C27.8 24.4 27 28 23.2 29.2C19.2 30.4 14 29 12.5 26" />
+          <circle cx="19.5" cy="20" r="3" fill="currentColor" stroke="none" />
         </>
       ) : bankCode === 'mellat' || bankCode === 'parsian' ? (
         <>
-          <path d="M20 8L30 18L20 31L10 18L20 8Z" fill={accent} fillOpacity="0.14" stroke={accent} strokeWidth="2" strokeLinejoin="round" />
-          <circle cx="20" cy="18.5" r="3.5" fill={accent} />
+          <path d="M20 8L31 20L20 32L9 20L20 8Z" />
+          <path d="M20 14.5L25 20L20 25.5L15 20L20 14.5Z" fill="currentColor" stroke="none" />
         </>
       ) : (
-        <>
-          <path d="M9.5 16L20 9.5L30.5 16" stroke={accent} strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round" />
-          <path d="M13.5 18.5V27.5M20 18.5V27.5M26.5 18.5V27.5" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
-          <path d="M10.5 30H29.5" stroke={accent} strokeWidth="2.2" strokeLinecap="round" />
-        </>
+        <path d="M9.5 16L20 9.5L30.5 16M13.5 18.5V27M20 18.5V27M26.5 18.5V27M10 30.5H30" />
       )}
     </svg>
   );

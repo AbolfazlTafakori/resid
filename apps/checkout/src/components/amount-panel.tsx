@@ -23,9 +23,9 @@ function ExactAmountWarning({ strings }: { strings: CheckoutStrings }) {
     >
       <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-warning" aria-hidden="true" />
       <div className="space-y-1">
-        <p className="font-bold">{strings.exactAmountWarning}</p>
-        <p>{strings.unitWarning}</p>
-        <p className="font-bold text-destructive">{strings.wrongAmountWarning}</p>
+        <p className="text-[13px] font-bold">{strings.exactAmountTitle}</p>
+        <p className="text-muted-foreground">{strings.exactAmountBody}</p>
+        <p className="font-semibold">{strings.wrongAmountWarning}</p>
       </div>
     </div>
   );

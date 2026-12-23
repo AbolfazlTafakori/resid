@@ -310,7 +310,7 @@ describe('Phase 5 Integration Layer (Payment Links, Outbox, Webhooks, Poll, Simu
     const pubJson1 = (await pubRes1.json()) as PublicPaymentLink & Record<string, unknown>;
     expect(pubJson1.id).toBe(createdLink.id);
     expect(pubJson1.total_amount_rial).toBe(createdLink.total_amount_rial);
-    expect(pubJson1.card_holder_name).toBeNull();
+    expect(pubJson1.card_holder_name).toBeTruthy();
     expect(pubJson1.is_card_masked).toBe(false);
     expect(pubJson1.viewed_at).toBeTruthy();
     expect(pubJson1.order_id).toBeUndefined();
@@ -331,13 +331,13 @@ describe('Phase 5 Integration Layer (Payment Links, Outbox, Webhooks, Poll, Simu
     const settingsRes = await fetch(`${apiUrl}/v1/admin/merchants/${seeded.merchantId}/settings`, {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` },
-      body: JSON.stringify({ exposeCardHolder: true }),
+      body: JSON.stringify({ exposeCardHolder: false }),
     });
     expect(settingsRes.status).toBe(200);
 
     const pubRes2 = await fetch(`${apiUrl}/v1/public/payment-links/${createdLink.id}`);
     const pubJson2 = (await pubRes2.json()) as PublicPaymentLink;
-    expect(pubJson2.card_holder_name).toBeTruthy();
+    expect(pubJson2.card_holder_name).toBeNull();
 
     // Long-poll returns 204 when nothing changes
     const pollTimeoutRes = await fetch(`${apiUrl}/v1/public/payment-links/${createdLink.id}/poll?wait_ms=250`);

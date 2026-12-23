@@ -202,6 +202,7 @@ describe('Phase 5 Payment Links & Outbox Webhooks (Unit)', () => {
     const closedRes = await svc.getPublicLink('K9vP2mNxQ8rT4wYb7cJd3fGh');
     expect(closedRes.card_number).toBe('6037-99**-****-1234');
     expect(closedRes.is_card_masked).toBe(true);
+    expect(closedRes.card_holder_name).toBeNull();
 
     const lookups = vi.mocked(repo.findPublicJoinByPublicId).mock.calls.length;
     for (const malformed of ['\u0000', "x'--", 'a'.repeat(65), '']) {

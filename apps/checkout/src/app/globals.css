@@ -70,19 +70,6 @@
     );
 }
 
-.card-guilloche-pattern {
-  background-image:
-    radial-gradient(circle at 1px 1px, rgba(255, 255, 255, 0.085) 1px, transparent 0),
-    repeating-linear-gradient(
-      -35deg,
-      rgba(255, 255, 255, 0.025) 0px,
-      rgba(255, 255, 255, 0.025) 1px,
-      transparent 1px,
-      transparent 11px
-    );
-  background-size: 14px 14px, 100% 100%;
-}
-
 @keyframes scaleCheckIn {
   0% {
     opacity: 0;

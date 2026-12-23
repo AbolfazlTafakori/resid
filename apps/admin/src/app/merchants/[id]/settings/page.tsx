@@ -62,7 +62,7 @@ export default function MerchantSettingsPage() {
   const [ttlMin, setTtlMin] = React.useState('15');
   const [cooldownMin, setCooldownMin] = React.useState('45');
   const [packagesText, setPackagesText] = React.useState('');
-  const [exposeHolder, setExposeHolder] = React.useState(false);
+  const [exposeHolder, setExposeHolder] = React.useState(true);
   const [exposeNumber, setExposeNumber] = React.useState(true);
   const [hidePoweredBy, setHidePoweredBy] = React.useState(false);
   const [supportTelegram, setSupportTelegram] = React.useState('');
@@ -80,7 +80,7 @@ export default function MerchantSettingsPage() {
     setTtlMin(String(d.settings.orderTtlMinutes ?? 15));
     setCooldownMin(String(d.settings.cooldownMinutes ?? 45));
     setPackagesText((d.settings.allowedNotificationPackages ?? []).join('\n'));
-    setExposeHolder(Boolean(d.settings.exposeCardHolder));
+    setExposeHolder(d.settings.exposeCardHolder !== false);
     setExposeNumber(d.settings.exposeCardNumber !== false);
     setHidePoweredBy(Boolean(d.settings.hidePoweredBy));
     setSupportTelegram(d.settings.supportTelegram ?? '');

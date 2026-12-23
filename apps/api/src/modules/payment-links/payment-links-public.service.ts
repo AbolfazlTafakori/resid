@@ -84,7 +84,8 @@ export class PaymentLinksPublicService {
     return {
       cardNumber,
       isMasked,
-      cardHolderName: settings.exposeCardHolder === true ? joined.ownerName : null,
+      // Bank apps show the holder before a transfer, so payers need the name to compare with.
+      cardHolderName: isPayable && settings.exposeCardHolder !== false ? joined.ownerName : null,
     };
   }
 

@@ -13,8 +13,8 @@ export interface CheckoutStrings {
   payableLabel: string;
   orderAmountLabel: string;
   codeIncludedHint: string;
-  exactAmountWarning: string;
-  unitWarning: string;
+  exactAmountTitle: string;
+  exactAmountBody: string;
   wrongAmountWarning: string;
   previewNotice: string;
   qrButton: string;
@@ -73,7 +73,7 @@ const FA_STRINGS: CheckoutStrings = {
   rialUnit: 'ریال',
   uniqueCodeLabel: 'کد یکتا',
   destCardLabel: 'شماره کارت مقصد',
-  holderLabel: 'به نام:',
+  holderLabel: 'صاحب کارت',
   copyCard: 'کپی شماره کارت',
   copiedCard: 'کپی شد',
   copyAmount: 'کپی مبلغ',
@@ -81,10 +81,10 @@ const FA_STRINGS: CheckoutStrings = {
   payableLabel: 'مبلغ قابل پرداخت',
   orderAmountLabel: 'مبلغ سفارش',
   codeIncludedHint: 'کد یکتا بخشی از مبلغ قابل پرداخت است و باید همراه آن واریز شود.',
-  exactAmountWarning: 'دقیقاً همین مبلغ را واریز کنید؛ حتی یک ریال کمتر، بیشتر یا رندشده نباشد.',
-  unitWarning:
-    'مبلغ این صفحه به ریال است. پیش از انتقال ببینید برنامه بانک شما مبلغ را به ریال می‌گیرد یا تومان.',
-  wrongAmountWarning: 'واریز با مبلغ اشتباه قابل پیگیری نیست.',
+  exactAmountTitle: 'مبلغ را دقیقاً برابر رقم زیر واریز کنید',
+  exactAmountBody:
+    'پرداخت شما با همین مبلغ شناسایی می‌شود. مبلغ به ریال است؛ هنگام انتقال، به ریال یا تومان بودن واحد پول در برنامه بانک خود توجه کنید.',
+  wrongAmountWarning: 'واریز با مبلغ متفاوت قابل پیگیری نخواهد بود.',
   previewNotice: 'پیش‌نمایش است؛ این صفحه پرداخت یا رسید واقعی نیست.',
   qrButton: 'نسخه QR',
   openBank: 'باز کردن بانک',
@@ -155,7 +155,7 @@ const EN_STRINGS: CheckoutStrings = {
   rialUnit: 'Rial',
   uniqueCodeLabel: 'Unique code',
   destCardLabel: 'Destination card number',
-  holderLabel: 'Account holder:',
+  holderLabel: 'Card holder',
   copyCard: 'Copy Card',
   copiedCard: 'Copied',
   copyAmount: 'Copy amount',
@@ -163,10 +163,10 @@ const EN_STRINGS: CheckoutStrings = {
   payableLabel: 'Amount to pay',
   orderAmountLabel: 'Order amount',
   codeIncludedHint: 'The unique code is part of the amount to pay; transfer it too.',
-  exactAmountWarning: 'Transfer exactly this amount: not one Rial more or less, and never rounded.',
-  unitWarning:
-    'The amount on this page is in Rial. Before you transfer, check whether your bank app expects Rial or Toman.',
-  wrongAmountWarning: 'A transfer with a wrong amount cannot be traced.',
+  exactAmountTitle: 'Transfer the exact amount below',
+  exactAmountBody:
+    'Your payment is identified by this amount. It is in Rial; check whether your bank app uses Rial or Toman when you transfer.',
+  wrongAmountWarning: 'A transfer with a different amount cannot be traced.',
   previewNotice: 'Preview only: this is not a real payment page or receipt.',
   qrButton: 'QR Code',
   openBank: 'Open Bank',

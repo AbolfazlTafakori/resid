@@ -62,7 +62,7 @@ export default function MerchantSettingsSelfPage() {
   const [ttlMin, setTtlMin] = React.useState('15');
   const [cooldownMin, setCooldownMin] = React.useState('45');
   const [exposeNumber, setExposeNumber] = React.useState(true);
-  const [exposeHolder, setExposeHolder] = React.useState(false);
+  const [exposeHolder, setExposeHolder] = React.useState(true);
   const [rotateOpen, setRotateOpen] = React.useState(false);
   const [rotatedSecret, setRotatedSecret] = React.useState<string | null>(null);
 
@@ -89,7 +89,7 @@ export default function MerchantSettingsSelfPage() {
     setTtlMin(String(d.settings.orderTtlMinutes ?? 15));
     setCooldownMin(String(d.settings.cooldownMinutes ?? 45));
     setExposeNumber(d.settings.exposeCardNumber !== false);
-    setExposeHolder(Boolean(d.settings.exposeCardHolder));
+    setExposeHolder(d.settings.exposeCardHolder !== false);
   }, [settingsQuery.data]);
 
   const saveMutation = useMutation({

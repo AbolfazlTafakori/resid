@@ -16,7 +16,7 @@ import dynamic from 'next/dynamic';
 import Link from 'next/link';
 import * as React from 'react';
 import { AmountPanel } from '@/components/amount-panel';
-import { BankLogo, getBankCardTheme } from '@/components/bank-logo';
+import { BankCard } from '@/components/bank-card';
 import { SupportLinks } from '@/components/support-links';
 import {
   ExpiredTerminalCard,
@@ -26,8 +26,8 @@ import {
   ReversedCard,
 } from '@/components/terminal-views';
 import { buildBrandCssVariables, normalizeBrand } from '@/lib/brand-theme';
-import { formatCardGroups, formatCountdownMmSs, toLatinClipboardDigits } from '@/lib/format';
-import { type CheckoutLocale, getCheckoutStrings, type CheckoutStrings } from '@/lib/i18n';
+import { formatCountdownMmSs, toLatinClipboardDigits } from '@/lib/format';
+import { type CheckoutLocale, getCheckoutStrings } from '@/lib/i18n';
 import { usePaymentStatus } from '@/lib/use-payment-status';
 
 const BankLauncherSheet = dynamic(
@@ -167,176 +167,6 @@ function MerchantIdentityHeader({
   );
 }
 
-function RealPhysicalBankCard({
-  link,
-  locale,
-  strings,
-  copiedCard,
-  onCopyCard,
-}: {
-  link: PublicPaymentLink;
-  locale: CheckoutLocale;
-  strings: CheckoutStrings;
-  copiedCard: boolean;
-  onCopyCard: () => void;
-}) {
-  const cardTheme = getBankCardTheme(link.bank_code, link.brand.accent);
-  const recipientName = link.card_holder_name?.trim() || link.merchant_name;
-  const holderCaption = link.card_holder_name?.trim()
-    ? strings.holderLabel.replace(':', '')
-    : locale === 'fa'
-      ? 'پذیرنده / حساب مقصد'
-      : 'Merchant Recipient';
-
-  return (
-    <div
-      role="button"
-      tabIndex={0}
-      aria-label={strings.copyCard}
-      onClick={onCopyCard}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          e.preventDefault();
-          onCopyCard();
-        }
-      }}
-      className="card-guilloche-pattern group relative flex min-h-[214px] cursor-pointer flex-col justify-between overflow-hidden rounded-2xl p-5 text-white ring-1 ring-inset ring-white/20 transition-transform duration-150 hover:-translate-y-0.5 active:scale-[0.99] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-      style={{
-        background: `linear-gradient(135deg, ${cardTheme.from} 0%, ${cardTheme.via} 55%, ${cardTheme.to} 100%)`,
-        boxShadow: '0 20px 44px -16px rgba(2, 6, 23, 0.55)',
-      }}
-    >
-      {/* Ambient card sheen */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -start-14 -top-16 h-44 w-44 rounded-full bg-white/15 blur-2xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute -bottom-16 -end-12 h-40 w-40 rounded-full bg-white/10 blur-2xl"
-      />
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/40 to-transparent"
-      />
-
-      {/* Row 1: Bank emblem + name | Contactless & Shetab mark */}
-      <div className="relative flex items-center justify-between gap-2">
-        <div className="flex min-w-0 items-center gap-2.5">
-          <BankLogo bankCode={link.bank_code} size={36} />
-          <div className="min-w-0">
-            <p className="truncate text-sm font-bold tracking-tight text-white">
-              {link.bank_name_fa}
-            </p>
-            <p className="text-[10px] font-medium text-white/75">
-              {locale === 'fa' ? 'کارت بانکی عضو شتاب' : 'SHETAB Banking Network'}
-            </p>
-          </div>
-        </div>
-
-        <div className="flex shrink-0 items-center gap-2">
-          <svg
-            width="18"
-            height="18"
-            viewBox="0 0 24 24"
-            fill="none"
-            aria-hidden="true"
-            className="text-white/75"
-          >
-            <path
-              d="M8.5 16.5C10.2 14.3 10.2 9.7 8.5 7.5M12 18.5C14.7 15.1 14.7 8.9 12 5.5M15.5 20.5C19.2 15.9 19.2 8.1 15.5 3.5"
-              stroke="currentColor"
-              strokeWidth="1.8"
-              strokeLinecap="round"
-            />
-          </svg>
-          <span className="rounded-md border border-white/20 bg-white/10 px-2 py-0.5 font-mono text-[10px] font-bold tracking-widest text-white/95 backdrop-blur-sm">
-            SHETAB
-          </span>
-        </div>
-      </div>
-
-      {/* Row 2: Metallic EMV Chip + Tap to copy indicator */}
-      <div className="relative my-3 flex items-center justify-between gap-2">
-        <svg
-          width="42"
-          height="30"
-          viewBox="0 0 44 32"
-          fill="none"
-          aria-hidden="true"
-          className="shrink-0 drop-shadow-sm"
-        >
-          <defs>
-            <linearGradient id="emvGold" x1="0" y1="0" x2="44" y2="32" gradientUnits="userSpaceOnUse">
-              <stop offset="0%" stopColor="#FEF08A" />
-              <stop offset="50%" stopColor="#F59E0B" />
-              <stop offset="100%" stopColor="#B45309" />
-            </linearGradient>
-          </defs>
-          <rect
-            x="0.75"
-            y="0.75"
-            width="42.5"
-            height="30.5"
-            rx="5.5"
-            fill="url(#emvGold)"
-            fillOpacity="0.88"
-            stroke="#FEF3C7"
-            strokeOpacity="0.8"
-            strokeWidth="1.2"
-          />
-          <path
-            d="M15 1V31M29 1V31M1 11H15M1 21H15M29 11H43M29 21H43M15 16H29"
-            stroke="#78350F"
-            strokeOpacity="0.55"
-            strokeWidth="1.15"
-          />
-        </svg>
-
-        <span className="inline-flex items-center gap-1.5 rounded-full border border-white/20 bg-black/25 px-3 py-1 text-[11px] font-semibold text-white/95 backdrop-blur-md transition group-hover:bg-black/40">
-          {copiedCard ? (
-            <>
-              <Check className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
-              <span>{strings.copiedCard}</span>
-            </>
-          ) : (
-            <>
-              <Copy className="h-3.5 w-3.5 text-white/80" aria-hidden="true" />
-              <span>{strings.copyCard}</span>
-            </>
-          )}
-        </span>
-      </div>
-
-      {/* Row 3: Embossed 16-digit Latin Card Number */}
-      <div className="relative">
-        <p
-          dir="ltr"
-          className="select-all whitespace-nowrap text-center font-mono text-[16px] font-bold tracking-[0.1em] text-white tabular-nums drop-shadow-[0_1px_2px_rgba(0,0,0,0.45)] min-[375px]:text-[18px] min-[375px]:tracking-[0.12em] sm:text-[21px] sm:tracking-[0.14em]"
-        >
-          {formatCardGroups(link.card_number, locale)}
-        </p>
-        {link.is_card_masked && (
-          <p className="mt-1 text-center text-[10px] text-white/80">{strings.maskedCardHint}</p>
-        )}
-      </div>
-
-      {/* Row 4: Prominent Cardholder / Recipient Name Footer */}
-      <div className="relative mt-3 flex items-end justify-between gap-3 border-t border-white/15 pt-2.5">
-        <div className="min-w-0">
-          <p className="text-[10px] font-medium text-white/70">{holderCaption}</p>
-          <p className="truncate text-[13px] font-bold tracking-tight text-white">
-            {recipientName}
-          </p>
-        </div>
-        <span className="shrink-0 rounded-md bg-white/12 px-2 py-0.5 text-[10px] font-semibold text-white/90">
-          {locale === 'fa' ? 'کارت مقصد' : 'Destination'}
-        </span>
-      </div>
-    </div>
-  );
-}
-
 export function CheckoutView({
   initialLink,
   initialSecondsLeft,
@@ -434,7 +264,7 @@ export function CheckoutView({
   const progressPct = Math.max(2, Math.min(100, Math.round((secondsLeft / Math.max(1, totalSeconds)) * 100)));
   const altLocaleHref = locale === 'fa' ? `/p/${link.id}?lang=en` : `/p/${link.id}`;
   const showFooter = brand.show_powered_by && !link.hide_powered_by;
-  const recipientName = link.card_holder_name?.trim() || link.merchant_name;
+  const holderName = link.card_holder_name?.trim();
 
   return (
     <div style={rootWrapperStyle} className="bg-checkout-ambient min-h-screen w-full">
@@ -472,7 +302,7 @@ export function CheckoutView({
           </div>
 
           <div className="grid md:grid-cols-12 md:divide-x md:divide-x-reverse md:divide-border/75">
-            {/* Primary Column: Real Physical Bank Card & Quick Guide */}
+            {/* Primary Column: Bank Card & Quick Guide */}
             <div className="p-5 sm:p-6 md:col-span-7">
               <div className="mb-3 flex items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-muted-foreground">
@@ -489,12 +319,12 @@ export function CheckoutView({
                 </span>
               </div>
 
-              <RealPhysicalBankCard
+              <BankCard
                 link={link}
                 locale={locale}
                 strings={strings}
-                copiedCard={copiedCard}
-                onCopyCard={() => void copyCardToClipboard()}
+                copied={copiedCard}
+                onCopy={() => void copyCardToClipboard()}
               />
 
               {brand.instructions_text && (
@@ -535,13 +365,13 @@ export function CheckoutView({
                 {/* Desktop Timer & Order Ref Bar */}
                 <div className="hidden items-center justify-between gap-2 pb-4 md:flex">
                   <span
-                    className="inline-flex items-center rounded-lg bg-muted/60 px-2.5 py-1 font-mono text-[11px] font-semibold text-foreground/80"
+                    className="min-w-0 truncate rounded-lg bg-muted/60 px-2.5 py-1 font-mono text-[11px] font-semibold text-foreground/80"
                     dir="ltr"
                   >
                     #{link.order_ref}
                   </span>
                   <span
-                    className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tabular-nums ${countdownBadgeClass}`}
+                    className={`inline-flex shrink-0 items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-bold tabular-nums ${countdownBadgeClass}`}
                     aria-live="polite"
                   >
                     <Clock className="h-3.5 w-3.5" aria-hidden="true" />
@@ -551,14 +381,12 @@ export function CheckoutView({
 
                 <AmountPanel link={link} strings={strings} />
 
-                <div className="border-y border-border/70 text-xs">
-                  <div className="flex items-center justify-between gap-2 py-2.5">
-                    <span className="text-muted-foreground">
-                      {strings.holderLabel.replace(':', '')}
-                    </span>
-                    <span className="truncate font-semibold text-foreground">{recipientName}</span>
+                {holderName && (
+                  <div className="flex items-center justify-between gap-2 border-y border-border/70 py-2.5 text-xs">
+                    <span className="shrink-0 text-muted-foreground">{strings.holderLabel}</span>
+                    <span className="truncate font-semibold text-foreground">{holderName}</span>
                   </div>
-                </div>
+                )}
               </div>
 
               {/* Clean Focused Action Stack */}

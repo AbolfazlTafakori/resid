@@ -17,6 +17,11 @@ export function formatCardGroups(rawCard: string, _locale?: CheckoutLocale): str
     : latin;
 }
 
+/** Four groups to print on the card; also takes the masked form `6037-99**-****-1234`. */
+export function splitCardGroups(rawCard: string): string[] {
+  return toAsciiDigits(rawCard).replace(/[\s-]+/g, '').match(/.{1,4}/g) ?? [];
+}
+
 export function toLatinClipboardDigits(raw: string | number): string {
   return toAsciiDigits(String(raw)).replace(/[^\d]/g, '');
 }

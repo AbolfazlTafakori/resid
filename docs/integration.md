@@ -232,7 +232,7 @@ See also the Persian merchant onboarding guide: [`docs/merchant-guide.md`](./mer
 ## 7. FAQ: Card Holder Names in Iranian Bank SMS & Checkout
 
 - **Why do some bank SMS messages omit sender/receiver names?** Several Iranian bank gateways truncate sender PII or card-holder names inside Shaparak/SMS templates (`واریز به کارت *۱۲۳۴ مبلغ ...`), leaving only amount and last-4 digits. Resid never relies on card-holder string matching — matching uses deterministic `(merchant_id, card_id, total_amount_rial, time_window)` plus card last-4 disambiguation.
-- **Checkout card-holder privacy (`exposeCardHolder`)**: By default, `GET /v1/public/payment-links/:id` sets `card_holder_name: null` so card-owner PII is hidden on public URLs unless the merchant explicitly enables **"نمایش نام دارنده کارت در صفحه پرداخت"** in Admin -> Merchant Settings.
+- **Card holder on the checkout page (`exposeCardHolder`)**: `GET /v1/public/payment-links/:id` returns `card_holder_name` while the link is pending, so payers can compare it with the name their bank app shows. A merchant can turn it off with **"نمایش نام دارنده کارت"** in Settings; it is `null` then, and always once the link is closed.
 
 ---
 
