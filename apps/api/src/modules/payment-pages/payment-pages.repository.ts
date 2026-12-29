@@ -16,6 +16,8 @@ export interface PaymentPageRow {
   ttlSeconds: number;
   callbackUrl: string | null;
   active: boolean;
+  cryptoApprovedBy: string | null;
+  cryptoApprovedAt: Date | null;
   createdAt: Date;
 }
 
@@ -91,7 +93,11 @@ export class PaymentPagesRepository {
   async setActive(id: string, active: boolean): Promise<void> {
     await this.db
       .update(paymentPages)
-      .set({ active, updatedAt: new Date() })
+      .set({
+        active,
+        updatedAt: new Date(),
+        ...(!active ? { cryptoApprovedBy: null, cryptoApprovedAt: null } : {}),
+      })
       .where(eq(paymentPages.id, id));
   }
 

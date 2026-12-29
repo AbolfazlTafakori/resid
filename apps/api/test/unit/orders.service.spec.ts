@@ -78,6 +78,7 @@ describe('OrdersService Reserve Algorithm', () => {
     const tryInsertReservation = vi.fn<TryInsertFn>(async (params) => ({
       id: '44444444-4444-4444-4444-444444444444',
       merchantId: params.merchantId,
+      cryptoDepositId: null,
       cardId: params.cardId,
       merchantOrderRef: params.merchantOrderRef,
       baseAmountRial: params.baseAmountRial,
@@ -127,6 +128,7 @@ describe('OrdersService Reserve Algorithm', () => {
       return {
         id: '55555555-5555-5555-5555-555555555555',
         merchantId: params.merchantId,
+        cryptoDepositId: null,
         cardId: params.cardId,
         merchantOrderRef: params.merchantOrderRef,
         baseAmountRial: params.baseAmountRial,
@@ -248,6 +250,7 @@ describe('OrdersService Reserve Algorithm', () => {
         return {
           id: `order-${takenTotals.size}`,
           merchantId: params.merchantId,
+          cryptoDepositId: null,
           cardId: params.cardId,
           merchantOrderRef: params.merchantOrderRef,
           baseAmountRial: params.baseAmountRial,

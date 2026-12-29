@@ -36,7 +36,12 @@ it('creates and lists the same public checkout URL on a custom domain', async ()
 it('checks the role of the resolved merchant for each write and permits support reads', async () => {
   const pages = { create: vi.fn(), list: vi.fn(), setActive: vi.fn() };
   const tenancy = { resolveMerchantScope: async (id?: string) => id };
-  const controller = new PaymentPagesController(pages as never, {} as never, tenancy as never);
+  const controller = new PaymentPagesController(
+    pages as never,
+    {} as never,
+    tenancy as never,
+    {} as never,
+  );
   const admin: AdminAuthContext = {
     userId: 'user',
     email: 'user@example.org',
@@ -102,4 +107,39 @@ it('does not reserve funds for invalid amounts, closed pages or unavailable shop
   await expect(service.startPayment('id', 150)).rejects.toMatchObject({ status: 404 });
   await expect(service.publicView('id')).rejects.toMatchObject({ status: 404 });
   expect(links.createLink).not.toHaveBeenCalled();
+});
+
+it('requires both panel ownership and ownership of the exact shop for crypto changes', async () => {
+  const crypto = { authorizePage: vi.fn(), saveWallet: vi.fn(), saveSettings: vi.fn() };
+  const controller = new PaymentPagesController(
+    {} as never,
+    {} as never,
+    { resolveMerchantScope: async (id: string) => id } as never,
+    crypto as never,
+  );
+  const owner: AdminAuthContext = {
+    role: 'owner',
+    userId: 'owner',
+    email: 'o@example.test',
+    memberships: [
+      { role: 'owner', merchantId: 'own' },
+      { role: 'admin', merchantId: 'another' },
+      { role: 'owner', merchantId: 'closed', merchantStatus: 'suspended' },
+    ],
+  };
+  for (const [admin, shop] of [
+    [owner, 'another'],
+    [owner, 'closed'],
+    [owner, ''],
+    [{ ...owner, role: 'merchant' }, 'own'],
+  ] as const) {
+    await expect(
+      controller.authorizePage(admin, 'page', shop, { enabled: true }),
+    ).rejects.toMatchObject({ status: 403 });
+    await expect(controller.saveWallet(admin, shop, {})).rejects.toMatchObject({ status: 403 });
+    await expect(controller.saveSources(admin, shop, {})).rejects.toMatchObject({ status: 403 });
+  }
+  expect(crypto.authorizePage).not.toHaveBeenCalled();
+  await controller.authorizePage(owner, 'page', 'own', { enabled: true });
+  expect(crypto.authorizePage).toHaveBeenCalledWith('own', 'owner', 'page', { enabled: true });
 });

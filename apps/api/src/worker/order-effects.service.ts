@@ -15,6 +15,11 @@ export class OrderEffectsService {
     await this.queue.enqueueOrderExpiry(orderId, delayMs).catch(() => undefined);
   }
 
+  async enqueueCryptoWebhooks(ids:readonly string[],legacyId?:string) {
+    for(const id of ids) await this.queue.enqueueWebhookDelivery(id,0,true,true).catch(()=>undefined);
+    if(legacyId) await this.queue.enqueueWebhookDelivery(legacyId,0,false,true).catch(()=>undefined);
+  }
+
   async enqueueWebhookDelivery(
     deliveryId: string | null | undefined,
     outbox = false,

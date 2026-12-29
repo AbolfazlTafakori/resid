@@ -2,6 +2,8 @@ import { sql } from 'drizzle-orm';
 import {
   bigint,
   boolean,
+  check,
+  smallint,
   index,
   integer,
   jsonb,
@@ -259,9 +261,8 @@ export const orders = pgTable(
     merchantId: uuid('merchant_id')
       .notNull()
       .references(() => merchants.id, { onDelete: 'cascade' }),
-    cardId: uuid('card_id')
-      .notNull()
-      .references(() => cards.id, { onDelete: 'restrict' }),
+    cardId: uuid('card_id').references(() => cards.id, { onDelete: 'restrict' }),
+    cryptoDepositId: uuid('crypto_deposit_id').unique().references(() => cryptoDeposits.id),
     merchantOrderRef: text('merchant_order_ref').notNull(),
     baseAmountRial: bigint('base_amount_rial', { mode: 'bigint' }).notNull(),
     code: integer('code').notNull(),
@@ -280,6 +281,8 @@ export const orders = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    check('orders_payment_origin', sql`(${t.cardId} IS NOT NULL AND ${t.cryptoDepositId} IS NULL) OR
+      (${t.cardId} IS NULL AND ${t.cryptoDepositId} IS NOT NULL AND ${t.status}='paid' AND ${t.matchedInboundId} IS NULL AND ${t.paidAt} IS NOT NULL AND ${t.code}=0)`),
     unique('orders_merchant_id_merchant_order_ref_key').on(t.merchantId, t.merchantOrderRef),
     // Per card, not per shop: several shops can take payments on one card.
     uniqueIndex('uniq_open_card_amount')
@@ -386,6 +389,8 @@ export const paymentPages = pgTable(
     maxAmountRial: bigint('max_amount_rial', { mode: 'bigint' }),
     // Which account to be paid into. Null lets the usual card rules choose, as a fixed link does.
     cardId: uuid('card_id').references(() => cards.id, { onDelete: 'set null' }),
+    cryptoApprovedBy: uuid('crypto_approved_by').references(() => users.id, { onDelete: 'set null' }),
+    cryptoApprovedAt: timestamp('crypto_approved_at', { withTimezone: true }),
     // How long each payment made here is held open before it lapses.
     ttlSeconds: integer('ttl_seconds').notNull().default(900),
     callbackUrl: text('callback_url'),
@@ -396,6 +401,48 @@ export const paymentPages = pgTable(
   (t) => [
     uniqueIndex('uniq_payment_pages_public_id').on(t.publicId),
     index('idx_payment_pages_merchant').on(t.merchantId),
+  ],
+);
+
+export const cryptoSources = pgTable('crypto_sources', {
+  merchantId: uuid('merchant_id').primaryKey().references(() => merchants.id, { onDelete: 'cascade' }),
+  wallets: jsonb('wallets').$type<unknown[]>().notNull().default([]),
+  revision: uuid('revision').notNull().defaultRandom(),
+  allowed: jsonb('allowed').$type<{iran:string[];international:string[]}>().notNull(),
+  updatedBy: uuid('updated_by').notNull().references(() => users.id),
+  updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+export const cryptoDeposits = pgTable(
+  'crypto_deposits',
+  {
+    id: uuid('id').defaultRandom().primaryKey(),
+    pageId: uuid('page_id').notNull().references(() => paymentPages.id),
+    merchantId: uuid('merchant_id').notNull().references(() => merchants.id),
+    source: text('source').notNull(),
+    authorizedBy: uuid('authorized_by').references(() => users.id),
+    walletSlot: smallint('wallet_slot').notNull(),
+    asset: text('asset').notNull(),
+    network: text('network').notNull(),
+    tokenMaster: text('token_master'),
+    address: text('address').notNull(),
+    amountAtomic: numeric('amount_atomic', { precision: 78, scale: 0 }).notNull(),
+    decimals: smallint('decimals').notNull(),
+    netRial: bigint('net_rial', { mode: 'bigint' }).notNull(),
+    grossRial: bigint('gross_rial', { mode: 'bigint' }).notNull(),
+    rateRial: bigint('rate_rial', { mode: 'bigint' }).notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    txid: text('txid').unique(),
+    status: text('status').notNull().default('waiting'),
+    reviewedBy: uuid('reviewed_by').references(() => users.id),
+    reviewNote: text('review_note'),
+    reviewedAt: timestamp('reviewed_at', { withTimezone: true }),
+    reserved: boolean('reserved').notNull().default(true),
+  },
+  (t) => [
+    uniqueIndex('crypto_active_amount').on(t.network, t.asset, t.address, t.amountAtomic).where(sql`${t.reserved}`),
+    index('crypto_deposits_shop').on(t.merchantId, t.createdAt.desc()),
   ],
 );
 
@@ -494,6 +541,7 @@ export const events = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
+    uniqueIndex('uniq_crypto_paid_event').on(t.orderId).where(sql`${t.event}='order.paid' AND ${t.payload}->'data'->>'inbound_source'='crypto'`),
     uniqueIndex('uniq_events_id').on(t.id),
     index('idx_events_merchant_created').on(t.merchantId, t.createdAt),
     index('idx_events_payment_link_id').on(t.paymentLinkId, t.createdAt),

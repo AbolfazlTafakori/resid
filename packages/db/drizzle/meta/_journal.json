@@ -85,6 +85,27 @@
       "when": 1798400000000,
       "tag": "0011_telegram_sessions",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1798500000000,
+      "tag": "0012_crypto_deposits",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1798600000000,
+      "tag": "0013_crypto_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1798700000000,
+      "tag": "0014_crypto_approval",
+      "breakpoints": true
     }
   ]
 }

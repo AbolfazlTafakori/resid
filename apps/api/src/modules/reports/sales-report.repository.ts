@@ -84,11 +84,11 @@ export class SalesReportRepository {
         orderRef: orders.merchantOrderRef,
         amountRial: orders.totalAmountRial,
         paidAt: orders.paidAt,
-        bankCode: cards.bankCode,
-        cardMasked: cards.cardNumberMasked,
+        bankCode: sql<string>`COALESCE(${cards.bankCode},'crypto')`,
+        cardMasked: sql<string>`COALESCE(${cards.cardNumberMasked},'رمزارز')`,
       })
       .from(orders)
-      .innerJoin(cards, eq(orders.cardId, cards.id))
+      .leftJoin(cards, eq(orders.cardId, cards.id))
       .where(this.settledIn([merchantId], 'paid', range))
       .orderBy(desc(orders.paidAt))
       .limit(limit);

@@ -13,12 +13,15 @@
     "openapi:export": "tsc -p tsconfig.build.json && node dist/openapi-export.js"
   },
   "dependencies": {
+    "@ethersproject/address": "5.8.0",
     "@nestjs/common": "^11.0.12",
     "@nestjs/core": "^11.0.12",
     "@nestjs/platform-express": "^11.0.12",
     "@nestjs/swagger": "^11.1.0",
     "@resid/db": "workspace:*",
     "@resid/shared": "workspace:*",
+    "bech32": "2.0.0",
+    "bs58check": "4.0.0",
     "bullmq": "^5.45.1",
     "cookie-parser": "^1.4.7",
     "drizzle-orm": "^0.45.2",
@@ -34,6 +37,7 @@
     "zod": "^4.6.7"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@resid/eslint-config": "workspace:*",
     "@resid/tsconfig": "workspace:*",
     "@testcontainers/postgresql": "^10.22.0",

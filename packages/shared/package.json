@@ -9,6 +9,10 @@
       "types": "./dist/index.d.ts",
       "default": "./dist/index.js"
     },
+    "./coin-icons": {
+      "types": "./dist/coin-icons.d.ts",
+      "default": "./dist/coin-icons.js"
+    },
     "./server": {
       "types": "./dist/server.d.ts",
       "default": "./dist/server.js"

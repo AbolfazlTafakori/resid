@@ -42,6 +42,9 @@ interface OrderDetailResponse {
     code: number;
     total_amount_rial: number;
     status: string;
+    payment_method?: string;
+    crypto_deposit_id?: string;
+    metadata?: {crypto?:{asset:string;network:string;amount:string;txid:string}};
     card_number_masked?: string;
     sheba?: string;
     owner_name?: string;
@@ -346,6 +349,14 @@ export default function OrderDetailPage() {
                     );
                   })()}
 
+                  {o.payment_method==='crypto' && o.metadata?.crypto ? (
+                    <div className="space-y-2 rounded-xl border bg-muted/30 p-3">
+                      <strong>پرداخت رمزارزی</strong>
+                      <p dir="ltr">{o.metadata.crypto.amount} {o.metadata.crypto.asset} · {o.metadata.crypto.network}</p>
+                      <p className="break-all font-mono text-xs" dir="ltr">TXID {o.metadata.crypto.txid}</p>
+                      <p className="break-all text-xs">شناسه واریز <bdi>{o.crypto_deposit_id}</bdi></p>
+                    </div>
+                  ) : (
                   <div className="space-y-2 rounded-xl border border-border/75 bg-muted/30 p-3">
                     <div className="flex items-center justify-between">
                       <span className="text-muted-foreground">کارت مقصد:</span>
@@ -382,7 +393,7 @@ export default function OrderDetailPage() {
                       <span className="text-muted-foreground">پایان کول‌داون:</span>
                       <span className="tabular-nums">{formatJalaliDateTime(o.cooldown_until)}</span>
                     </div>
-                  </div>
+                  </div>)}
                 </CardContent>
               </Card>
 

@@ -6,8 +6,7 @@ function getApiBaseUrl(): string {
 }
 
 export type PublicLinkFetchResult =
-  | { ok: true; data: PublicPaymentLink }
-  | { ok: false; status: number; notFound: boolean };
+  { ok: true; data: PublicPaymentLink } | { ok: false; status: number; notFound: boolean };
 
 /** Without it every customer would share this server's own rate-limit bucket in the API. */
 async function forwardedForHeader(): Promise<Record<string, string>> {
@@ -18,10 +17,13 @@ async function forwardedForHeader(): Promise<Record<string, string>> {
 export async function fetchPublicPaymentLink(id: string): Promise<PublicLinkFetchResult> {
   const clientHeaders = await forwardedForHeader();
   try {
-    const res = await fetch(`${getApiBaseUrl()}/v1/public/payment-links/${encodeURIComponent(id)}`, {
-      cache: 'no-store',
-      headers: { Accept: 'application/json', ...clientHeaders },
-    });
+    const res = await fetch(
+      `${getApiBaseUrl()}/v1/public/payment-links/${encodeURIComponent(id)}`,
+      {
+        cache: 'no-store',
+        headers: { Accept: 'application/json', ...clientHeaders },
+      },
+    );
     if (res.status === 404) {
       return { ok: false, status: 404, notFound: true };
     }
@@ -36,6 +38,7 @@ export async function fetchPublicPaymentLink(id: string): Promise<PublicLinkFetc
 }
 
 export interface PublicPaymentPage {
+  crypto?: { asset: string; network: string; sources?: string[] }[];
   id: string;
   title: string;
   note: string | null;
@@ -45,17 +48,19 @@ export interface PublicPaymentPage {
 }
 
 export type PublicPageFetchResult =
-  | { ok: true; data: PublicPaymentPage }
-  | { ok: false; status: number; notFound: boolean };
+  { ok: true; data: PublicPaymentPage } | { ok: false; status: number; notFound: boolean };
 
 /** A shop's standing payment address, as a payer sees it before naming an amount. */
 export async function fetchPublicPaymentPage(id: string): Promise<PublicPageFetchResult> {
   const clientHeaders = await forwardedForHeader();
   try {
-    const res = await fetch(`${getApiBaseUrl()}/v1/public/payment-pages/${encodeURIComponent(id)}`, {
-      cache: 'no-store',
-      headers: { Accept: 'application/json', ...clientHeaders },
-    });
+    const res = await fetch(
+      `${getApiBaseUrl()}/v1/public/payment-pages/${encodeURIComponent(id)}`,
+      {
+        cache: 'no-store',
+        headers: { Accept: 'application/json', ...clientHeaders },
+      },
+    );
     if (res.status === 404) return { ok: false, status: 404, notFound: true };
     if (!res.ok) return { ok: false, status: res.status, notFound: false };
     return { ok: true, data: (await res.json()) as PublicPaymentPage };

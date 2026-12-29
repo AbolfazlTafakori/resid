@@ -26,7 +26,8 @@ RUN rm -f apps/api/*.tsbuildinfo packages/*/*.tsbuildinfo \
   && pnpm --filter @resid/shared build \
   && pnpm --filter @resid/db build \
   && pnpm --filter @resid/api build \
-  && pnpm prune --prod --ignore-scripts
+  && rm -rf node_modules apps/api/node_modules packages/*/node_modules \
+  && pnpm install --prod --frozen-lockfile --offline --ignore-scripts --filter @resid/api... --filter @resid/db...
 
 FROM base AS runner
 WORKDIR /app

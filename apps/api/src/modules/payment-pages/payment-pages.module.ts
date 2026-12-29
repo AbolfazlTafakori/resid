@@ -1,3 +1,4 @@
+import { CryptoService } from './crypto.service';
 import { OrdersModule } from '../orders/orders.module';
 import { Module } from '@nestjs/common';
 import { PaymentLinksModule } from '../payment-links/payment-links.module';
@@ -8,6 +9,6 @@ import { PaymentPagesService } from './payment-pages.service';
 @Module({
   imports: [PaymentLinksModule, OrdersModule],
   controllers: [PaymentPagesController],
-  providers: [PaymentPagesRepository, PaymentPagesService],
+  providers: [CryptoService, PaymentPagesRepository, PaymentPagesService],
 })
 export class PaymentPagesModule {}

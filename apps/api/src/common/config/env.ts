@@ -57,6 +57,8 @@ const envSchema = z.object({
     .min(1)
     .default(path.resolve(process.cwd(), 'data/brands')),
   PUBLIC_BASE_URL: z.string().trim().optional().or(z.literal('')),
+  CRYPTO_RATE_URL: z.string().trim().default(''),
+  CRYPTO_WALLETS: z.string().trim().default(''),
   CHECKOUT_BASE_URL: z.string().trim().default('http://localhost:3002'),
   ALLOW_SIMULATE_PAYMENT: z
     .string()

@@ -526,6 +526,11 @@ export const webhookEventEnvelopeSchema = z.object({
     paid_at: z.iso.datetime().nullable().optional(),
     inbound_source: z.string().nullable().optional(),
     inbound_id: uuidSchema.optional(),
+    order_id: uuidSchema.optional(),
+    payment_page_id: uuidSchema.optional(),
+    crypto: z
+      .object({ asset: z.string(), network: z.string(), amount: z.string(), txid: z.string() })
+      .optional(),
   }),
 });
 export type WebhookEventEnvelope = z.infer<typeof webhookEventEnvelopeSchema>;

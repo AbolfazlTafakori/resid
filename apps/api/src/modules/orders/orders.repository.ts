@@ -240,7 +240,7 @@ export class OrdersRepository {
         ownerName: cards.ownerName,
       })
       .from(orders)
-      .innerJoin(cards, eq(orders.cardId, cards.id))
+      .leftJoin(cards, eq(orders.cardId, cards.id))
       .where(and(eq(orders.id, orderId), inArray(orders.merchantId, allowedMerchantIds)))
       .limit(1);
     return rows[0] ?? null;
@@ -362,7 +362,7 @@ export class OrdersRepository {
       this.drizzle.db
         .select({ order: orders, cardMasked: cards.cardNumberMasked, bankCode: cards.bankCode })
         .from(orders)
-        .innerJoin(cards, eq(orders.cardId, cards.id))
+        .leftJoin(cards, eq(orders.cardId, cards.id))
         .where(whereClause)
         .orderBy(desc(orders.reservedAt));
 

@@ -6,7 +6,7 @@ export interface OrderPaidWebhookOrderSnapshot {
   baseAmountRial: bigint;
   code: number;
   totalAmountRial: bigint;
-  cardId: string;
+  cardId: string | null;
 }
 
 /**

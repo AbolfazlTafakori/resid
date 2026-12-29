@@ -93,12 +93,12 @@ export class QueueService implements OnModuleDestroy {
     return this.deviceTimeoutQueue;
   }
 
-  async enqueueWebhookDelivery(deliveryId: string, delayMs = 0, outbox = false): Promise<void> {
+  async enqueueWebhookDelivery(deliveryId: string, delayMs = 0, outbox = false, stable = false): Promise<void> {
     await this.getWebhookQueue().add(
       'deliver',
       { deliveryId, outbox },
       {
-        jobId: `webhook-${deliveryId}-${Date.now()}`,
+        jobId: stable ? `crypto-webhook-${deliveryId}` : `webhook-${deliveryId}-${Date.now()}`,
         delay: delayMs,
         ...(outbox
           ? {

@@ -20,6 +20,15 @@ const cspValue = [
 ].join('; ');
 
 const nextConfig: NextConfig = {
+  webpack(config, { dev, isServer }) {
+    // Keep local client bundles compatible with the checkout's no-eval CSP.
+    if (dev && !isServer) {
+      config.plugins = config.plugins.filter(
+        (plugin: object | undefined) => plugin?.constructor.name !== 'EvalSourceMapDevToolPlugin',
+      );
+    }
+    return config;
+  },
   ...(process.env.NEXT_OUTPUT_STANDALONE === 'true' ? { output: 'standalone' as const } : {}),
   poweredByHeader: false,
   htmlLimitedBots: /.*/,
@@ -30,6 +39,10 @@ const nextConfig: NextConfig = {
   },
   async rewrites() {
     return [
+      {
+        source: '/v1/public/payment-pages/:id/crypto/:action(quote|claim)',
+        destination: `${apiInternalUrl}/v1/public/payment-pages/:id/crypto/:action`,
+      },
       { source: '/brand/:path*', destination: `${apiInternalUrl}/brand/:path*` },
       { source: '/dl/:path*', destination: `${apiInternalUrl}/dl/:path*` },
     ];

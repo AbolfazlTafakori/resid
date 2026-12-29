@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ExternalLink, QrCode } from 'lucide-react';
 import * as React from 'react';
 import { AdminShell } from '@/components/admin-shell';
+import { SourceSettings, useCryptoOwner } from '@/components/crypto-source-settings';
 import { useMerchantScope } from '@/components/merchant-scope';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -36,6 +37,7 @@ interface PaymentPageItem {
   max_amount_rial: number | null;
   ttl_seconds: number;
   active: boolean;
+  crypto_enabled: boolean;
   created_at: string;
 }
 
@@ -43,7 +45,7 @@ function failure(error: unknown) {
   if (!(error instanceof BffApiError)) return 'ارتباط با سرور برقرار نشد.';
   if (error.status === 403) return 'دسترسی لازم برای این فروشگاه را ندارید.';
   if (error.status === 401) return 'دوباره وارد حساب شوید.';
-  return 'خطای درخواست (' + error.status + (error.code ? '، ' + error.code : '') + ')';
+  return 'خطای درخواست (' + String(error.status) + (error.code ? '، ' + error.code : '') + ')';
 }
 
 function toman(rial: number): string {
@@ -54,6 +56,16 @@ function toman(rial: number): string {
 export default function PaymentPagesPage() {
   const { merchantId } = useMerchantScope();
   const queryClient = useQueryClient();
+  const canApprove = useCryptoOwner(merchantId);
+  const authorization = useMutation({
+    mutationFn: ({ item, shop }: { item: PaymentPageItem; shop: string }) =>
+      bffFetch('payment-pages/' + item.id + '/crypto?merchant_id=' + encodeURIComponent(shop), {
+        method: 'POST',
+        body: JSON.stringify({ enabled: !item.crypto_enabled }),
+      }),
+    onSuccess: (_, vars) =>
+      queryClient.invalidateQueries({ queryKey: ['admin-payment-pages', vars.shop] }),
+  });
 
   const [title, setTitle] = React.useState('');
   const [note, setNote] = React.useState('');
@@ -134,6 +146,7 @@ export default function PaymentPagesPage() {
       title="صفحه‌های پرداخت"
       subtitle="یک آدرس ثابت که پرداخت‌کننده خودش مبلغ را در آن می‌نویسد. یک صفحه، هر تعداد پرداخت‌کننده، هر کدام با مبلغ و رسید خودش."
     >
+      <SourceSettings merchant={merchantId} />
       <Card>
         <CardContent className="p-5">
           <h2 className="mb-4 text-sm font-bold">صفحه‌ی تازه</h2>
@@ -189,6 +202,11 @@ export default function PaymentPagesPage() {
 
       <Card className="mt-5">
         <CardContent className="p-0">
+          {authorization.isError && (
+            <p role="alert" className="p-3 text-destructive">
+              {failure(authorization.error)}
+            </p>
+          )}
           {query.isLoading ? (
             <TableSkeleton rows={3} />
           ) : query.isError ? (
@@ -223,6 +241,31 @@ export default function PaymentPagesPage() {
                     <TableRow key={item.id}>
                       <TableCell>
                         <div className="font-semibold">{item.title}</div>
+                        <div className="mt-2 flex flex-wrap items-center gap-2 text-xs">
+                          <Badge variant={item.crypto_enabled ? 'success' : 'secondary'}>
+                            {item.crypto_enabled ? 'رمزارز مجاز' : 'رمزارز خاموش'}
+                          </Badge>
+                          {canApprove && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              aria-label={
+                                (item.crypto_enabled ? 'لغو مجوز رمزارز ' : 'تأیید رمزارز ') +
+                                item.title
+                              }
+                              disabled={!item.active || authorization.isPending || toggle.isPending}
+                              onClick={() => {
+                                const action = item.crypto_enabled
+                                  ? 'مجوز دریافت رمزارز لغو شود؟'
+                                  : 'دریافت رمزارز روی شبکه‌های مجاز فروشگاه تأیید شود؟';
+                                if (window.confirm(item.title + '\n' + item.url + '\n' + action))
+                                  authorization.mutate({ item, shop: merchantId });
+                              }}
+                            >
+                              {item.crypto_enabled ? 'لغو مجوز' : 'تأیید رمزارز'}
+                            </Button>
+                          )}
+                        </div>
                         {item.note && (
                           <div className="text-xs text-muted-foreground">{item.note}</div>
                         )}
@@ -259,7 +302,7 @@ export default function PaymentPagesPage() {
                         <Button
                           variant="outline"
                           size="sm"
-                          disabled={toggle.isPending}
+                          disabled={toggle.isPending || authorization.isPending}
                           onClick={() => toggle.mutate({ id: item.id, active: !item.active })}
                         >
                           {item.active ? 'بستن' : 'باز کردن'}

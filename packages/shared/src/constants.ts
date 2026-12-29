@@ -70,6 +70,7 @@ export const WEBHOOK_OUTBOX_RETRY_DELAYS_MS = [
 ] as const;
 
 export const PAYMENT_LINK_EVENTS = [
+  'order.paid',
   'payment_link.created',
   'payment_link.viewed',
   'payment_link.paid',

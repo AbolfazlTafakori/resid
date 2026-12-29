@@ -71,7 +71,8 @@ function serializeOrder(
   order: {
     id: string;
     merchantId: string;
-    cardId: string;
+    cardId: string | null;
+    cryptoDepositId?: string | null;
     merchantOrderRef: string;
     baseAmountRial: bigint;
     code: number;
@@ -89,12 +90,15 @@ function serializeOrder(
     createdAt: Date;
     updatedAt: Date;
   },
-  cardInfo?: { cardMasked: string; bankCode: string },
+  cardInfo?: { cardMasked: string | null; bankCode: string | null },
 ) {
   return {
     id: order.id,
     merchant_id: order.merchantId,
     card_id: order.cardId,
+    ...(order.cryptoDepositId
+      ? { payment_method: 'crypto', crypto_deposit_id: order.cryptoDepositId }
+      : {}),
     merchant_order_ref: order.merchantOrderRef,
     base_amount_rial: bigIntRialToSafeNumber(order.baseAmountRial),
     code: order.code,
@@ -111,7 +115,7 @@ function serializeOrder(
     metadata: order.metadata,
     created_at: order.createdAt.toISOString(),
     updated_at: order.updatedAt.toISOString(),
-    ...(cardInfo
+    ...(cardInfo && order.cardId
       ? {
           card_number_masked: cardInfo.cardMasked,
           bank_code: cardInfo.bankCode,
@@ -288,7 +292,11 @@ export class OrdersService {
 
   private async assertPlanOrderBounds(merchantId: string, baseBig: bigint): Promise<string> {
     const planInfo = await this.repo.findMerchantPlanFeeAndBounds(merchantId);
-    if (!planInfo?.planActive || planInfo.minAmountRial === null || planInfo.maxAmountRial === null) {
+    if (
+      !planInfo?.planActive ||
+      planInfo.minAmountRial === null ||
+      planInfo.maxAmountRial === null
+    ) {
       return planInfo?.feePercent ?? '0.00';
     }
     if (baseBig < planInfo.minAmountRial || baseBig > planInfo.maxAmountRial) {
@@ -655,10 +663,7 @@ export class OrdersService {
     return { outboxDeliveryIds, legacyDeliveryId };
   }
 
-  private async commitEscalateOrderInTx(
-    order: typeof orders.$inferSelect,
-    now: Date,
-  ) {
+  private async commitEscalateOrderInTx(order: typeof orders.$inferSelect, now: Date) {
     return this.repo.runInTransaction(async (tx) => {
       const rows = await tx
         .update(orders)

@@ -19,6 +19,9 @@ export interface OutboxEventData {
   paid_at?: string | null;
   inbound_source?: string | null;
   inbound_id?: string;
+  order_id?: string;
+  payment_page_id?: string;
+  crypto?: { asset: string; network: string; amount: string; txid: string };
   cancelled_by?: 'merchant' | 'customer';
 }
 
@@ -36,6 +39,13 @@ export function buildOutboxEventEnvelope(params: {
     event: params.event,
     created_at: params.createdAt.toISOString(),
     data: {
+      ...(params.data.crypto
+        ? {
+            crypto: params.data.crypto,
+            order_id: params.data.order_id,
+            payment_page_id: params.data.payment_page_id,
+          }
+        : {}),
       payment_link_id: params.data.payment_link_id,
       order_ref: params.data.order_ref,
       total_rial: params.data.total_rial,

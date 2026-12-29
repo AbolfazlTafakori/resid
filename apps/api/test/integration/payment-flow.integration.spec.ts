@@ -1317,6 +1317,7 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
     it('confirms an on-time payment relayed after the order went cooling, including its link', async () => {
       const order = await reserve('LATE-RELAY', 130000);
       const row = await orderRow(order.order_id);
+      if (!row.cardId) throw new Error('Expected a bank order');
       await drizzle.db.insert(paymentLinks).values({
         publicId: 'pl_late_relay',
         merchantId: row.merchantId,

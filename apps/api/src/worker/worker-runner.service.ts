@@ -40,6 +40,7 @@ export class WorkerRunnerService implements OnModuleInit, OnModuleDestroy {
         }
         if (job.name === 'evaluate-alerts') {
           await this.processors.alertsService.evaluateRules();
+          await this.processors.webhookProcessor.requeueMissingCryptoDeliveries(this.queueService);
           return;
         }
         if (job.name === 'daily-summary') {

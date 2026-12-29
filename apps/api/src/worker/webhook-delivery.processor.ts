@@ -7,7 +7,7 @@ import { DrizzleService } from '../common/db/drizzle.service';
 import { PinoLoggerService } from '../common/logger/pino-logger.service';
 import { MetricsService } from '../common/metrics/metrics.service';
 import { assertPublicHttpUrl } from '../common/utils/ssrf-guard';
-import { computeOutboxRetryDelayMs } from './queue.service';
+import { computeOutboxRetryDelayMs, type QueueService } from './queue.service';
 
 interface DeliveryTarget {
   url: string;
@@ -181,6 +181,17 @@ export class WebhookDeliveryProcessor {
     if (!isFinalAttempt) {
       throw new Error(params.errorMessage);
     }
+  }
+
+  // If the process stopped between commit and enqueue, recover the original job, not a new event.
+  async requeueMissingCryptoDeliveries(queue:QueueService) {
+    const {rows}=await this.drizzle.pool.query<{id:string; outbox:boolean}>(`
+      SELECT w.id, w.event_id IS NOT NULL AS outbox
+      FROM webhook_deliveries w JOIN orders o ON o.id=w.order_id
+      WHERE o.crypto_deposit_id IS NOT NULL AND w.status='pending' AND w.attempts=0
+        AND w.created_at<now()-interval '2 minutes'
+      ORDER BY w.created_at LIMIT 100`);
+    for(const row of rows) await queue.enqueueWebhookDelivery(row.id,0,row.outbox,true);
   }
 
   async processDelivery(deliveryId: string, attemptNumber = 1, maxAttempts = 5): Promise<void> {

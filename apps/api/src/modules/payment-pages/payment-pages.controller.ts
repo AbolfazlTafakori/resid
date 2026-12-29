@@ -1,4 +1,5 @@
 import {
+  BadRequestException,
   Body,
   ForbiddenException,
   Controller,
@@ -29,6 +30,7 @@ import type { AdminAuthContext } from '../../common/types/auth.types';
 import type { MerchantAuthContext } from '../../common/types/auth.types';
 import { PaymentLinksPublicService } from '../payment-links/payment-links-public.service';
 import { CreatePaymentPageDto, StartPaymentDto } from './payment-pages.dto';
+import { CryptoService } from './crypto.service';
 import { PaymentPagesService } from './payment-pages.service';
 
 /** Reading a page is cheap; it may be refreshed freely. */
@@ -46,6 +48,7 @@ export class PaymentPagesController {
     private readonly pages: PaymentPagesService,
     private readonly publicService: PaymentLinksPublicService,
     private readonly tenancy: TenancyService,
+    private readonly crypto: CryptoService,
   ) {}
 
   /**
@@ -67,7 +70,7 @@ export class PaymentPagesController {
     if (!merchantId || !membership || (write && !['owner', 'admin'].includes(membership.role))) {
       throw new ForbiddenException('Insufficient permissions for this shop');
     }
-    if (write && membership.merchantStatus && membership.merchantStatus !== 'active') {
+    if (write && membership.merchantStatus === 'suspended') {
       throw new ForbiddenException('Shop is not active');
     }
     return merchantId;
@@ -145,9 +148,10 @@ export class PaymentPagesController {
   @ApiOperation({ summary: 'Open a standing payment page for a shop' })
   async createAdmin(
     @CurrentAdmin() admin: AdminAuthContext,
-    @Body() body: CreatePaymentPageDto & { merchant_id?: string },
+    @Body() body: (CreatePaymentPageDto & { merchant_id?: string }) | undefined,
   ) {
-    return this.pages.create(await this.adminScope(admin, body?.merchant_id, true), body);
+    if (!body) throw new BadRequestException();
+    return this.pages.create(await this.adminScope(admin, body.merchant_id, true), body);
   }
 
   @Post('admin/payment-pages/:id/disable')
@@ -187,7 +191,119 @@ export class PaymentPagesController {
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.publicService.enforcePublicRateLimit(res, `pub-pp:${ip}`, VIEW_LIMIT_PER_MIN);
-    return this.pages.publicView(publicId);
+    const page = await this.pages.publicView(publicId);
+    const crypto = await this.crypto.options(publicId);
+    this.crypto.warmRates(crypto.map((o) => o.asset));
+    return { ...page, crypto };
+  }
+
+  @Get('public/payment-pages/:id/crypto/rate')
+  async cryptoRate(
+    @Param('id') id: string,
+    @Query() query: unknown,
+    @ClientIp() ip: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    res.setHeader('Cache-Control', 'private, no-store');
+    await this.publicService.enforcePublicRateLimit(res, 'crypto-rate:' + ip, 30);
+    return this.crypto.previewRate(id, query);
+  }
+
+  @Post('public/payment-pages/:id/crypto/quote')
+  @HttpCode(200)
+  async cryptoQuote(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @ClientIp() ip: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.publicService.enforcePublicRateLimit(res, 'crypto-quote:' + ip, 6);
+    return this.crypto.quote(id, body);
+  }
+
+  @Post('public/payment-pages/:id/crypto/claim')
+  @HttpCode(200)
+  async cryptoClaim(
+    @Param('id') id: string,
+    @Body() body: unknown,
+    @ClientIp() ip: string,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    await this.publicService.enforcePublicRateLimit(res, 'crypto-claim:' + ip, 12);
+    return this.crypto.claim(id, body);
+  }
+
+  private async ownerScope(admin: AdminAuthContext, merchant: string) {
+    if (admin.role !== 'owner' || !merchant) throw new ForbiddenException();
+    const id = await this.adminScope(admin, merchant, true);
+    if (!admin.memberships.some((m) => m.merchantId === id && m.role === 'owner')) {
+      throw new ForbiddenException();
+    }
+    return id;
+  }
+
+  @Post('admin/payment-pages/:id/crypto')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner')
+  async authorizePage(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('id', ParseUUIDPipe) page: string,
+    @Query('merchant_id') merchant: string,
+    @Body() body: unknown,
+  ) {
+    return this.crypto.authorizePage(
+      await this.ownerScope(admin, merchant),
+      admin.userId,
+      page,
+      body,
+    );
+  }
+
+  @Post('admin/crypto-wallets')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner')
+  async saveWallet(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Query('merchant_id') merchant: string,
+    @Body() body: unknown,
+  ) {
+    return this.crypto.saveWallet(await this.ownerScope(admin, merchant), admin.userId, body);
+  }
+
+  @Get('admin/crypto-sources')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner')
+  async sources(@CurrentAdmin() admin: AdminAuthContext, @Query('merchant_id') merchant: string) {
+    return this.crypto.settings(await this.ownerScope(admin, merchant));
+  }
+
+  @Post('admin/crypto-sources')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner')
+  async saveSources(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Query('merchant_id') merchant: string,
+    @Body() body: unknown,
+  ) {
+    return this.crypto.saveSettings(await this.ownerScope(admin, merchant), admin.userId, body);
+  }
+
+  @Get('admin/crypto-deposits')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  async deposits(@CurrentAdmin() admin: AdminAuthContext, @Query('merchant_id') merchant: string) {
+    return this.crypto.list(await this.adminScope(admin, merchant, true));
+  }
+
+  @Post('admin/crypto-deposits/review')
+  @UseGuards(AdminJwtGuard, RolesGuard)
+  @Roles('owner', 'admin')
+  async review(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Query('merchant_id') merchant: string,
+    @Body() body: unknown,
+  ) {
+    return this.crypto.review(await this.adminScope(admin, merchant, true), admin.userId, body);
   }
 
   @Post('public/payment-pages/:id/start')
@@ -196,11 +312,12 @@ export class PaymentPagesController {
   @ApiOperation({ summary: 'Turn an amount a payer chose into a payment of their own' })
   async start(
     @Param('id') publicId: string,
-    @Body() body: StartPaymentDto,
+    @Body() body: StartPaymentDto | undefined,
     @ClientIp() ip: string,
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.publicService.enforcePublicRateLimit(res, `pp-start:${ip}`, START_LIMIT_PER_MIN);
-    return this.pages.startPayment(publicId, body?.amount_rial);
+    if (!body) throw new BadRequestException();
+    return this.pages.startPayment(publicId, body.amount_rial);
   }
 }

@@ -108,6 +108,7 @@ export class PaymentPagesService {
       ttl_seconds: row.ttlSeconds,
       callback_url: row.callbackUrl,
       active: row.active,
+      crypto_enabled: Boolean(row.active && row.cryptoApprovedBy),
       created_at: row.createdAt.toISOString(),
     };
   }
