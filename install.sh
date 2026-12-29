@@ -993,7 +993,7 @@ write_caddyfile() {
 		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; frame-ancestors 'self'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
 	}
-	@checkout_paths path /p/* /download /api/poll/* /api-reference.html /openapi.json /docs
+	@checkout_paths path /p/* /pay/* /download /api/poll/* /api/pay-start/* /api/cancel/* /api-reference.html /openapi.json /docs
 	handle @checkout_paths {
 		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {\$RESID_PUBLIC_API_ORIGIN:}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002

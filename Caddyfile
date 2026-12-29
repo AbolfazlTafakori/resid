@@ -86,7 +86,7 @@
 	}
 
 	# Checkout paths & /download when accessed via single-hostname LAN fallback
-	@checkout_fallback path /p/* /download /api/poll/* /api-reference.html /openapi.json /docs
+	@checkout_fallback path /p/* /pay/* /download /api/poll/* /api/pay-start/* /api/cancel/* /api-reference.html /openapi.json /docs
 	handle @checkout_fallback {
 		header Content-Security-Policy "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: https: http:; font-src 'self' data:; connect-src 'self' {$RESID_PUBLIC_API_ORIGIN:http://api.localhost:8080 https://api.localhost:8443 https://api.localhost http://api.localhost}; frame-ancestors 'none'; base-uri 'self'; form-action 'self'; object-src 'none'"
 		reverse_proxy checkout:3002
