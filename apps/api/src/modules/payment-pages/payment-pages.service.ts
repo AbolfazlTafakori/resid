@@ -1,8 +1,14 @@
+import { z } from 'zod';
+import { OrdersRepository } from '../orders/orders.repository';
+import { AppConfigService } from '../../common/config/app-config.service';
+import { syncUrlWithProxyPort } from '../../common/config/origin-ports';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
   bigIntRialToSafeNumber,
   CARD_TO_CARD_MAX_RIAL,
   computeOrderFeeRial,
+  createPaymentLinkSchema,
+  orderAmountSchema,
   grossUpForFeeRial,
   type MerchantSettings,
 } from '@resid/shared';
@@ -13,11 +19,22 @@ import type { MerchantAuthContext } from '../../common/types/auth.types';
 import { PaymentLinksService } from '../payment-links/payment-links.service';
 import { PaymentPagesRepository, type PaymentPageRow } from './payment-pages.repository';
 
+const pageSchema = createPaymentLinkSchema
+  .pick({ callback_url: true, card_id: true, ttl_seconds: true })
+  .extend({
+    title: z.string().trim().min(1),
+    note: z.string().trim().optional(),
+    min_amount_rial: orderAmountSchema.default(10_000),
+    max_amount_rial: orderAmountSchema.optional(),
+  });
+
 @Injectable()
 export class PaymentPagesService {
   constructor(
+    private readonly config: AppConfigService,
     private readonly repo: PaymentPagesRepository,
     private readonly links: PaymentLinksService,
+    private readonly orders: OrdersRepository,
   ) {}
 
   async create(
@@ -32,11 +49,15 @@ export class PaymentPagesService {
       callback_url?: string;
     },
   ) {
-    const min = BigInt(input.min_amount_rial ?? 10_000);
-    const max = input.max_amount_rial === undefined ? null : BigInt(input.max_amount_rial);
-    if (min <= 0n) {
-      throw this.bad('A payment page must ask for more than nothing');
+    const result = pageSchema.safeParse(input);
+    if (!result.success) throw this.bad('Invalid payment page settings');
+    input = result.data;
+    const min = BigInt(result.data.min_amount_rial);
+    if (min >= CARD_TO_CARD_MAX_RIAL) throw this.bad('Minimum exceeds the transfer limit');
+    if (input.card_id && !(await this.orders.findActiveCard(merchantId, input.card_id))) {
+      throw this.bad('Card unavailable for this shop');
     }
+    const max = input.max_amount_rial === undefined ? null : BigInt(input.max_amount_rial);
     if (max !== null && max < min) {
       throw this.bad('The most this page will take cannot be less than the least it will take');
     }
@@ -48,7 +69,7 @@ export class PaymentPagesService {
       minAmountRial: min,
       maxAmountRial: max,
       cardId: input.card_id ?? null,
-      ttlSeconds: input.ttl_seconds ?? 900,
+      ttlSeconds: result.data.ttl_seconds,
       callbackUrl: input.callback_url?.trim() || null,
     });
     return this.toOwnerDto(row);
@@ -68,7 +89,14 @@ export class PaymentPagesService {
 
   /** What the shop itself sees: the address to hand out, and the limits it set. */
   private toOwnerDto(row: PaymentPageRow) {
+    const env = this.config.env;
+    const base = syncUrlWithProxyPort(
+      env.CHECKOUT_BASE_URL,
+      env.CADDY_HTTP_PORT,
+      env.CADDY_HTTPS_PORT,
+    );
     return {
+      url: base + '/pay/' + row.publicId,
       id: row.id,
       public_id: row.publicId,
       title: row.title,
@@ -109,8 +137,11 @@ export class PaymentPagesService {
    * amount on a card, same matching, same receipt.
    */
   async startPayment(publicId: string, netAmountRial: number, idempotencyKey?: string) {
+    if (!orderAmountSchema.safeParse(netAmountRial).success) {
+      throw this.bad('Amount must be a positive whole number of Rial');
+    }
     const page = await this.requireOpenPage(publicId);
-    const net = BigInt(Math.trunc(netAmountRial));
+    const net = BigInt(netAmountRial);
 
     if (net < page.minAmountRial) {
       throw this.bad(

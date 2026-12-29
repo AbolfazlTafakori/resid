@@ -1,0 +1,105 @@
+import { expect, it, vi } from 'vitest';
+import { PaymentPagesService } from '../../src/modules/payment-pages/payment-pages.service';
+import { PaymentPagesController } from '../../src/modules/payment-pages/payment-pages.controller';
+import type { AdminAuthContext } from '../../src/common/types/auth.types';
+it('creates and lists the same public checkout URL on a custom domain', async () => {
+  const create = vi.fn(async (data: object) => ({
+    ...data,
+    id: 'internal',
+    active: true,
+    createdAt: new Date(),
+  }));
+  const repo = { create, listForMerchant: vi.fn() };
+  const env = {
+    CHECKOUT_BASE_URL: 'https://cash.example/',
+    CADDY_HTTP_PORT: 80,
+    CADDY_HTTPS_PORT: 8443,
+  };
+  const service = new PaymentPagesService(
+    { env } as never,
+    repo as never,
+    {} as never,
+    {} as never,
+  );
+  const page = await service.create('shop', { title: ' Test ' });
+  repo.listForMerchant.mockResolvedValue([await create.mock.results[0]!.value]);
+  expect(page.title).toBe('Test');
+  expect(page.min_amount_rial).toBe(10000);
+  expect(page.url).toBe('https://cash.example:8443/pay/' + page.public_id);
+  expect((await service.list('shop')).items).toEqual([page]);
+  await expect(service.create('shop', { title: ' ' })).rejects.toThrow();
+  await expect(service.create('shop', { title: 'Test', min_amount_rial: 1.5 })).rejects.toThrow();
+  await expect(service.create('shop', { title: 'Test', max_amount_rial: 500 })).rejects.toThrow();
+  expect(create).toHaveBeenCalledTimes(1);
+});
+
+it('checks the role of the resolved merchant for each write and permits support reads', async () => {
+  const pages = { create: vi.fn(), list: vi.fn(), setActive: vi.fn() };
+  const tenancy = { resolveMerchantScope: async (id?: string) => id };
+  const controller = new PaymentPagesController(pages as never, {} as never, tenancy as never);
+  const admin: AdminAuthContext = {
+    userId: 'user',
+    email: 'user@example.org',
+    memberships: [
+      { merchantId: 'first', role: 'support', merchantStatus: 'active' },
+      { merchantId: 'second', role: 'owner', merchantStatus: 'active' },
+      { merchantId: 'paused', role: 'admin', merchantStatus: 'suspended' },
+    ],
+  };
+  await controller.listAdmin(admin, 'first');
+  expect(pages.list).toHaveBeenCalledWith('first');
+  for (const id of ['first', 'paused', 'unknown', undefined]) {
+    const body = { title: 'Test', ...(id ? { merchant_id: id } : {}) };
+    await expect(controller.createAdmin(admin, body)).rejects.toMatchObject({ status: 403 });
+    await expect(controller.enableAdmin(admin, 'page', id)).rejects.toMatchObject({ status: 403 });
+    await expect(controller.disableAdmin(admin, 'page', id)).rejects.toMatchObject({ status: 403 });
+  }
+  expect(pages.create).not.toHaveBeenCalled();
+  expect(pages.setActive).not.toHaveBeenCalled();
+  const body = { title: 'Test', merchant_id: 'second' };
+  await controller.createAdmin(admin, body);
+  expect(pages.create).toHaveBeenCalledWith('second', body);
+});
+
+it('rejects invalid page options before persistence and checks pinned card access', async () => {
+  const repo = { create: vi.fn() };
+  const orders = { findActiveCard: vi.fn().mockResolvedValue(null) };
+  const service = new PaymentPagesService({} as never, repo as never, {} as never, orders as never);
+  const card = '203cbdfd-f86f-43dd-a57d-1ed52dd2c113';
+  for (const options of [
+    { ttl_seconds: 59 },
+    { ttl_seconds: 3601 },
+    { callback_url: 'invalid' },
+    { card_id: 'invalid' },
+    { card_id: card },
+    { min_amount_rial: 150_000_000 },
+    { note: 123 },
+  ]) {
+    await expect(
+      service.create('shop', { title: 'Test', ...options } as never),
+    ).rejects.toMatchObject({ status: 400 });
+  }
+  expect(orders.findActiveCard).toHaveBeenCalledWith('shop', card);
+  expect(repo.create).not.toHaveBeenCalled();
+});
+
+it('does not reserve funds for invalid amounts, closed pages or unavailable shops', async () => {
+  const page = { active: true, minAmountRial: 100n, maxAmountRial: 200n, merchantId: 'shop' };
+  const repo = {
+    findByPublicId: vi.fn().mockResolvedValue(page),
+    findFeePercent: async () => '0.00',
+    findMerchantSettings: async () => null,
+  };
+  const links = { createLink: vi.fn() };
+  const service = new PaymentPagesService({} as never, repo as never, links as never, {} as never);
+  for (const amount of [undefined, '150', 100.5, 0, -1, 99, 201, Number.MAX_SAFE_INTEGER]) {
+    await expect(service.startPayment('id', amount as number)).rejects.toMatchObject({
+      status: 400,
+    });
+  }
+  await expect(service.startPayment('id', 150)).rejects.toMatchObject({ status: 404 });
+  repo.findByPublicId.mockResolvedValue({ ...page, active: false });
+  await expect(service.startPayment('id', 150)).rejects.toMatchObject({ status: 404 });
+  await expect(service.publicView('id')).rejects.toMatchObject({ status: 404 });
+  expect(links.createLink).not.toHaveBeenCalled();
+});

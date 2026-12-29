@@ -52,12 +52,23 @@ export class PaymentPagesController {
    * Which shop an admin's action lands on. A payment page is a shop's own standing address, so it
    * is made and withdrawn inside one shop rather than across every shop the person can see.
    */
-  private async adminScope(admin: AdminAuthContext, requested?: string): Promise<string> {
+  private async adminScope(
+    admin: AdminAuthContext,
+    requested?: string,
+    write = false,
+  ): Promise<string> {
+    if (requested !== undefined && (typeof requested !== 'string' || !requested.trim())) {
+      throw new ForbiddenException('Invalid merchant scope');
+    }
     const allowed = admin.memberships.map((m) => m.merchantId);
     const scoped = await this.tenancy.resolveMerchantScope(requested, allowed);
     const merchantId = scoped ?? allowed[0];
-    if (!merchantId) {
-      throw new ForbiddenException('This account belongs to no shop');
+    const membership = admin.memberships.find((m) => m.merchantId === merchantId);
+    if (!merchantId || !membership || (write && !['owner', 'admin'].includes(membership.role))) {
+      throw new ForbiddenException('Insufficient permissions for this shop');
+    }
+    if (write && membership.merchantStatus && membership.merchantStatus !== 'active') {
+      throw new ForbiddenException('Shop is not active');
     }
     return merchantId;
   }
@@ -81,7 +92,7 @@ export class PaymentPagesController {
   @RequireScopes('payment_links:read')
   @ApiTags('payment-pages')
   @ApiSecurity('merchant-hmac')
-  @ApiOperation({ summary: 'List this shop\'s payment pages' })
+  @ApiOperation({ summary: "List this shop's payment pages" })
   async list(@CurrentMerchant() merchant: MerchantAuthContext) {
     return this.pages.list(merchant.merchantId);
   }
@@ -136,7 +147,7 @@ export class PaymentPagesController {
     @CurrentAdmin() admin: AdminAuthContext,
     @Body() body: CreatePaymentPageDto & { merchant_id?: string },
   ) {
-    return this.pages.create(await this.adminScope(admin, body.merchant_id), body);
+    return this.pages.create(await this.adminScope(admin, body?.merchant_id, true), body);
   }
 
   @Post('admin/payment-pages/:id/disable')
@@ -150,7 +161,7 @@ export class PaymentPagesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query('merchant_id') merchantId?: string,
   ) {
-    return this.pages.setActive(await this.adminScope(admin, merchantId), id, false);
+    return this.pages.setActive(await this.adminScope(admin, merchantId, true), id, false);
   }
 
   @Post('admin/payment-pages/:id/enable')
@@ -164,7 +175,7 @@ export class PaymentPagesController {
     @Param('id', ParseUUIDPipe) id: string,
     @Query('merchant_id') merchantId?: string,
   ) {
-    return this.pages.setActive(await this.adminScope(admin, merchantId), id, true);
+    return this.pages.setActive(await this.adminScope(admin, merchantId, true), id, true);
   }
 
   @Get('public/payment-pages/:id')
@@ -190,6 +201,6 @@ export class PaymentPagesController {
     @Res({ passthrough: true }) res: Response,
   ) {
     await this.publicService.enforcePublicRateLimit(res, `pp-start:${ip}`, START_LIMIT_PER_MIN);
-    return this.pages.startPayment(publicId, body.amount_rial);
+    return this.pages.startPayment(publicId, body?.amount_rial);
   }
 }

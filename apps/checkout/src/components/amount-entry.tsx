@@ -1,14 +1,8 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useState } from 'react';
 import type { PublicPaymentPage } from '@/lib/api';
-
-function toAscii(input: string): string {
-  return input.replace(/[۰-۹٠-٩]/g, (d) => {
-    const fa = '۰۱۲۳۴۵۶۷۸۹'.indexOf(d);
-    return String(fa >= 0 ? fa : '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
-  });
-}
+import { parsePageRial } from '@/lib/format';
 
 function groups(n: number): string {
   return Math.trunc(n).toLocaleString('en-US');
@@ -26,22 +20,19 @@ export function AmountEntry({ page }: { page: PublicPaymentPage }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const amount = useMemo(() => {
-    const digits = toAscii(raw).replace(/[^0-9]/g, '');
-    return digits ? Number(digits) : 0;
-  }, [raw]);
+  const amount = parsePageRial(raw) ?? 0;
 
   // What the unique code may add, in Rial. Small orders get the narrow range, larger ones the wide
   // one — the same thresholds the server reserves by. Saying "a few Rial" would be a thousand Toman
   // short of the truth on the next screen, which is exactly where a payer stops trusting the page.
   const feeRate = Number(page.fee_percent) / 100;
-  const estimatedFee = amount > 0 && feeRate > 0 ? Math.ceil((amount * feeRate) / (1 - feeRate)) : 0;
+  const estimatedFee =
+    amount > 0 && feeRate > 0 ? Math.ceil((amount * feeRate) / (1 - feeRate)) : 0;
   const estimatedTotal = amount + estimatedFee;
   const codeCeiling = estimatedTotal >= 10_000_000 ? 99_990 : 9_990;
 
   const tooLittle = amount > 0 && amount < page.min_amount_rial;
-  const tooMuch =
-    page.max_amount_rial !== null && amount > 0 && amount > page.max_amount_rial;
+  const tooMuch = page.max_amount_rial !== null && amount > 0 && amount > page.max_amount_rial;
   const ready = amount > 0 && !tooLittle && !tooMuch && !busy;
 
   async function submit() {
@@ -83,7 +74,14 @@ export function AmountEntry({ page }: { page: PublicPaymentPage }) {
           dir="ltr"
           inputMode="numeric"
           autoComplete="off"
-          value={raw === '' ? '' : groups(amount)}
+          value={raw}
+          aria-invalid={raw !== '' && !amount}
+          onBlur={() => {
+            if (amount) setRaw(groups(amount));
+          }}
+          onFocus={() => {
+            if (amount) setRaw(String(amount));
+          }}
           onChange={(e) => setRaw(e.target.value)}
           placeholder="0"
           className="w-full border border-border bg-background px-4 py-3 text-left text-lg font-bold tabular-nums outline-none focus-visible:ring-2 focus-visible:ring-ring"
@@ -97,15 +95,16 @@ export function AmountEntry({ page }: { page: PublicPaymentPage }) {
           : `بین ${groups(page.min_amount_rial)} تا ${groups(page.max_amount_rial)} ریال`}
       </p>
 
-      {tooLittle && (
-        <p className="text-xs font-semibold text-destructive">
-          مبلغ کمتر از حداقل این صفحه است.
+      {raw !== '' && !amount && (
+        <p role="alert" className="text-xs font-semibold text-destructive">
+          مبلغ را به ریال و با عدد صحیح مثبت وارد کنید.
         </p>
       )}
+      {tooLittle && (
+        <p className="text-xs font-semibold text-destructive">مبلغ کمتر از حداقل این صفحه است.</p>
+      )}
       {tooMuch && (
-        <p className="text-xs font-semibold text-destructive">
-          مبلغ بیشتر از سقف این صفحه است.
-        </p>
+        <p className="text-xs font-semibold text-destructive">مبلغ بیشتر از سقف این صفحه است.</p>
       )}
 
       {amount > 0 && !tooLittle && !tooMuch && (
@@ -133,8 +132,8 @@ export function AmountEntry({ page }: { page: PublicPaymentPage }) {
           </div>
           <p className="pt-1 text-[11px] leading-relaxed text-muted-foreground">
             مبلغ دقیق در صفحه‌ی بعد نوشته می‌شود و تا {groups(codeCeiling)} ریال از این عدد بیشتر
-            خواهد بود. این مبلغ کوچک باعث می‌شود واریز شما از واریزهای دیگر همان حساب تشخیص داده
-            شود و بدون فرستادن رسید، خودکار تأیید شود.
+            خواهد بود. این مبلغ کوچک باعث می‌شود واریز شما از واریزهای دیگر همان حساب تشخیص داده شود
+            و بدون فرستادن رسید، خودکار تأیید شود.
           </p>
         </div>
       )}

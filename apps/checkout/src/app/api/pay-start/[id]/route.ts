@@ -31,7 +31,7 @@ export async function POST(
   const { id } = await context.params;
   const body: unknown = await request.json().catch(() => null);
   const amount = (body as { amount_rial?: unknown } | null)?.amount_rial;
-  if (typeof amount !== 'number' || !Number.isFinite(amount)) {
+  if (typeof amount !== 'number' || !Number.isSafeInteger(amount) || amount <= 0) {
     return NextResponse.json({ error: 'amount_required' }, { status: 400, headers: NO_STORE });
   }
 
@@ -47,7 +47,7 @@ export async function POST(
           'Content-Type': 'application/json',
           'X-Forwarded-For': clientIp(request),
         },
-        body: JSON.stringify({ amount_rial: Math.trunc(amount) }),
+        body: JSON.stringify({ amount_rial: amount }),
         signal: request.signal,
       },
     );

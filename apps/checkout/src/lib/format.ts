@@ -6,6 +6,13 @@ export function toAsciiDigits(input: string): string {
     .replace(/[٠-٩]/g, (ch) => String(ch.charCodeAt(0) - 0x0660));
 }
 
+export function parsePageRial(raw: string): number | null {
+  const digits = toAsciiDigits(raw.trim());
+  if (!/^(?:\d+|\d{1,3}(?:[,٬]\d{3})+)$/.test(digits)) return null;
+  const amount = Number(digits.replace(/[,٬]/g, ''));
+  return amount > 0 && Number.isSafeInteger(amount) ? amount : null;
+}
+
 export function formatRial(amountRial: number, strings: Pick<CheckoutStrings, 'rialUnit'>): string {
   return `${Math.trunc(amountRial).toLocaleString('en-US')} ${strings.rialUnit}`;
 }
@@ -19,7 +26,11 @@ export function formatCardGroups(rawCard: string, _locale?: CheckoutLocale): str
 
 /** Four groups to print on the card; also takes the masked form `6037-99**-****-1234`. */
 export function splitCardGroups(rawCard: string): string[] {
-  return toAsciiDigits(rawCard).replace(/[\s-]+/g, '').match(/.{1,4}/g) ?? [];
+  return (
+    toAsciiDigits(rawCard)
+      .replace(/[\s-]+/g, '')
+      .match(/.{1,4}/g) ?? []
+  );
 }
 
 export function toLatinClipboardDigits(raw: string | number): string {

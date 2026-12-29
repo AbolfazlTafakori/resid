@@ -20,14 +20,16 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { bffFetch } from '@/lib/api-client';
+import { BffApiError, bffFetch } from '@/lib/api-client';
 import { formatJalaliDateTime, formatTomanParts, toPersianDigits } from '@/lib/format';
+import { parsePageToman } from '@/lib/payment-page-amount';
 
 interface PaymentPageItem {
   /** The row's own id, which the enable and disable routes take. */
   id: string;
   /** What appears in the address a payer opens. Never the row id: that one would answer nothing. */
   public_id: string;
+  url: string;
   title: string;
   note: string | null;
   min_amount_rial: number;
@@ -37,17 +39,11 @@ interface PaymentPageItem {
   created_at: string;
 }
 
-/** Where a payer opens the page. The panel and the checkout app are different hosts in every setup. */
-function useCheckoutOrigin(): string {
-  const [origin, setOrigin] = React.useState('');
-  React.useEffect(() => {
-    const { origin: here, protocol, hostname, port } = window.location;
-    if (port === '3000') setOrigin(`${protocol}//${hostname}:3002`);
-    else if (hostname.startsWith('panel.')) {
-      setOrigin(`${protocol}//pay.${hostname.slice(6)}${port ? `:${port}` : ''}`);
-    } else setOrigin(here);
-  }, []);
-  return origin;
+function failure(error: unknown) {
+  if (!(error instanceof BffApiError)) return 'ارتباط با سرور برقرار نشد.';
+  if (error.status === 403) return 'دسترسی لازم برای این فروشگاه را ندارید.';
+  if (error.status === 401) return 'دوباره وارد حساب شوید.';
+  return 'خطای درخواست (' + error.status + (error.code ? '، ' + error.code : '') + ')';
 }
 
 function toman(rial: number): string {
@@ -58,7 +54,6 @@ function toman(rial: number): string {
 export default function PaymentPagesPage() {
   const { merchantId } = useMerchantScope();
   const queryClient = useQueryClient();
-  const checkoutOrigin = useCheckoutOrigin();
 
   const [title, setTitle] = React.useState('');
   const [note, setNote] = React.useState('');
@@ -87,7 +82,7 @@ export default function PaymentPagesPage() {
       setFormError(null);
       void queryClient.invalidateQueries({ queryKey: listKey });
     },
-    onError: () => setFormError('ساخت صفحه انجام نشد. ورودی‌ها را بررسی کنید.'),
+    onError: (error) => setFormError('ساخت صفحه انجام نشد. ' + failure(error)),
   });
 
   const toggle = useMutation({
@@ -106,10 +101,14 @@ export default function PaymentPagesPage() {
       setFormError('عنوان صفحه را بنویسید؛ پرداخت‌کننده همین را می‌بیند.');
       return;
     }
-    const min = Number(minToman.replace(/[^0-9]/g, ''));
-    const max = maxToman.trim() ? Number(maxToman.replace(/[^0-9]/g, '')) : undefined;
-    if (!min || min <= 0) {
-      setFormError('کمترین مبلغ را بنویسید.');
+    const min = parsePageToman(minToman);
+    const max = maxToman.trim() ? parsePageToman(maxToman) : undefined;
+    if (max === null) {
+      setFormError('سقف مبلغ باید عدد صحیح مثبت باشد.');
+      return;
+    }
+    if (min === null) {
+      setFormError('کمترین مبلغ باید عدد صحیح مثبت باشد.');
       return;
     }
     if (max !== undefined && max < min) {
@@ -165,7 +164,9 @@ export default function PaymentPagesPage() {
               />
             </label>
             <label className="space-y-1.5">
-              <span className="text-xs text-muted-foreground">سقف مبلغ (تومان، خالی یعنی بی‌سقف)</span>
+              <span className="text-xs text-muted-foreground">
+                سقف مبلغ (تومان، خالی یعنی بی‌سقف)
+              </span>
               <Input
                 dir="ltr"
                 inputMode="numeric"
@@ -190,6 +191,13 @@ export default function PaymentPagesPage() {
         <CardContent className="p-0">
           {query.isLoading ? (
             <TableSkeleton rows={3} />
+          ) : query.isError ? (
+            <div role="alert" className="p-5 text-sm">
+              دریافت فهرست انجام نشد. {failure(query.error)}
+              <Button type="button" onClick={() => void query.refetch()}>
+                تلاش دوباره
+              </Button>
+            </div>
           ) : items.length === 0 ? (
             <EmptyState
               icon={QrCode}
@@ -210,7 +218,7 @@ export default function PaymentPagesPage() {
               </TableHeader>
               <TableBody>
                 {items.map((item) => {
-                  const url = `${checkoutOrigin}/pay/${item.public_id}`;
+                  const url = item.url;
                   return (
                     <TableRow key={item.id}>
                       <TableCell>

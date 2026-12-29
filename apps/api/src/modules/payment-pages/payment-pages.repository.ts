@@ -57,11 +57,18 @@ export class PaymentPagesRepository {
 
   async findByPublicId(publicId: string): Promise<PaymentPageRow | null> {
     const [row] = await this.db
-      .select()
+      .select({ page: paymentPages })
       .from(paymentPages)
-      .where(eq(paymentPages.publicId, publicId))
+      .innerJoin(merchants, eq(merchants.id, paymentPages.merchantId))
+      .where(
+        and(
+          eq(paymentPages.publicId, publicId),
+          eq(merchants.status, 'active'),
+          isNull(merchants.deletedAt),
+        ),
+      )
       .limit(1);
-    return (row as PaymentPageRow | undefined) ?? null;
+    return row?.page ?? null;
   }
 
   async findForMerchant(merchantId: string, id: string): Promise<PaymentPageRow | null> {
@@ -93,7 +100,13 @@ export class PaymentPagesRepository {
     const [row] = await this.db
       .select({ settings: merchants.settings })
       .from(merchants)
-      .where(eq(merchants.id, merchantId))
+      .where(
+        and(
+          eq(merchants.id, merchantId),
+          eq(merchants.status, 'active'),
+          isNull(merchants.deletedAt),
+        ),
+      )
       .limit(1);
     return row?.settings ?? null;
   }
