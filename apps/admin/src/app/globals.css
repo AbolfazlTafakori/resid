@@ -4,74 +4,111 @@
 
 @layer base {
   :root {
-    --background: 210 33% 98%;
-    --foreground: 222 47% 11%;
-    --surface: 0 0% 100%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
+    /* TazhadPAY Official Brand Palette */
+    --brand-blue: #0055FF;
+    --brand-blue-hover: #003DDE;
+    --brand-blue-active: #002FB8;
+    --brand-sky: #00A8FF;
+    --brand-cyan: #27C4FF;
+    --brand-navy: #020D36;
+
+    /* Hex Surface & Semantic Variables */
+    --surface-hex: #FFFFFF;
+    --surface-muted: #EEF3FB;
+    --text-primary: #071536;
+    --text-secondary: #53627A;
+    --text-tertiary: #75839A;
+    --border-hex: #DCE4F0;
+    --background-dark: #030A1C;
+    --surface-dark: #07142D;
+    --surface-dark-raised: #0B1935;
+    --text-dark: #F5F8FF;
+    --text-dark-secondary: #AAB7CA;
+    --border-dark: rgba(255, 255, 255, 0.10);
+    --success-hex: #00A86B;
+    --warning-hex: #D99000;
+    --danger-hex: #D93D54;
+    --info-hex: #1887E8;
+
+    /* HSL Tokens consumed by Tailwind & Radix primitives */
+    --background: 220 50% 98%;          /* #F7F9FD */
+    --foreground: 222 77% 12%;          /* #071536 */
+    --surface: 0 0% 100%;               /* #FFFFFF */
+    --card: 0 0% 100%;                  /* #FFFFFF */
+    --card-foreground: 222 77% 12%;
     --popover: 0 0% 100%;
-    --popover-foreground: 222 47% 11%;
-    --primary: 160 84% 25%;
+    --popover-foreground: 222 77% 12%;
+
+    --primary: 220 100% 50%;            /* #0055FF */
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 27% 95%;
-    --secondary-foreground: 222 47% 15%;
-    --muted: 213 26% 95%;
-    --muted-foreground: 215 18% 42%;
-    --accent: 158 64% 94%;
-    --accent-foreground: 160 84% 21%;
-    --destructive: 0 74% 48%;
+    --secondary: 217 62% 96%;           /* #EEF3FB */
+    --secondary-foreground: 222 77% 12%;
+    --muted: 217 55% 95%;
+    --muted-foreground: 217 19% 40%;    /* #53627A */
+    --accent: 217 100% 96%;
+    --accent-foreground: 223 100% 44%;  /* #003DDE */
+
+    --destructive: 351 67% 54%;         /* #D93D54 */
     --destructive-foreground: 0 0% 100%;
-    --success: 154 70% 28%;
+    --success: 158 100% 33%;            /* #00A86B */
     --success-foreground: 0 0% 100%;
-    --warning: 32 95% 38%;
+    --warning: 40 100% 43%;             /* #D99000 */
     --warning-foreground: 0 0% 100%;
-    --info: 217 86% 48%;
+    --info: 208 82% 50%;                /* #1887E8 */
     --info-foreground: 0 0% 100%;
-    --border: 214 24% 89%;
-    --input: 214 24% 86%;
-    --ring: 160 84% 26%;
+
+    --border: 216 38% 90%;              /* #DCE4F0 */
+    --input: 216 34% 86%;
+    --ring: 220 100% 50%;               /* #0055FF */
     --radius: 0.75rem;
-    --chart-1: 160 80% 31%;
-    --chart-2: 217 85% 53%;
-    --chart-3: 36 92% 48%;
-    --chart-4: 0 74% 52%;
-    --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04), 0 4px 12px -2px rgba(15, 23, 42, 0.03);
-    --shadow-elevated: 0 8px 24px -4px rgba(15, 23, 42, 0.08), 0 2px 6px -1px rgba(15, 23, 42, 0.04);
+
+    --chart-1: 220 100% 50%;            /* Brand Blue #0055FF */
+    --chart-2: 199 100% 50%;            /* Brand Sky  #00A8FF */
+    --chart-3: 40 100% 43%;             /* Warning    #D99000 */
+    --chart-4: 351 67% 54%;             /* Danger     #D93D54 */
+
+    --shadow-card: 0 1px 2px rgba(7, 21, 54, 0.04), 0 6px 18px -4px rgba(7, 21, 54, 0.05);
+    --shadow-elevated: 0 10px 28px -6px rgba(7, 21, 54, 0.12), 0 2px 6px -1px rgba(7, 21, 54, 0.05);
   }
 
   .dark {
-    --background: 222 45% 6%;
-    --foreground: 210 38% 96%;
-    --surface: 222 39% 9%;
-    --card: 222 38% 9%;
-    --card-foreground: 210 38% 96%;
-    --popover: 222 36% 12%;
-    --popover-foreground: 210 38% 96%;
-    --primary: 158 74% 37%;
+    --background: 223 71% 6%;           /* #030A1C */
+    --foreground: 222 100% 98%;         /* #F5F8FF */
+    --surface: 219 73% 10%;             /* #07142D */
+    --card: 220 66% 12%;                /* #0B1935 */
+    --card-foreground: 222 100% 98%;
+    --popover: 220 64% 13%;
+    --popover-foreground: 222 100% 98%;
+
+    --primary: 215 100% 58%;            /* High-contrast Blue on Dark */
     --primary-foreground: 0 0% 100%;
-    --secondary: 218 28% 15%;
-    --secondary-foreground: 210 38% 95%;
-    --muted: 219 30% 14%;
-    --muted-foreground: 215 20% 70%;
-    --accent: 160 45% 15%;
-    --accent-foreground: 158 76% 78%;
-    --destructive: 0 72% 48%;
+    --secondary: 220 50% 16%;
+    --secondary-foreground: 222 100% 98%;
+    --muted: 220 48% 15%;
+    --muted-foreground: 216 24% 73%;    /* #AAB7CA */
+    --accent: 218 65% 18%;
+    --accent-foreground: 196 100% 72%;
+
+    --destructive: 351 74% 58%;
     --destructive-foreground: 0 0% 100%;
-    --success: 154 66% 36%;
+    --success: 158 88% 40%;
     --success-foreground: 0 0% 100%;
-    --warning: 36 92% 48%;
-    --warning-foreground: 0 0% 100%;
-    --info: 217 84% 56%;
+    --warning: 40 94% 52%;
+    --warning-foreground: 222 77% 12%;
+    --info: 204 92% 58%;
     --info-foreground: 0 0% 100%;
-    --border: 218 25% 18%;
-    --input: 218 25% 21%;
-    --ring: 158 72% 44%;
-    --chart-1: 158 74% 46%;
-    --chart-2: 217 86% 62%;
-    --chart-3: 38 92% 56%;
-    --chart-4: 0 76% 60%;
-    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.4), inset 0 1px 0 rgba(255, 255, 255, 0.035);
-    --shadow-elevated: 0 12px 32px -4px rgba(0, 0, 0, 0.55), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+    --border: 220 35% 19%;
+    --input: 220 35% 22%;
+    --ring: 208 100% 58%;
+
+    --chart-1: 199 100% 55%;
+    --chart-2: 196 100% 62%;
+    --chart-3: 40 94% 55%;
+    --chart-4: 351 78% 62%;
+
+    --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.04);
+    --shadow-elevated: 0 14px 36px -6px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.06);
   }
 
   * {
@@ -95,6 +132,14 @@
 
 .tabular-nums {
   font-variant-numeric: tabular-nums;
+}
+
+.no-scrollbar {
+  scrollbar-width: none;
+  -ms-overflow-style: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
 }
 
 .bg-grid-subtle {

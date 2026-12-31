@@ -21,4 +21,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "ResidRelay"
-include(":app", ":bank-notif-test")
+include(":core", ":app", ":owner", ":bank-notif-test")

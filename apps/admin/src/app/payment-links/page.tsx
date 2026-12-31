@@ -13,6 +13,8 @@ import { Card, CardContent } from '@/components/ui/card';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Select } from '@/components/ui/input';
+import { JalaliDateRangePicker } from '@/components/ui/jalali-date-range-picker';
+import { QueryErrorBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -27,6 +29,7 @@ import {
   BANK_LABELS_FA,
   formatJalaliDateTime,
   formatTomanParts,
+  jalaliStringToUtcRange,
   ORDER_STATUS_FA,
   toPersianDigits,
 } from '@/lib/format';
@@ -72,14 +75,20 @@ export default function PaymentLinksPage() {
   const [page, setPage] = React.useState(1);
   const [status, setStatus] = React.useState('');
   const [search, setSearch] = React.useState('');
+  const [dateRange, setDateRange] = React.useState({ from: '', to: '' });
+
+  const fromUtc = dateRange.from ? jalaliStringToUtcRange(dateRange.from, 'start') : '';
+  const toUtc = dateRange.to ? jalaliStringToUtcRange(dateRange.to, 'end') : '';
 
   const query = useQuery({
-    queryKey: ['admin-payment-links', merchantId, page, status, search],
+    queryKey: ['admin-payment-links', merchantId, page, status, search, fromUtc, toUtc],
     queryFn: () => {
       const qs = new URLSearchParams({ page: String(page), limit: '25' });
       if (merchantId) qs.set('merchant_id', merchantId);
       if (status) qs.set('status', status);
       if (search.trim()) qs.set('search', search.trim());
+      if (fromUtc) qs.set('from', fromUtc);
+      if (toUtc) qs.set('to', toUtc);
       return bffFetch<{ items: PaymentLinkItem[]; total: number }>(`payment-links?${qs.toString()}`);
     },
   });
@@ -129,18 +138,73 @@ export default function PaymentLinksPage() {
                 <option value="cancelled">لغو شده</option>
               </Select>
             </div>
+            <JalaliDateRangePicker
+              fromJalali={dateRange.from}
+              toJalali={dateRange.to}
+              onChange={(next) => {
+                setDateRange(next);
+                setPage(1);
+              }}
+            />
+            {(search || status || dateRange.from || dateRange.to) && (
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => {
+                  setSearch('');
+                  setStatus('');
+                  setDateRange({ from: '', to: '' });
+                  setPage(1);
+                }}
+              >
+                پاک‌سازی فیلترها
+              </Button>
+            )}
           </div>
 
           {query.isLoading ? (
             <TableSkeleton rows={6} cols={8} />
+          ) : query.isError ? (
+            <QueryErrorBanner error={query.error} onRetry={() => void query.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState
               icon={Link2}
-              title="هیچ لینک پرداختی یافت نشد"
-              description="با تغییر فیلترها یا ایجاد اولین لینک پرداخت از طریق API، موارد اینجا نمایش داده می‌شوند."
+              title="اطلاعاتی برای این فیلتر پیدا نشد"
+              description="با تغییر فیلترها یا ایجاد لینک جدید از طریق API، موارد اینجا نمایش داده می‌شوند."
             />
           ) : (
-            <Table>
+            <>
+              <div className="grid gap-3 md:hidden">
+                {items.map((item) => {
+                  const linkUrl = `${checkoutOrigin}/p/${item.id}`;
+                  const toman = formatTomanParts(item.total_amount_rial);
+                  return (
+                    <div key={item.id} className="space-y-2.5 rounded-2xl border border-border/80 bg-card p-4 shadow-card">
+                      <div className="flex items-center justify-between gap-2">
+                        <Link href={`/payment-links/${item.id}`} dir="ltr" className="font-mono text-xs font-bold text-primary hover:underline">
+                          {item.order_ref}
+                        </Link>
+                        <Badge dot variant={statusBadgeVariant(item.status)}>
+                          {ORDER_STATUS_FA[item.status] ?? item.status}
+                        </Badge>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                        <span className="text-base font-extrabold">{toman.tomanNumber} تومان</span>
+                        <span className="text-xs text-muted-foreground">{item.merchant_name}</span>
+                      </div>
+                      <div className="flex items-center justify-between gap-2 border-t border-border/60 pt-2">
+                        <CopyButton value={linkUrl} label="کپی لینک" toastMessage="آدرس پرداخت کپی شد" variant="outline" size="sm" showText />
+                        <Button variant="outline" size="sm" asChild>
+                          <Link href={`/payment-links/${item.id}`}>جزئیات</Link>
+                        </Button>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+              <div className="hidden md:block">
+                <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>تاریخ ایجاد</TableHead>
@@ -243,6 +307,8 @@ export default function PaymentLinksPage() {
                 })}
               </TableBody>
             </Table>
+              </div>
+            </>
           )}
 
           <PaginationControls

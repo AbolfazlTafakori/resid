@@ -30,7 +30,7 @@ export function MerchantTabs({ merchantId }: { merchantId: string }) {
   return (
     <nav
       aria-label="زیربخش‌های فروشنده"
-      className="mb-6 flex flex-wrap gap-1.5 rounded-xl border border-border/80 bg-card p-1.5 shadow-card"
+      className="no-scrollbar mb-6 flex gap-1.5 overflow-x-auto rounded-2xl border border-border/80 bg-card p-1.5 shadow-card sm:flex-wrap"
     >
       {tabs.map((tab) => {
         const Icon = tab.icon;
@@ -41,7 +41,7 @@ export function MerchantTabs({ merchantId }: { merchantId: string }) {
             href={tab.href}
             aria-current={active ? 'page' : undefined}
             className={cn(
-              'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+              'inline-flex min-h-[38px] shrink-0 items-center gap-1.5 whitespace-nowrap rounded-xl px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
               active
                 ? 'bg-primary text-primary-foreground shadow-sm'
                 : 'text-muted-foreground hover:bg-muted/70 hover:text-foreground',

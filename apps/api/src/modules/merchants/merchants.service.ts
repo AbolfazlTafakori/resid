@@ -116,8 +116,9 @@ export class MerchantsService {
       rateLimitPerMin: input.settings?.rateLimitPerMin ?? 60,
       orderTtlMinutes: input.settings?.orderTtlMinutes ?? 15,
       cooldownMinutes: input.settings?.cooldownMinutes ?? 45,
-      allowedNotificationPackages:
-        input.settings?.allowedNotificationPackages ?? [...DEFAULT_ALLOWED_NOTIFICATION_PACKAGES],
+      allowedNotificationPackages: input.settings?.allowedNotificationPackages ?? [
+        ...DEFAULT_ALLOWED_NOTIFICATION_PACKAGES,
+      ],
     };
 
     const merchant = await this.repo.createWithOwner({
@@ -170,9 +171,7 @@ export class MerchantsService {
       sealedNewSecret = sealSecret(rawNewSecret, this.config.env.APP_ENCRYPTION_KEY);
     }
 
-    const mergedSettings = input.settings
-      ? { ...before.settings, ...input.settings }
-      : undefined;
+    const mergedSettings = input.settings ? { ...before.settings, ...input.settings } : undefined;
 
     const updated = await this.repo.updateById(merchantId, {
       ...(input.name !== undefined ? { name: input.name } : {}),
@@ -215,6 +214,42 @@ export class MerchantsService {
     ip: string,
   ) {
     return this.update(admin, merchantId, { status }, ip);
+  }
+
+  async remove(admin: AdminAuthContext, merchantId: string, ip: string) {
+    await this.assertMembership(admin, merchantId);
+    const before = await this.repo.findById(merchantId);
+    if (!before) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Merchant Not Found',
+        detail: 'Merchant does not exist',
+      });
+    }
+
+    const deleted = await this.repo.softDeleteById(merchantId);
+    if (!deleted) {
+      throw new AppProblemException({
+        status: HttpStatus.NOT_FOUND,
+        code: ERROR_CODES.NOT_FOUND,
+        title: 'Merchant Not Found',
+        detail: 'Merchant does not exist',
+      });
+    }
+
+    await this.audit.log({
+      actorUserId: admin.userId,
+      merchantId,
+      action: 'merchant.delete',
+      entity: 'merchant',
+      entityId: merchantId,
+      before: sanitizeMerchant(before),
+      after: { deleted_at: new Date().toISOString(), status: 'suspended' },
+      ip,
+    });
+
+    return { ok: true };
   }
 
   private async assertMembership(admin: AdminAuthContext, merchantId: string): Promise<void> {

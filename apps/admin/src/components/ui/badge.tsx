@@ -17,6 +17,7 @@ const badgeVariants = cva(
         destructive:
           'border-red-200/90 bg-red-50 text-red-800 dark:border-red-800/50 dark:bg-red-950/70 dark:text-red-300',
         info: 'border-sky-200/90 bg-sky-50 text-sky-800 dark:border-sky-800/50 dark:bg-sky-950/70 dark:text-sky-300',
+        blue: 'border-primary/25 bg-primary/10 text-primary',
         outline: 'border-border bg-background/60 text-foreground',
       },
     },
@@ -33,6 +34,7 @@ const DOT_TONES: Record<NonNullable<VariantProps<typeof badgeVariants>['variant'
   warning: 'bg-amber-500 dark:bg-amber-400',
   destructive: 'bg-red-500 dark:bg-red-400',
   info: 'bg-sky-500 dark:bg-sky-400',
+  blue: 'bg-primary',
   outline: 'bg-foreground/60',
 };
 

@@ -6,12 +6,17 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { cn } from '@/lib/format';
 
-export type StatTone = 'emerald' | 'sky' | 'amber' | 'rose' | 'slate';
+export type StatTone = 'blue' | 'emerald' | 'sky' | 'amber' | 'rose' | 'slate';
 
 const TONE_CLASSES: Record<
   StatTone,
   { iconBg: string; value: string; accentBar: string }
 > = {
+  blue: {
+    iconBg: 'bg-primary/10 text-primary ring-1 ring-primary/20',
+    value: 'text-primary',
+    accentBar: 'from-primary/80 via-brand-sky/35 to-transparent',
+  },
   emerald: {
     iconBg: 'bg-emerald-500/12 text-emerald-700 ring-1 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-400',
     value: 'text-emerald-700 dark:text-emerald-400',
@@ -20,7 +25,7 @@ const TONE_CLASSES: Record<
   sky: {
     iconBg: 'bg-sky-500/12 text-sky-700 ring-1 ring-sky-500/20 dark:bg-sky-500/15 dark:text-sky-400',
     value: 'text-sky-700 dark:text-sky-400',
-    accentBar: 'from-sky-500/70 via-sky-500/20 to-transparent',
+    accentBar: 'from-brand-sky/75 via-brand-cyan/25 to-transparent',
   },
   amber: {
     iconBg: 'bg-amber-500/12 text-amber-700 ring-1 ring-amber-500/25 dark:bg-amber-500/15 dark:text-amber-400',
@@ -47,7 +52,7 @@ export function StatCard({
   remainderBadge,
   sub,
   icon: Icon,
-  tone = 'slate',
+  tone = 'blue',
   loading = false,
 }: {
   href?: string;
@@ -65,7 +70,7 @@ export function StatCard({
   const cardInner = (
     <Card
       variant={href ? 'interactive' : 'default'}
-      className="relative h-full overflow-hidden"
+      className="relative h-full overflow-hidden rounded-2xl"
     >
       <div
         aria-hidden="true"
@@ -88,7 +93,7 @@ export function StatCard({
             )}
             <div
               className={cn(
-                'flex h-8 w-8 items-center justify-center rounded-lg transition-transform duration-150 group-hover:scale-105',
+                'flex h-9 w-9 items-center justify-center rounded-xl transition-transform duration-150 group-hover:scale-105',
                 styles.iconBg,
               )}
             >
@@ -127,7 +132,7 @@ export function StatCard({
     return (
       <Link
         href={href}
-        className="group block h-full rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+        className="group block h-full rounded-2xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
       >
         {cardInner}
       </Link>

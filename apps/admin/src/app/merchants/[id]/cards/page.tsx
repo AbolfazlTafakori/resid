@@ -26,7 +26,9 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Label, Select } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
+import { useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import { BANK_LABELS_FA, normalizeInputDigits, toPersianDigits } from '@/lib/format';
 
@@ -45,6 +47,7 @@ interface CardItem extends CardSharing {
 export default function MerchantCardsPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { canOperate, isSupportOnly } = useAdminPermissions(id);
   const [page, setPage] = React.useState(1);
   const [statusFilter, setStatusFilter] = React.useState('');
   const [bankCode, setBankCode] = React.useState('melli');
@@ -135,9 +138,11 @@ export default function MerchantCardsPage() {
     cardMasked.trim() || normalizeInputDigits(cardFull).replace(/\D/g, '').slice(0, 16);
 
   return (
-    <AdminShell title="کارت‌های بانکی فروشنده" subtitle="مدیریت کارت‌های مقصد تسویه و پیش‌نمایش شتابی">
+    <AdminShell title="کارت‌های بانکی فروشنده" subtitle="مدیریت کارت‌های مقصد تسویه و اشتراک‌گذاری کنترل‌شده بین فروشگاه‌ها">
       <MerchantTabs merchantId={id} />
+      {isSupportOnly && <ReadOnlyRoleBanner />}
 
+      {canOperate && (
       <Card className="mb-6">
         <CardHeader className="pb-3">
           <CardTitle className="flex items-center gap-2">
@@ -253,6 +258,7 @@ export default function MerchantCardsPage() {
           </div>
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardContent className="pt-5">
@@ -278,6 +284,8 @@ export default function MerchantCardsPage() {
 
           {cardsQuery.isLoading ? (
             <CardGridSkeleton count={3} />
+          ) : cardsQuery.isError ? (
+            <QueryErrorBanner error={cardsQuery.error} onRetry={() => void cardsQuery.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState icon={CreditCard} title="کارتی ثبت نشده است" />
           ) : (
@@ -298,15 +306,17 @@ export default function MerchantCardsPage() {
                       <>
                         <AccountNumberRow
                           accountNumber={c.account_number}
-                          onSave={(value) =>
-                            accountMutation.mutateAsync({ id: c.id, accountNumber: value })
-                          }
+                          readOnly={!canOperate}
+                          onSave={async (value) => {
+                            if (!canOperate) return;
+                            await accountMutation.mutateAsync({ id: c.id, accountNumber: value });
+                          }}
                         />
                         <SharedWithNote sharing={c} />
                       </>
                     )
                   }
-                  actions={c.is_shared_in ? undefined : (
+                  actions={!canOperate || c.is_shared_in ? undefined : (
                     <>
                       <ShareCardButton merchantId={id} card={c} />
                       <Button

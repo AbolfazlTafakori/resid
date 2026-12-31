@@ -15,6 +15,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Label, Select } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -24,6 +25,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   DEVICE_HEALTH_FA,
@@ -67,6 +69,7 @@ function ownCards({ items }: { items: CardOption[] }) {
 export default function MerchantDevicesPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { canOperate, isSupportOnly } = useAdminPermissions(id);
   const [page, setPage] = React.useState(1);
   const [cardId, setCardId] = React.useState('');
   const [label, setLabel] = React.useState('');
@@ -105,7 +108,7 @@ export default function MerchantDevicesPage() {
       setSimLabel('');
       void qc.invalidateQueries({ queryKey: ['merchant-devices', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const toggleMutation = useMutation({
@@ -118,7 +121,7 @@ export default function MerchantDevicesPage() {
       setConfirmToggle(null);
       void qc.invalidateQueries({ queryKey: ['merchant-devices', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const rePairMutation = useMutation({
@@ -129,7 +132,7 @@ export default function MerchantDevicesPage() {
       setIssuedCode(dev.pairing_code ?? null);
       void qc.invalidateQueries({ queryKey: ['merchant-devices', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const items = devicesQuery.data?.items ?? [];
@@ -137,7 +140,9 @@ export default function MerchantDevicesPage() {
   return (
     <AdminShell title="دستگاه‌های رله فروشنده">
       <MerchantTabs merchantId={id} />
+      {isSupportOnly && <ReadOnlyRoleBanner />}
 
+      {canOperate && (
       <Card className="mb-6">
         <CardHeader>
           <CardTitle>ایجاد کد جفت‌سازی دستگاه اندروید</CardTitle>
@@ -191,23 +196,31 @@ export default function MerchantDevicesPage() {
           </form>
 
           {issuedCode && (
-            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-lg border border-emerald-300 bg-emerald-50 p-3 text-sm text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+            <div className="mt-4 flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-sm text-amber-950 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-100">
               <div>
-                کد جفت‌سازی 8 رقمی یک‌بارمصرف (اعتبار 10 دقیقه · فقط همین یک‌بار نمایش داده می‌شود):{' '}
+                کد جفت‌سازی ۸ رقمی یک‌بارمصرف (اعتبار ۱۰ دقیقه · فقط همین یک‌بار نمایش داده می‌شود):{' '}
                 <span dir="ltr" className="font-mono text-lg font-bold tracking-wider">
                   {issuedCode}
                 </span>
               </div>
-              <CopyButton value={issuedCode} label="کپی کد" toastMessage="کد جفت‌سازی کپی شد" variant="outline" showText />
+              <div className="flex items-center gap-1.5">
+                <CopyButton value={issuedCode} label="کپی کد" toastMessage="کد جفت‌سازی کپی شد" variant="outline" showText />
+                <Button type="button" size="sm" variant="ghost" onClick={() => setIssuedCode(null)}>
+                  بستن و پاک‌کردن
+                </Button>
+              </div>
             </div>
           )}
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardContent className="pt-5">
           {devicesQuery.isLoading ? (
             <TableSkeleton rows={4} cols={8} />
+          ) : devicesQuery.isError ? (
+            <QueryErrorBanner error={devicesQuery.error} onRetry={() => void devicesQuery.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState icon={Smartphone} title="دستگاهی ثبت نشده است" />
           ) : (
@@ -274,26 +287,28 @@ export default function MerchantDevicesPage() {
                       {formatRelativeTimeFa(d.last_heartbeat_at)}
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          variant={d.status === 'disabled' ? 'default' : 'outline'}
-                          size="sm"
-                          onClick={() => setConfirmToggle(d)}
-                        >
-                          {d.status === 'disabled' ? 'فعال‌سازی' : 'غیرفعال'}
-                        </Button>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="sm"
-                          onClick={() => rePairMutation.mutate(d)}
-                          disabled={rePairMutation.isPending}
-                        >
-                          <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>جفت‌سازی مجدد</span>
-                        </Button>
-                      </div>
+                      {canOperate && (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            variant={d.status === 'disabled' ? 'default' : 'outline'}
+                            size="sm"
+                            onClick={() => setConfirmToggle(d)}
+                          >
+                            {d.status === 'disabled' ? 'فعال‌سازی' : 'غیرفعال'}
+                          </Button>
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            onClick={() => rePairMutation.mutate(d)}
+                            disabled={rePairMutation.isPending}
+                          >
+                            <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>جفت‌سازی مجدد</span>
+                          </Button>
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

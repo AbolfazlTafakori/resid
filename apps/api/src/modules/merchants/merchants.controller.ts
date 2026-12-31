@@ -1,6 +1,7 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   Param,
   ParseUUIDPipe,
@@ -11,11 +12,7 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiTags } from '@nestjs/swagger';
-import {
-  createMerchantSchema,
-  merchantSettingsSchema,
-  updateMerchantSchema,
-} from '@resid/shared';
+import { createMerchantSchema, merchantSettingsSchema, updateMerchantSchema } from '@resid/shared';
 import type { Response } from 'express';
 import { ClientIp, CurrentAdmin, Roles } from '../../common/decorators/auth.decorators';
 import { AdminJwtGuard } from '../../common/guards/admin-jwt.guard';
@@ -120,6 +117,17 @@ export class MerchantsController {
     @ClientIp() ip: string,
   ) {
     return this.merchantsService.setStatus(admin, merchantId, 'active', ip);
+  }
+
+  @Delete(':merchantId')
+  @Roles('owner')
+  @ApiOperation({ summary: 'Soft-delete a merchant and suspend its operations' })
+  async remove(
+    @CurrentAdmin() admin: AdminAuthContext,
+    @Param('merchantId', ParseUUIDPipe) merchantId: string,
+    @ClientIp() ip: string,
+  ) {
+    return this.merchantsService.remove(admin, merchantId, ip);
   }
 
   @Get(':merchantId/settings')

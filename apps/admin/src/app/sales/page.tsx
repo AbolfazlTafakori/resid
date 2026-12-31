@@ -13,6 +13,7 @@ import {
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
+import { QueryErrorBanner } from '@/components/ui/query-state';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
@@ -44,8 +45,8 @@ export default function SalesPage() {
 
   return (
     <AdminShell
-      title="فروش فروشگاه‌ها"
-      subtitle="فروش هر فروشگاه جدا از بقیه، حتی وقتی کارت مشترک دارند"
+      title="حسابداری و فروش"
+      subtitle="نمای یکپارچهٔ مالک از فروش، پرداخت موفق و برگشت هر فروشگاه، حتی با کارت‌های مشترک"
       actions={
         <Button asChild variant="outline" size="sm">
           <a href={buildBffCsvUrl('sales', period.params)} download>
@@ -63,9 +64,11 @@ export default function SalesPage() {
           value={gross?.tomanNumber ?? null}
           unit="تومان"
           remainderBadge={gross?.remainderText}
-          sub={totals ? [formatRial(totals.gross_rial), change?.text].filter(Boolean).join(' · ') : ''}
+          sub={
+            totals ? [formatRial(totals.gross_rial), change?.text].filter(Boolean).join(' · ') : ''
+          }
           icon={Coins}
-          tone="emerald"
+          tone="blue"
           loading={query.isLoading}
         />
         <StatCard
@@ -91,7 +94,11 @@ export default function SalesPage() {
       {query.isLoading ? (
         <CardGridSkeleton count={3} />
       ) : query.isError ? (
-        <EmptyState icon={Store} title="گزارش فروش دریافت نشد" description={query.error.message} />
+        <QueryErrorBanner
+          error={query.error}
+          title="گزارش فروش فروشگاه‌ها دریافت نشد."
+          onRetry={() => void query.refetch()}
+        />
       ) : shops.length === 0 ? (
         <EmptyState icon={Store} title="هنوز فروشگاهی ندارید" />
       ) : (

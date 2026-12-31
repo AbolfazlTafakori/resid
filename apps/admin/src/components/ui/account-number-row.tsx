@@ -16,9 +16,11 @@ export function cleanAccountNumber(input: string): string {
 export function AccountNumberRow({
   accountNumber,
   onSave,
+  readOnly = false,
 }: {
   accountNumber: string | null;
   onSave: (accountNumber: string | null) => Promise<unknown>;
+  readOnly?: boolean;
 }) {
   const [draft, setDraft] = React.useState<string | null>(null);
   const [saving, setSaving] = React.useState(false);
@@ -43,17 +45,19 @@ export function AccountNumberRow({
           <span dir="ltr" className="truncate font-mono text-[11px] font-medium text-foreground">
             {accountNumber ?? 'ثبت نشده'}
           </span>
-          <Button
-            type="button"
-            size="icon"
-            variant="ghost"
-            className="h-6 w-6 shrink-0"
-            aria-label="ویرایش شماره حساب"
-            title={ACCOUNT_NUMBER_HINT}
-            onClick={() => setDraft(accountNumber ?? '')}
-          >
-            <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
-          </Button>
+          {!readOnly && (
+            <Button
+              type="button"
+              size="icon"
+              variant="ghost"
+              className="h-6 w-6 shrink-0"
+              aria-label="ویرایش شماره حساب"
+              title={ACCOUNT_NUMBER_HINT}
+              onClick={() => setDraft(accountNumber ?? '')}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden="true" />
+            </Button>
+          )}
         </div>
       ) : (
         <form

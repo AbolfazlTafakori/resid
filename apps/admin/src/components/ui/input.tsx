@@ -7,7 +7,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     <input
       type={type}
       className={cn(
-        'flex h-9 w-full rounded-lg border border-input bg-background/90 px-3 py-1.5 text-sm shadow-[0_1px_1px_rgba(15,23,42,0.02)] transition-all placeholder:text-muted-foreground/80 hover:border-muted-foreground/40 focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-10 w-full rounded-xl border border-input bg-background/95 px-3 py-2 text-sm shadow-[0_1px_1px_rgba(7,21,54,0.02)] transition-all placeholder:text-muted-foreground/80 hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       ref={ref}
@@ -25,7 +25,7 @@ export const Select = React.forwardRef<
     <select
       ref={ref}
       className={cn(
-        'flex h-9 w-full appearance-none rounded-lg border border-input bg-background/90 ps-3 pe-8 py-1 text-xs sm:text-sm font-medium text-foreground shadow-[0_1px_1px_rgba(15,23,42,0.02)] transition-all hover:border-muted-foreground/40 focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-10 w-full appearance-none rounded-xl border border-input bg-background/95 ps-3 pe-8 py-2 text-xs sm:text-sm font-medium text-foreground shadow-[0_1px_1px_rgba(7,21,54,0.02)] transition-all hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}
@@ -33,7 +33,7 @@ export const Select = React.forwardRef<
       {children}
     </select>
     <ChevronDown
-      className="pointer-events-none absolute end-2.5 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-muted-foreground"
+      className="pointer-events-none absolute end-2.5 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
       aria-hidden="true"
     />
   </div>
@@ -46,7 +46,7 @@ export const Textarea = React.forwardRef<
 >(({ className, ...props }, ref) => (
   <textarea
     className={cn(
-      'flex min-h-[84px] w-full rounded-lg border border-input bg-background/90 px-3 py-2 text-sm shadow-[0_1px_1px_rgba(15,23,42,0.02)] transition-all placeholder:text-muted-foreground/80 hover:border-muted-foreground/40 focus-visible:border-primary/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
+      'flex min-h-[88px] w-full rounded-xl border border-input bg-background/95 px-3 py-2 text-sm shadow-[0_1px_1px_rgba(7,21,54,0.02)] transition-all placeholder:text-muted-foreground/80 hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
       className,
     )}
     ref={ref}

@@ -17,8 +17,10 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Label } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import { VirtualListContainer } from '@/components/ui/virtual-table-wrapper';
+import { formatAdminErrorFa, ROLE_LABELS_FA, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   buildConfirmDescriptionFa,
@@ -61,6 +63,7 @@ interface UnmatchedItem {
 export default function UnmatchedPage() {
   const qc = useQueryClient();
   const { merchantId } = useMerchantScope();
+  const { canOperate, role, meQuery } = useAdminPermissions(merchantId || undefined);
   const [page, setPage] = React.useState(1);
   const [includeInvalid, setIncludeInvalid] = React.useState(true);
   const [selectedId, setSelectedId] = React.useState<string | null>(null);
@@ -123,7 +126,7 @@ export default function UnmatchedPage() {
           setOrderIdInput(preselectedOrderId(prev.candidate_orders));
           setIgnoreReason('');
         }
-      } else if (e.key === 'Enter' && selected && canConfirm) {
+      } else if (e.key === 'Enter' && selected && canConfirm && canOperate) {
         e.preventDefault();
         setConfirmOpen(true);
       }
@@ -131,7 +134,7 @@ export default function UnmatchedPage() {
 
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [items, selectedId, selected, canConfirm]);
+  }, [items, selectedId, selected, canConfirm, canOperate]);
 
   const confirmMutation = useMutation({
     mutationFn: () =>
@@ -146,7 +149,7 @@ export default function UnmatchedPage() {
       void qc.invalidateQueries({ queryKey: ['unmatched'] });
       void qc.invalidateQueries({ queryKey: ['orders'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const ignoreMutation = useMutation({
@@ -163,7 +166,7 @@ export default function UnmatchedPage() {
       void qc.invalidateQueries({ queryKey: ['unmatched'] });
       void qc.invalidateQueries({ queryKey: ['orders'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const paidReviewQuery = useQuery({
@@ -189,7 +192,7 @@ export default function UnmatchedPage() {
       void qc.invalidateQueries({ queryKey: ['orders'] });
       void qc.invalidateQueries({ queryKey: ['unmatched'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const paidReviewOrders = paidReviewQuery.data?.items ?? [];
@@ -200,10 +203,12 @@ export default function UnmatchedPage() {
       subtitle="بررسی دستی پیامک‌ها و اعلان‌های بانکی و اتصال به سفارش منتظر پرداخت"
       actions={
         <div className="flex flex-wrap items-center gap-2">
-          <div className="hidden items-center gap-1.5 rounded-md border bg-card px-2.5 py-1 text-[11px] text-muted-foreground sm:flex">
-            <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>جابه جایی با ↑ / ↓ · تایید با Enter</span>
-          </div>
+          {canOperate && (
+            <div className="hidden items-center gap-1.5 rounded-md border bg-card px-2.5 py-1 text-[11px] text-muted-foreground sm:flex">
+              <Keyboard className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>جابه جایی با ↑ / ↓ · تایید با Enter</span>
+            </div>
+          )}
           <Button
             type="button"
             variant={includeInvalid ? 'default' : 'outline'}
@@ -218,6 +223,9 @@ export default function UnmatchedPage() {
         </div>
       }
     >
+      {!canOperate && !meQuery.isLoading ? (
+        <ReadOnlyRoleBanner roleLabel={role ? ROLE_LABELS_FA[role] : undefined} />
+      ) : null}
       {paidReviewOrders.length > 0 && (
         <Card className="mb-6 border-amber-300 bg-amber-50/50 dark:border-amber-800 dark:bg-amber-950/30">
           <CardHeader className="pb-2">
@@ -236,15 +244,17 @@ export default function UnmatchedPage() {
                   <span className="tabular-nums font-medium">{formatToman(o.total_amount_rial)}</span>
                   {o.escalated_at && <Badge variant="warning">ارجاع‌شده توسط پذیرنده</Badge>}
                 </div>
-                <Button
-                  type="button"
-                  size="sm"
-                  disabled={confirmReviewMutation.isPending}
-                  onClick={() => confirmReviewMutation.mutate(o.id)}
-                >
-                  <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>تایید نهایی پرداخت</span>
-                </Button>
+                {canOperate && (
+                  <Button
+                    type="button"
+                    size="sm"
+                    disabled={confirmReviewMutation.isPending}
+                    onClick={() => confirmReviewMutation.mutate(o.id)}
+                  >
+                    <CheckCircle2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>تایید نهایی پرداخت</span>
+                  </Button>
+                )}
               </div>
             ))}
           </CardContent>
@@ -256,6 +266,12 @@ export default function UnmatchedPage() {
           <Skeleton className="h-96 lg:col-span-5" />
           <Skeleton className="h-96 lg:col-span-7" />
         </div>
+      ) : query.isError ? (
+        <QueryErrorBanner
+          error={query.error}
+          title="دریافت صف مغایرت‌ها انجام نشد."
+          onRetry={() => void query.refetch()}
+        />
       ) : items.length === 0 ? (
         <Card>
           <CardContent className="pt-6">
@@ -428,53 +444,61 @@ export default function UnmatchedPage() {
                     onSelect={setOrderIdInput}
                   />
 
-                  {/* Confirm Form */}
-                  <div className="space-y-3 rounded-lg border p-4">
-                    <Label htmlFor="unmatched-order-id">شناسه سفارش مقصد (Order UUID)</Label>
-                    <div className="flex flex-wrap gap-2">
-                      <Input
-                        id="unmatched-order-id"
-                        dir="ltr"
-                        className="flex-1 font-mono text-xs"
-                        placeholder="00000000-0000-0000-0000-000000000000"
-                        value={orderIdInput}
-                        onChange={(e) => setOrderIdInput(e.target.value)}
-                      />
-                      <Button
-                        type="button"
-                        disabled={!canConfirm || confirmMutation.isPending}
-                        onClick={() => setConfirmOpen(true)}
-                      >
-                        <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
-                        <span>تایید و تطبیق دستی</span>
-                      </Button>
-                    </div>
-                  </div>
+                  {canOperate ? (
+                    <>
+                      {/* Confirm Form */}
+                      <div className="space-y-3 rounded-xl border p-4">
+                        <Label htmlFor="unmatched-order-id">شناسه سفارش مقصد (Order UUID)</Label>
+                        <div className="flex flex-wrap gap-2">
+                          <Input
+                            id="unmatched-order-id"
+                            dir="ltr"
+                            className="flex-1 font-mono text-xs"
+                            placeholder="00000000-0000-0000-0000-000000000000"
+                            value={orderIdInput}
+                            onChange={(e) => setOrderIdInput(e.target.value)}
+                          />
+                          <Button
+                            type="button"
+                            disabled={!canConfirm || confirmMutation.isPending}
+                            onClick={() => setConfirmOpen(true)}
+                          >
+                            <CheckCircle2 className="h-4 w-4" aria-hidden="true" />
+                            <span>تایید و تطبیق دستی</span>
+                          </Button>
+                        </div>
+                      </div>
 
-                  {/* Ignore with Reason */}
-                  <div className="space-y-2 rounded-lg border border-dashed p-4">
-                    <Label htmlFor="ignore-reason" className="text-xs text-muted-foreground">
-                      نادیده‌گرفتن پیام (اختیاری: ثبت علت برای گزارش ممیزی)
-                    </Label>
-                    <div className="flex flex-wrap gap-2">
-                      <Input
-                        id="ignore-reason"
-                        placeholder="مثلاً: پیام تکراری، تراکنش شخصی یا برداشت..."
-                        value={ignoreReason}
-                        onChange={(e) => setIgnoreReason(e.target.value)}
-                        className="flex-1 text-xs"
-                      />
-                      <Button
-                        type="button"
-                        variant="outline"
-                        disabled={ignoreMutation.isPending}
-                        onClick={() => ignoreMutation.mutate(selected.id)}
-                      >
-                        <Ban className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>نادیده‌گرفتن</span>
-                      </Button>
+                      {/* Ignore with Reason */}
+                      <div className="space-y-2 rounded-xl border border-dashed p-4">
+                        <Label htmlFor="ignore-reason" className="text-xs text-muted-foreground">
+                          نادیده‌گرفتن پیام (اختیاری: ثبت علت برای گزارش ممیزی)
+                        </Label>
+                        <div className="flex flex-wrap gap-2">
+                          <Input
+                            id="ignore-reason"
+                            placeholder="مثلاً: پیام تکراری، تراکنش شخصی یا برداشت..."
+                            value={ignoreReason}
+                            onChange={(e) => setIgnoreReason(e.target.value)}
+                            className="flex-1 text-xs"
+                          />
+                          <Button
+                            type="button"
+                            variant="outline"
+                            disabled={ignoreMutation.isPending}
+                            onClick={() => ignoreMutation.mutate(selected.id)}
+                          >
+                            <Ban className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>نادیده‌گرفتن</span>
+                          </Button>
+                        </div>
+                      </div>
+                    </>
+                  ) : (
+                    <div className="rounded-xl border border-border/70 bg-muted/35 p-3.5 text-xs text-muted-foreground">
+                      نقش پشتیبانی امکان اتصال دستی یا نادیده‌گرفتن پیام بانکی را ندارد.
                     </div>
-                  </div>
+                  )}
                 </CardContent>
               </>
             ) : (

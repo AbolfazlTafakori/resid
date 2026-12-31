@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { CheckCircle2, Coins, Download, Percent, Receipt, Wallet } from 'lucide-react';
+import { CheckCircle2, Coins, Download, Info, Percent, Receipt, Wallet } from 'lucide-react';
 import * as React from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { Badge } from '@/components/ui/badge';
@@ -9,6 +9,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { JalaliDateRangePicker } from '@/components/ui/jalali-date-range-picker';
+import { QueryErrorBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
 import {
@@ -91,6 +92,14 @@ export default function SettlementPage() {
         </Button>
       }
     >
+      <div className="mb-5 flex items-start gap-2.5 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3 text-xs leading-6 text-foreground">
+        <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+        <span>
+          <strong>گزارش محاسباتی بدون عملیات انتقال وجه:</strong> ارقام زیر صرفاً از روی تراکنش‌های موفق و
+          نرخ پلن هر پذیرنده محاسبه می‌شوند و نشان‌دهندهٔ انجام تسویه بانکی یا کسر خودکار نیستند.
+        </span>
+      </div>
+
       <Card className="mb-6">
         <CardContent className="flex flex-wrap items-center justify-between gap-3 p-4">
           <span className="text-xs font-medium text-muted-foreground">
@@ -117,7 +126,7 @@ export default function SettlementPage() {
           remainderBadge={gross?.remainderText}
           sub={data ? formatRial(data.totals.gross_rial) : ''}
           icon={Coins}
-          tone="slate"
+          tone="blue"
           loading={query.isLoading}
         />
         <StatCard
@@ -159,6 +168,12 @@ export default function SettlementPage() {
         <CardContent className="pt-5">
           {query.isLoading ? (
             <TableSkeleton rows={5} cols={7} />
+          ) : query.isError ? (
+            <QueryErrorBanner
+              error={query.error}
+              title="دریافت گزارش تسویه و کارمزد انجام نشد."
+              onRetry={() => void query.refetch()}
+            />
           ) : !data || data.items.length === 0 ? (
             <EmptyState
               icon={Receipt}
@@ -166,51 +181,78 @@ export default function SettlementPage() {
               description="تراکنش پرداخت‌شده‌ای در بازه انتخابی یافت نشد."
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>فروشنده</TableHead>
-                  <TableHead>پلن / نرخ</TableHead>
-                  <TableHead>تعداد موفق</TableHead>
-                  <TableHead>جمع ناخالص (ریال)</TableHead>
-                  <TableHead>کارمزد (ریال)</TableHead>
-                  <TableHead>خالص (ریال)</TableHead>
-                  <TableHead>نیازمند بررسی</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="grid gap-3 md:hidden">
                 {data.items.map((row) => (
-                  <TableRow key={row.merchant_id}>
-                    <TableCell>
-                      <div className="font-medium text-foreground">{row.merchant_name}</div>
-                      <div dir="ltr" className="font-mono text-[11px] text-muted-foreground">
-                        {row.merchant_slug}
+                  <div key={row.merchant_id} className="space-y-2.5 rounded-2xl border border-border/80 bg-card p-4 shadow-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="font-bold">{row.merchant_name}</div>
+                        <div dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+                          {row.merchant_slug}
+                        </div>
                       </div>
-                    </TableCell>
-                    <TableCell>
                       <Badge variant="outline">
                         {row.plan_display_name_fa} ({toPersianDigits(row.fee_percent)}٪)
                       </Badge>
-                    </TableCell>
-                    <TableCell className="tabular-nums font-medium">
-                      {toPersianDigits(row.paid_count)}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-xs">
-                      {formatRial(row.gross_rial)}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-xs text-amber-700 dark:text-amber-400">
-                      {formatRial(row.fee_rial)}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-xs font-bold text-emerald-700 dark:text-emerald-400">
-                      {formatRial(row.net_rial)}
-                    </TableCell>
-                    <TableCell className="tabular-nums text-xs text-muted-foreground">
-                      {toPersianDigits(row.paid_review_count)} ({formatToman(row.paid_review_rial)})
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                    <div className="grid grid-cols-2 gap-2 text-xs tabular-nums">
+                      <div>موفق: <strong>{toPersianDigits(row.paid_count)}</strong></div>
+                      <div>ناخالص: {formatRial(row.gross_rial)}</div>
+                      <div className="text-amber-700 dark:text-amber-400">کارمزد: {formatRial(row.fee_rial)}</div>
+                      <div className="font-bold text-emerald-700 dark:text-emerald-400">خالص: {formatRial(row.net_rial)}</div>
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>فروشنده</TableHead>
+                      <TableHead>پلن / نرخ</TableHead>
+                      <TableHead>تعداد موفق</TableHead>
+                      <TableHead>جمع ناخالص (ریال)</TableHead>
+                      <TableHead>کارمزد (ریال)</TableHead>
+                      <TableHead>خالص (ریال)</TableHead>
+                      <TableHead>نیازمند بررسی</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {data.items.map((row) => (
+                      <TableRow key={row.merchant_id}>
+                        <TableCell>
+                          <div className="font-medium text-foreground">{row.merchant_name}</div>
+                          <div dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+                            {row.merchant_slug}
+                          </div>
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant="outline">
+                            {row.plan_display_name_fa} ({toPersianDigits(row.fee_percent)}٪)
+                          </Badge>
+                        </TableCell>
+                        <TableCell className="tabular-nums font-medium">
+                          {toPersianDigits(row.paid_count)}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-xs">
+                          {formatRial(row.gross_rial)}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-xs text-amber-700 dark:text-amber-400">
+                          {formatRial(row.fee_rial)}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-xs font-bold text-emerald-700 dark:text-emerald-400">
+                          {formatRial(row.net_rial)}
+                        </TableCell>
+                        <TableCell className="tabular-nums text-xs text-muted-foreground">
+                          {toPersianDigits(row.paid_review_count)} ({formatToman(row.paid_review_rial)})
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
         </CardContent>
       </Card>

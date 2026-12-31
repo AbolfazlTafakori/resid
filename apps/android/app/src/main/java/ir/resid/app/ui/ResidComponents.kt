@@ -57,41 +57,17 @@ fun ResidBrandLogo(
     modifier: Modifier = Modifier,
     cornerRadius: Dp = 12.dp,
 ) {
-    val shape = RoundedCornerShape(cornerRadius)
-    val gradient = Brush.linearGradient(
-        colors = listOf(
-            Color(0xFF10B981),
-            Color(0xFF0F7657),
-            Color(0xFF064E3B),
-        ),
-    )
-    Box(
-        modifier = modifier
-            .clip(shape)
-            .background(gradient)
-            .border(1.dp, Color.White.copy(alpha = 0.22f), shape),
-        contentAlignment = Alignment.Center,
+    Surface(
+        modifier = modifier,
+        shape = RoundedCornerShape(cornerRadius),
+        color = Color.White,
+        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
-            val scaleX = size.width / 32f
-            val scaleY = size.height / 32f
-            val path = Path().apply {
-                moveTo(7f * scaleX, 17f * scaleY)
-                lineTo(11f * scaleX, 17f * scaleY)
-                lineTo(14f * scaleX, 10f * scaleY)
-                lineTo(18f * scaleX, 22f * scaleY)
-                lineTo(21f * scaleX, 17f * scaleY)
-                lineTo(25f * scaleX, 17f * scaleY)
-            }
-            drawPath(
-                path = path,
-                color = Color.White,
-                style = Stroke(
-                    width = 2.6f * scaleX,
-                    cap = StrokeCap.Round,
-                    join = StrokeJoin.Round,
-                ),
-            )
+        Box(
+            modifier = Modifier.padding(4.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            ir.tazhadpay.core.ui.TazhadEmblem(size = 28.dp)
         }
     }
 }

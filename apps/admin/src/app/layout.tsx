@@ -21,8 +21,12 @@ const vazirmatn = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'رسید | پنل مدیریت درگاه کارت‌به‌کارت',
-  description: 'سامانه تایید خودکار پرداخت‌های کارت‌به‌کارت',
+  title: 'TazhadPAY | کنسول عملیات پلتفرم پرداخت',
+  description: 'پنل عملیات داخلی پلتفرم پرداخت تژاد پی (TazhadPAY) برای مدیریت پذیرندگان، تراکنش‌ها و سلامت رله',
+  icons: {
+    icon: '/brand/tazhadpay-favicon.png',
+    apple: '/brand/tazhadpay-emblem.png',
+  },
 };
 
 const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem('resid-theme');var d=t==='dark'||((!t||t==='system')&&window.matchMedia('(prefers-color-scheme:dark)').matches);if(d)document.documentElement.classList.add('dark');}catch(e){}})();`;

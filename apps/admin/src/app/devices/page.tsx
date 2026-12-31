@@ -37,8 +37,10 @@ import {
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Select } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { CardGridSkeleton } from '@/components/ui/skeleton';
 import { StatCard } from '@/components/ui/stat-card';
+import { formatAdminErrorFa, ROLE_LABELS_FA, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   cn,
@@ -97,6 +99,7 @@ interface DiagnosticBundleResponse {
 export default function DevicesHealthGridPage() {
   const qc = useQueryClient();
   const { merchantId } = useMerchantScope();
+  const { canOperate, role, meQuery } = useAdminPermissions(merchantId || undefined);
   const [page, setPage] = React.useState(1);
   const [status, setStatus] = React.useState('');
   const [pendingToggle, setPendingToggle] = React.useState<DeviceGridItem | null>(null);
@@ -120,7 +123,7 @@ export default function DevicesHealthGridPage() {
       void qc.invalidateQueries({ queryKey: ['devices-grid'] });
       void qc.invalidateQueries({ queryKey: ['device-diagnostics', updated.id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const handleCopyDiagnosticBundle = async (device: DeviceGridItem) => {
@@ -136,7 +139,7 @@ export default function DevicesHealthGridPage() {
         toast.info('کلیپ‌بورد در دسترس نیست؛ بسته در پنجره جزئیات نمایش داده شد');
       }
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'خطا در دریافت بسته عیب‌یابی');
+      toast.error(formatAdminErrorFa(err));
     } finally {
       setCopyingBundleId(null);
     }
@@ -165,7 +168,7 @@ export default function DevicesHealthGridPage() {
       setPendingToggle(null);
       void qc.invalidateQueries({ queryKey: ['devices-grid'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const rePairMutation = useMutation({
@@ -179,7 +182,7 @@ export default function DevicesHealthGridPage() {
       setIssuedRePair(updated);
       void qc.invalidateQueries({ queryKey: ['devices-grid'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const devices = query.data?.items ?? [];
@@ -224,6 +227,9 @@ export default function DevicesHealthGridPage() {
       }
     >
       {/* Fleet Summary Strip */}
+      {!canOperate && !meQuery.isLoading ? (
+        <ReadOnlyRoleBanner roleLabel={role ? ROLE_LABELS_FA[role] : undefined} />
+      ) : null}
       <div className="mb-6 grid gap-4 sm:grid-cols-3">
         <StatCard
           title="دستگاه‌های آنلاین"
@@ -231,7 +237,7 @@ export default function DevicesHealthGridPage() {
           unit={`از ${toPersianDigits(devices.length)}`}
           sub="متصل و در حال ارسال ضربان منظم"
           icon={Smartphone}
-          tone="emerald"
+          tone="blue"
           loading={query.isLoading}
         />
         <StatCard
@@ -256,6 +262,12 @@ export default function DevicesHealthGridPage() {
 
       {query.isLoading ? (
         <CardGridSkeleton count={6} />
+      ) : query.isError ? (
+        <QueryErrorBanner
+          error={query.error}
+          title="دریافت فهرست دستگاه‌های رله انجام نشد."
+          onRetry={() => void query.refetch()}
+        />
       ) : devices.length === 0 ? (
         <Card>
           <CardContent className="pt-6">
@@ -484,24 +496,28 @@ export default function DevicesHealthGridPage() {
                       <ClipboardCopy className="h-3.5 w-3.5" aria-hidden="true" />
                       <span>{copyingBundleId === d.id ? '...' : 'کپی عیب‌یابی'}</span>
                     </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant={d.status === 'disabled' ? 'default' : 'secondary'}
-                      onClick={() => setPendingToggle(d)}
-                    >
-                      {d.status === 'disabled' ? 'فعال‌سازی' : 'غیرفعال‌سازی'}
-                    </Button>
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="outline"
-                      onClick={() => setPendingRePair(d)}
-                      aria-label={`جفت‌سازی مجدد ${d.label}`}
-                    >
-                      <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
-                      <span>جفت‌سازی مجدد</span>
-                    </Button>
+                    {canOperate && (
+                      <>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={d.status === 'disabled' ? 'default' : 'secondary'}
+                          onClick={() => setPendingToggle(d)}
+                        >
+                          {d.status === 'disabled' ? 'فعال‌سازی' : 'غیرفعال‌سازی'}
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => setPendingRePair(d)}
+                          aria-label={`جفت‌سازی مجدد ${d.label}`}
+                        >
+                          <QrCode className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>جفت‌سازی مجدد</span>
+                        </Button>
+                      </>
+                    )}
                   </div>
                 </CardContent>
               </Card>
@@ -565,7 +581,7 @@ export default function DevicesHealthGridPage() {
           <DialogHeader>
             <DialogTitle>کد جفت‌سازی 8 رقمی (نمایش یک‌باره)</DialogTitle>
             <DialogDescription>
-              این کد یک‌بارمصرف را ظرف 10 دقیقه در اپلیکیشن رسید روی گوشی «{issuedRePair?.label ?? ''}» وارد کنید. پس از بستن این پنجره امکان مشاهده مجدد وجود ندارد.
+              این کد یک‌بارمصرف را ظرف 10 دقیقه در اپلیکیشن رله TazhadPAY روی گوشی «{issuedRePair?.label ?? ''}» وارد کنید. پس از بستن این پنجره امکان مشاهده مجدد وجود ندارد.
             </DialogDescription>
           </DialogHeader>
           {issuedRePair?.pairing_code && (
@@ -629,48 +645,50 @@ export default function DevicesHealthGridPage() {
                 ))}
               </div>
 
-              {/* The shops this one phone carries. */}
-              <DeviceMerchants deviceId={detailDevice.id} />
+              {/* The shops this one phone carries (owner/admin only in backend). */}
+              {canOperate && <DeviceMerchants deviceId={detailDevice.id} />}
 
               {/* Owner Developer HTTP Override Section */}
-              <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/80 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
-                <div className="flex items-center justify-between gap-2">
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>کد بازگشایی HTTP توسعه‌دهنده (32 کاراکتر)</span>
-                  </span>
-                  {detailDevice.dev_override && (
-                    <Badge variant="warning" className="text-[10px]">فعال در دستگاه</Badge>
+              {canOperate && (
+                <div className="space-y-2 rounded-lg border border-amber-300 bg-amber-50/80 p-3 text-amber-950 dark:border-amber-800 dark:bg-amber-950/40 dark:text-amber-100">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="flex items-center gap-1.5 font-semibold">
+                      <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>کد بازگشایی HTTP توسعه‌دهنده (32 کاراکتر)</span>
+                    </span>
+                    {detailDevice.dev_override && (
+                      <Badge variant="warning" className="text-[10px]">فعال در دستگاه</Badge>
+                    )}
+                  </div>
+                  <p className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
+                    فقط برای گوشی تست مالک در شبکه محلی (LAN)؛ هرگز در گوشی فروشگاه‌ها یا محیط واقعی استفاده نشود. در بیلد Release صرفاً پس از وارد کردن این کد، آدرس <code dir="ltr" className="font-mono">http://</code> به IP خصوصی پذیرفته می‌شود.
+                  </p>
+                  {detailDevice.dev_override_code && (
+                    <div className="flex items-center justify-between gap-2 rounded border border-amber-300/70 bg-background/80 px-2.5 py-1.5">
+                      <code dir="ltr" className="font-mono text-[11px] font-semibold tracking-wider select-all">
+                        {detailDevice.dev_override_code}
+                      </code>
+                      <div className="flex items-center gap-1">
+                        <CopyButton
+                          value={detailDevice.dev_override_code}
+                          label="کپی کد توسعه‌دهنده"
+                          toastMessage="کد توسعه‌دهنده کپی شد"
+                          size="sm"
+                        />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          disabled={rotateDevOverrideMutation.isPending}
+                          onClick={() => void rotateDevOverrideMutation.mutateAsync(detailDevice.id)}
+                        >
+                          بازنشانی کد
+                        </Button>
+                      </div>
+                    </div>
                   )}
                 </div>
-                <p className="text-[11px] leading-relaxed text-amber-900 dark:text-amber-200">
-                  فقط برای گوشی تست مالک در شبکه محلی (LAN)؛ هرگز در گوشی فروشگاه‌ها یا محیط واقعی استفاده نشود. در بیلد Release صرفاً پس از وارد کردن این کد، آدرس <code dir="ltr" className="font-mono">http://</code> به IP خصوصی پذیرفته می‌شود.
-                </p>
-                {detailDevice.dev_override_code && (
-                  <div className="flex items-center justify-between gap-2 rounded border border-amber-300/70 bg-background/80 px-2.5 py-1.5">
-                    <code dir="ltr" className="font-mono text-[11px] font-semibold tracking-wider select-all">
-                      {detailDevice.dev_override_code}
-                    </code>
-                    <div className="flex items-center gap-1">
-                      <CopyButton
-                        value={detailDevice.dev_override_code}
-                        label="کپی کد توسعه‌دهنده"
-                        toastMessage="کد توسعه‌دهنده کپی شد"
-                        size="sm"
-                      />
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={rotateDevOverrideMutation.isPending}
-                        onClick={() => void rotateDevOverrideMutation.mutateAsync(detailDevice.id)}
-                      >
-                        بازنشانی کد
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
+              )}
 
               {/* Recent Heartbeat Events & Diagnostic Bundle Export */}
               <div className="space-y-2 rounded-lg border bg-muted/20 p-3">
@@ -745,7 +763,7 @@ function DeviceMerchants({ deviceId }: { deviceId: string }) {
       setMerchantId('');
       void qc.invalidateQueries({ queryKey: ['device-merchants', deviceId] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const remove = useMutation({
@@ -755,7 +773,7 @@ function DeviceMerchants({ deviceId }: { deviceId: string }) {
       toast.success('فروشگاه از این گوشی برداشته شد');
       void qc.invalidateQueries({ queryKey: ['device-merchants', deviceId] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const extra = list.data?.merchants ?? [];

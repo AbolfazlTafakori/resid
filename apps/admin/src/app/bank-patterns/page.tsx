@@ -10,8 +10,10 @@ import { TransactionKindsTable } from '@/components/transaction-kinds-table';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -21,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, ROLE_LABELS_FA, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   BANK_LABELS_FA,
@@ -245,7 +248,9 @@ function evaluateClientPreview(params: {
 export default function BankPatternsPage() {
   const qc = useQueryClient();
   const [page, setPage] = React.useState(1);
+  const { canOperate, role, meQuery } = useAdminPermissions();
   const [filterBank, setFilterBank] = React.useState('');
+  const [deletePkgTarget, setDeletePkgTarget] = React.useState<BankPackageItem | null>(null);
 
   const [editingId, setEditingId] = React.useState<string | null>(null);
   const [editingVersion, setEditingVersion] = React.useState<number | null>(null);
@@ -311,7 +316,7 @@ export default function BankPatternsPage() {
       setEditingVersion(null);
       void qc.invalidateQueries({ queryKey: ['bank-patterns'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const testMutation = useMutation({
@@ -329,7 +334,7 @@ export default function BankPatternsPage() {
       setServerTestOutput(JSON.stringify(data, null, 2));
       toast.success('آزمایش سمت سرور انجام شد');
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const toggleActiveMutation = useMutation({
@@ -342,7 +347,7 @@ export default function BankPatternsPage() {
       toast.success('وضعیت الگو تغییر یافت');
       void qc.invalidateQueries({ queryKey: ['bank-patterns'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const [pkgBankCode, setPkgBankCode] = React.useState('melli');
@@ -374,7 +379,7 @@ export default function BankPatternsPage() {
       setPkgVerified(false);
       void qc.invalidateQueries({ queryKey: ['bank-packages'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const togglePackageMutation = useMutation({
@@ -387,7 +392,7 @@ export default function BankPatternsPage() {
       toast.success('وضعیت پکیج تغییر یافت');
       void qc.invalidateQueries({ queryKey: ['bank-packages'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const deletePackageMutation = useMutation({
@@ -397,9 +402,10 @@ export default function BankPatternsPage() {
       }),
     onSuccess: () => {
       toast.success('پکیج حذف شد');
+      setDeletePkgTarget(null);
       void qc.invalidateQueries({ queryKey: ['bank-packages'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const livePreview = React.useMemo(
@@ -441,6 +447,9 @@ export default function BankPatternsPage() {
       title="الگوهای پردازش پیامک بانکی (Regex)"
       subtitle="ویرایش پویا بدون نیاز به تغییر کد، نسخه برداری خودکار و آزمایش روی بدنه پیامک‌های واقعی"
     >
+      {!canOperate && !meQuery.isLoading ? (
+        <ReadOnlyRoleBanner roleLabel={role ? ROLE_LABELS_FA[role] : undefined} />
+      ) : null}
       <div className="grid gap-6 lg:grid-cols-2">
         {/* Pattern Editor */}
         <Card>
@@ -561,14 +570,20 @@ export default function BankPatternsPage() {
             </div>
 
             <div className="flex flex-wrap gap-2 pt-1">
-              <Button
-                type="button"
-                onClick={() => saveMutation.mutate()}
-                disabled={saveMutation.isPending || Boolean(livePreview.error)}
-              >
-                <Plus className="h-4 w-4" aria-hidden="true" />
-                <span>{editingId ? 'ذخیره تغییرات و ارتقای نسخه' : 'ثبت الگوی جدید'}</span>
-              </Button>
+              {canOperate ? (
+                <Button
+                  type="button"
+                  onClick={() => saveMutation.mutate()}
+                  disabled={saveMutation.isPending || Boolean(livePreview.error)}
+                >
+                  <Plus className="h-4 w-4" aria-hidden="true" />
+                  <span>{editingId ? 'ذخیره تغییرات و ارتقای نسخه' : 'ثبت الگوی جدید'}</span>
+                </Button>
+              ) : (
+                <span className="text-xs text-muted-foreground">
+                  آزمایش الگو برای همه نقش‌ها فعال است؛ ذخیره یا ویرایش نیازمند نقش مدیر یا مالک است.
+                </span>
+              )}
               {editingId && (
                 <Button
                   type="button"
@@ -709,6 +724,12 @@ export default function BankPatternsPage() {
         <CardContent>
           {patternsQuery.isLoading ? (
             <TableSkeleton rows={5} cols={6} />
+          ) : patternsQuery.isError ? (
+            <QueryErrorBanner
+              error={patternsQuery.error}
+              title="دریافت الگوهای بانکی انجام نشد."
+              onRetry={() => void patternsQuery.refetch()}
+            />
           ) : (patternsQuery.data?.items ?? []).length === 0 ? (
             <EmptyState
               icon={Regex}
@@ -716,83 +737,148 @@ export default function BankPatternsPage() {
               description="برای این بانک هنوز الگویی ثبت نشده است."
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>بانک</TableHead>
-                  <TableHead>اولویت</TableHead>
-                  <TableHead>نسخه</TableHead>
-                  <TableHead>عبارت باقاعده</TableHead>
-                  <TableHead>وضعیت</TableHead>
-                  <TableHead>عملیات</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
+            <>
+              <div className="grid gap-3 md:hidden">
                 {(patternsQuery.data?.items ?? []).map((p) => (
-                  <TableRow key={p.id}>
-                    <TableCell className="text-xs font-medium">
-                      {BANK_LABELS_FA[p.bank_code] ?? p.bank_code}{' '}
-                      <span dir="ltr" className="font-mono text-muted-foreground">({p.bank_code})</span>
-                    </TableCell>
-                    <TableCell className="tabular-nums">{toPersianDigits(p.priority)}</TableCell>
-                    <TableCell>
-                      <div className="flex flex-wrap items-center gap-1">
-                        <Badge variant="info" className="tabular-nums">نسخه {toPersianDigits(p.version)}</Badge>
-                        {(p.verified_samples?.length ?? 0) > 0 && (
-                          <Badge variant="success" className="tabular-nums text-[10px]">
-                            +{toPersianDigits(p.verified_samples?.length ?? 0)} نمونه
-                          </Badge>
-                        )}
-                      </div>
-                    </TableCell>
-                    <TableCell dir="ltr" className="max-w-xs truncate font-mono text-xs">
-                      {p.regex}
-                    </TableCell>
-                    <TableCell>
+                  <div key={p.id} className="space-y-2 rounded-2xl border border-border/80 bg-card p-4 shadow-card">
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold">
+                        {BANK_LABELS_FA[p.bank_code] ?? p.bank_code} ({p.bank_code})
+                      </span>
                       <Badge variant={p.active ? 'success' : 'secondary'}>
                         {p.active ? 'فعال' : 'غیرفعال'}
                       </Badge>
-                    </TableCell>
-                    <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => {
-                            setEditingId(p.id);
-                            setEditingVersion(p.version);
-                            setBankCode(p.bank_code);
-                            setPriority(String(p.priority));
-                            setRegex(p.regex);
-                            setAmountGroup(String(p.fields.amountGroup));
-                            setUnitGroup(p.fields.unitGroup ? String(p.fields.unitGroup) : '');
-                            setCardLast4Group(
-                              p.fields.cardLast4Group ? String(p.fields.cardLast4Group) : '',
-                            );
-                            setRefGroup(p.fields.refGroup ? String(p.fields.refGroup) : '');
-                            setAmountUnit(p.fields.amountUnit);
-                            const sample = SMS_CORPUS_BY_BANK[p.bank_code]?.[0];
-                            if (sample) setSampleText(sample.text);
-                          }}
-                        >
-                          <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>ویرایش</span>
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => toggleActiveMutation.mutate(p)}
-                        >
-                          {p.active ? 'غیرفعال' : 'فعال‌سازی'}
-                        </Button>
-                      </div>
-                    </TableCell>
-                  </TableRow>
+                    </div>
+                    <pre dir="ltr" className="overflow-x-auto rounded-lg border bg-muted/40 p-2 font-mono text-[11px]">
+                      {p.regex}
+                    </pre>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="text-muted-foreground tabular-nums">
+                        اولویت {toPersianDigits(p.priority)} · نسخه {toPersianDigits(p.version)}
+                      </span>
+                      {canOperate && (
+                        <div className="flex gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => {
+                              setEditingId(p.id);
+                              setEditingVersion(p.version);
+                              setBankCode(p.bank_code);
+                              setPriority(String(p.priority));
+                              setRegex(p.regex);
+                              setAmountGroup(String(p.fields.amountGroup));
+                              setUnitGroup(p.fields.unitGroup ? String(p.fields.unitGroup) : '');
+                              setCardLast4Group(
+                                p.fields.cardLast4Group ? String(p.fields.cardLast4Group) : '',
+                              );
+                              setRefGroup(p.fields.refGroup ? String(p.fields.refGroup) : '');
+                              setAmountUnit(p.fields.amountUnit);
+                              const sample = SMS_CORPUS_BY_BANK[p.bank_code]?.[0];
+                              if (sample) setSampleText(sample.text);
+                            }}
+                          >
+                            ویرایش
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => toggleActiveMutation.mutate(p)}
+                          >
+                            {p.active ? 'غیرفعال' : 'فعال'}
+                          </Button>
+                        </div>
+                      )}
+                    </div>
+                  </div>
                 ))}
-              </TableBody>
-            </Table>
+              </div>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>بانک</TableHead>
+                      <TableHead>اولویت</TableHead>
+                      <TableHead>نسخه</TableHead>
+                      <TableHead>عبارت باقاعده</TableHead>
+                      <TableHead>وضعیت</TableHead>
+                      <TableHead>عملیات</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {(patternsQuery.data?.items ?? []).map((p) => (
+                      <TableRow key={p.id}>
+                        <TableCell className="text-xs font-medium">
+                          {BANK_LABELS_FA[p.bank_code] ?? p.bank_code}{' '}
+                          <span dir="ltr" className="font-mono text-muted-foreground">({p.bank_code})</span>
+                        </TableCell>
+                        <TableCell className="tabular-nums">{toPersianDigits(p.priority)}</TableCell>
+                        <TableCell>
+                          <div className="flex flex-wrap items-center gap-1">
+                            <Badge variant="info" className="tabular-nums">نسخه {toPersianDigits(p.version)}</Badge>
+                            {(p.verified_samples?.length ?? 0) > 0 && (
+                              <Badge variant="success" className="tabular-nums text-[10px]">
+                                +{toPersianDigits(p.verified_samples?.length ?? 0)} نمونه
+                              </Badge>
+                            )}
+                          </div>
+                        </TableCell>
+                        <TableCell dir="ltr" className="max-w-xs truncate font-mono text-xs">
+                          {p.regex}
+                        </TableCell>
+                        <TableCell>
+                          <Badge variant={p.active ? 'success' : 'secondary'}>
+                            {p.active ? 'فعال' : 'غیرفعال'}
+                          </Badge>
+                        </TableCell>
+                        <TableCell>
+                          {canOperate ? (
+                            <div className="flex items-center gap-1.5">
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="outline"
+                                onClick={() => {
+                                  setEditingId(p.id);
+                                  setEditingVersion(p.version);
+                                  setBankCode(p.bank_code);
+                                  setPriority(String(p.priority));
+                                  setRegex(p.regex);
+                                  setAmountGroup(String(p.fields.amountGroup));
+                                  setUnitGroup(p.fields.unitGroup ? String(p.fields.unitGroup) : '');
+                                  setCardLast4Group(
+                                    p.fields.cardLast4Group ? String(p.fields.cardLast4Group) : '',
+                                  );
+                                  setRefGroup(p.fields.refGroup ? String(p.fields.refGroup) : '');
+                                  setAmountUnit(p.fields.amountUnit);
+                                  const sample = SMS_CORPUS_BY_BANK[p.bank_code]?.[0];
+                                  if (sample) setSampleText(sample.text);
+                                }}
+                              >
+                                <Edit3 className="h-3.5 w-3.5" aria-hidden="true" />
+                                <span>ویرایش</span>
+                              </Button>
+                              <Button
+                                type="button"
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => toggleActiveMutation.mutate(p)}
+                              >
+                                {p.active ? 'غیرفعال' : 'فعال‌سازی'}
+                              </Button>
+                            </div>
+                          ) : (
+                            <span className="text-xs text-muted-foreground">فقط مشاهده</span>
+                          )}
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
           <PaginationControls
             page={page}
@@ -822,68 +908,77 @@ export default function BankPatternsPage() {
             </code>
           </div>
 
-          <form
-            className="grid gap-3 md:grid-cols-5"
-            onSubmit={(e) => {
-              e.preventDefault();
-              savePackageMutation.mutate();
-            }}
-          >
-            <div className="space-y-1">
-              <Label htmlFor="pkg-bank">کد بانک</Label>
-              <Select
-                id="pkg-bank"
-                className="text-xs"
-                value={pkgBankCode}
-                onChange={(e) => setPkgBankCode(e.target.value)}
-              >
-                {Object.entries(BANK_LABELS_FA).map(([code, label]) => (
-                  <option key={code} value={code}>
-                    {label} ({code})
-                  </option>
-                ))}
-              </Select>
-            </div>
-            <div className="space-y-1 md:col-span-2">
-              <Label htmlFor="pkg-name">شناسه پکیج اندروید (Package ID)</Label>
-              <Input
-                id="pkg-name"
-                dir="ltr"
-                required
-                placeholder="com.sibche.blubank"
-                value={pkgName}
-                onChange={(e) => setPkgName(e.target.value)}
-                className="font-mono text-xs"
-              />
-            </div>
-            <div className="space-y-1">
-              <Label htmlFor="pkg-fa">نام اپلیکیشن</Label>
-              <Input
-                id="pkg-fa"
-                required
-                placeholder="بلوبانک"
-                value={pkgAppNameFa}
-                onChange={(e) => setPkgAppNameFa(e.target.value)}
-              />
-            </div>
-            <div className="flex flex-col justify-end gap-1.5">
-              <label className="flex items-center gap-1.5 text-[11px]">
-                <input
-                  type="checkbox"
-                  checked={pkgVerified}
-                  onChange={(e) => setPkgVerified(e.target.checked)}
+          {canOperate && (
+            <form
+              className="grid gap-3 md:grid-cols-5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                savePackageMutation.mutate();
+              }}
+            >
+              <div className="space-y-1">
+                <Label htmlFor="pkg-bank">کد بانک</Label>
+                <Select
+                  id="pkg-bank"
+                  className="text-xs"
+                  value={pkgBankCode}
+                  onChange={(e) => setPkgBankCode(e.target.value)}
+                >
+                  {Object.entries(BANK_LABELS_FA).map(([code, label]) => (
+                    <option key={code} value={code}>
+                      {label} ({code})
+                    </option>
+                  ))}
+                </Select>
+              </div>
+              <div className="space-y-1 md:col-span-2">
+                <Label htmlFor="pkg-name">شناسه پکیج اندروید (Package ID)</Label>
+                <Input
+                  id="pkg-name"
+                  dir="ltr"
+                  required
+                  placeholder="com.sibche.blubank"
+                  value={pkgName}
+                  onChange={(e) => setPkgName(e.target.value)}
+                  className="font-mono text-xs"
                 />
-                <span>تاییدشده میدانی</span>
-              </label>
-              <Button type="submit" size="sm" disabled={savePackageMutation.isPending}>
-                <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                <span>افزودن / بروزرسانی</span>
-              </Button>
-            </div>
-          </form>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pkg-fa">نام اپلیکیشن</Label>
+                <Input
+                  id="pkg-fa"
+                  required
+                  placeholder="بلوبانک"
+                  value={pkgAppNameFa}
+                  onChange={(e) => setPkgAppNameFa(e.target.value)}
+                />
+              </div>
+              <div className="flex flex-col justify-end gap-1.5">
+                <label className="flex items-center gap-1.5 text-[11px]">
+                  <input
+                    type="checkbox"
+                    className="accent-primary"
+                    checked={pkgVerified}
+                    onChange={(e) => setPkgVerified(e.target.checked)}
+                  />
+                  <span>تاییدشده میدانی</span>
+                </label>
+                <Button type="submit" size="sm" disabled={savePackageMutation.isPending}>
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>افزودن / بروزرسانی</span>
+                </Button>
+              </div>
+            </form>
+          )}
 
           {packagesQuery.isLoading ? (
             <TableSkeleton rows={4} cols={5} />
+          ) : packagesQuery.isError ? (
+            <QueryErrorBanner
+              error={packagesQuery.error}
+              title="دریافت فهرست پکیج‌های بانکی انجام نشد."
+              onRetry={() => void packagesQuery.refetch()}
+            />
           ) : (
             <Table>
               <TableHeader>
@@ -916,24 +1011,28 @@ export default function BankPatternsPage() {
                       </div>
                     </TableCell>
                     <TableCell>
-                      <div className="flex items-center gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          onClick={() => togglePackageMutation.mutate(pkg)}
-                        >
-                          {pkg.active ? 'غیرفعال' : 'فعال'}
-                        </Button>
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="ghost"
-                          onClick={() => deletePackageMutation.mutate(pkg.id)}
-                        >
-                          حذف
-                        </Button>
-                      </div>
+                      {canOperate ? (
+                        <div className="flex items-center gap-1.5">
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            onClick={() => togglePackageMutation.mutate(pkg)}
+                          >
+                            {pkg.active ? 'غیرفعال' : 'فعال'}
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="ghost"
+                            onClick={() => setDeletePkgTarget(pkg)}
+                          >
+                            حذف
+                          </Button>
+                        </div>
+                      ) : (
+                        <span className="text-xs text-muted-foreground">فقط مشاهده</span>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -944,6 +1043,25 @@ export default function BankPatternsPage() {
       </Card>
 
       <TransactionKindsTable />
+
+      <ConfirmDialog
+        open={deletePkgTarget !== null}
+        onOpenChange={(next) => {
+          if (!next) setDeletePkgTarget(null);
+        }}
+        title="حذف پکیج اعلان بانکی"
+        description={
+          deletePkgTarget
+            ? `پکیج «${deletePkgTarget.app_name_fa}» (${deletePkgTarget.package_name}) از فهرست مجاز حذف شود؟`
+            : ''
+        }
+        confirmLabel="حذف پکیج"
+        destructive
+        loading={deletePackageMutation.isPending}
+        onConfirm={() => {
+          if (deletePkgTarget) deletePackageMutation.mutate(deletePkgTarget.id);
+        }}
+      />
     </AdminShell>
   );
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useQuery } from '@tanstack/react-query';
-import { ChevronDown, ChevronUp, FileText, RotateCcw } from 'lucide-react';
+import { Eye, FileText, RotateCcw, ShieldCheck } from 'lucide-react';
 import * as React from 'react';
 import { AdminShell } from '@/components/admin-shell';
 import { useMerchantScope } from '@/components/merchant-scope';
@@ -9,8 +9,17 @@ import { PaginationControls } from '@/components/pagination-controls';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
+import { CopyButton } from '@/components/ui/copy-button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input } from '@/components/ui/input';
+import { QueryErrorBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -75,7 +84,7 @@ export default function AuditPage() {
   const [page, setPage] = React.useState(1);
   const [entity, setEntity] = React.useState('');
   const [action, setAction] = React.useState('');
-  const [expanded, setExpanded] = React.useState<Record<string, boolean>>({});
+  const [selectedAudit, setSelectedAudit] = React.useState<AuditItem | null>(null);
 
   const query = useQuery({
     queryKey: ['audit', merchantId, page, entity, action],
@@ -141,6 +150,12 @@ export default function AuditPage() {
 
           {query.isLoading ? (
             <TableSkeleton rows={6} cols={6} />
+          ) : query.isError ? (
+            <QueryErrorBanner
+              error={query.error}
+              title="دریافت گزارش ممیزی انجام نشد."
+              onRetry={() => void query.refetch()}
+            />
           ) : items.length === 0 ? (
             <EmptyState
               icon={FileText}
@@ -148,24 +163,50 @@ export default function AuditPage() {
               description="با فیلترهای انتخابی هیچ رویدادی ثبت نشده است."
             />
           ) : (
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>زمان (شمسی)</TableHead>
-                  <TableHead>عملیات</TableHead>
-                  <TableHead>موجودیت</TableHead>
-                  <TableHead>شناسه</TableHead>
-                  <TableHead>IP</TableHead>
-                  <TableHead>تغییرات (Diff)</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {items.map((item) => {
-                  const isOpen = Boolean(expanded[item.id]);
-                  const diffs = buildJsonDiff(item.before, item.after);
-                  return (
-                    <React.Fragment key={item.id}>
-                      <TableRow>
+            <>
+              <div className="grid gap-3 md:hidden">
+                {items.map((item) => (
+                  <div key={item.id} className="space-y-2 rounded-2xl border border-border/80 bg-card p-4 shadow-card">
+                    <div className="flex items-start justify-between gap-2">
+                      <Badge variant="outline" dir="ltr" className="font-mono text-[11px]">
+                        {item.action}
+                      </Badge>
+                      <span className="text-[11px] text-muted-foreground tabular-nums">
+                        {formatJalaliDateTime(item.createdAt)}
+                      </span>
+                    </div>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                      <span dir="ltr" className="font-mono">{item.entity} · {item.entityId.slice(0, 12)}...</span>
+                      <span dir="ltr" className="font-mono">{item.ip ?? '—'}</span>
+                    </div>
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      onClick={() => setSelectedAudit(item)}
+                    >
+                      <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                      <span>جزئیات و تغییرات</span>
+                    </Button>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>زمان (شمسی)</TableHead>
+                      <TableHead>عملیات</TableHead>
+                      <TableHead>موجودیت</TableHead>
+                      <TableHead>شناسه</TableHead>
+                      <TableHead>IP</TableHead>
+                      <TableHead>تغییرات (Diff)</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {items.map((item) => (
+                      <TableRow key={item.id}>
                         <TableCell className="text-xs tabular-nums">
                           {formatJalaliDateTime(item.createdAt)}
                         </TableCell>
@@ -187,71 +228,19 @@ export default function AuditPage() {
                           <Button
                             type="button"
                             size="sm"
-                            variant="ghost"
-                            onClick={() =>
-                              setExpanded((prev) => ({
-                                ...prev,
-                                [item.id]: !prev[item.id],
-                              }))
-                            }
+                            variant="outline"
+                            onClick={() => setSelectedAudit(item)}
                           >
-                            {isOpen ? (
-                              <ChevronUp className="h-3.5 w-3.5" aria-hidden="true" />
-                            ) : (
-                              <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
-                            )}
-                            <span>مشاهده تغییرات</span>
+                            <Eye className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>مشاهده جزئیات و Diff</span>
                           </Button>
                         </TableCell>
                       </TableRow>
-                      {isOpen && (
-                        <TableRow className="bg-muted/30 hover:bg-muted/30">
-                          <TableCell colSpan={6} className="p-4">
-                            {diffs.length === 0 ? (
-                              <p className="text-xs text-muted-foreground">بدون داده تغییری</p>
-                            ) : (
-                              <div dir="ltr" className="overflow-x-auto rounded-md border bg-card">
-                                <table className="w-full text-left font-mono text-xs">
-                                  <thead>
-                                    <tr className="border-b bg-muted/60 text-muted-foreground">
-                                      <th className="px-3 py-1.5">Field</th>
-                                      <th className="px-3 py-1.5">Before</th>
-                                      <th className="px-3 py-1.5">After</th>
-                                    </tr>
-                                  </thead>
-                                  <tbody>
-                                    {diffs.map((d) => (
-                                      <tr
-                                        key={d.key}
-                                        className={
-                                          d.kind === 'added'
-                                            ? 'bg-emerald-500/10'
-                                            : d.kind === 'removed'
-                                              ? 'bg-red-500/10'
-                                              : d.kind === 'changed'
-                                                ? 'bg-amber-500/10'
-                                                : ''
-                                        }
-                                      >
-                                        <td className="border-b px-3 py-1 font-semibold">{d.key}</td>
-                                        <td className="border-b px-3 py-1 text-muted-foreground">
-                                          {d.beforeVal}
-                                        </td>
-                                        <td className="border-b px-3 py-1">{d.afterVal}</td>
-                                      </tr>
-                                    ))}
-                                  </tbody>
-                                </table>
-                              </div>
-                            )}
-                          </TableCell>
-                        </TableRow>
-                      )}
-                    </React.Fragment>
-                  );
-                })}
-              </TableBody>
-            </Table>
+                    ))}
+                  </TableBody>
+                </Table>
+              </div>
+            </>
           )}
 
           <PaginationControls
@@ -267,6 +256,94 @@ export default function AuditPage() {
           />
         </CardContent>
       </Card>
+
+      <Dialog
+        open={selectedAudit !== null}
+        onOpenChange={(open) => {
+          if (!open) setSelectedAudit(null);
+        }}
+      >
+        <DialogContent className="max-w-3xl">
+          <DialogHeader>
+            <DialogTitle className="flex items-center gap-2">
+              <ShieldCheck className="h-4 w-4 text-primary" aria-hidden="true" />
+              <span>جزئیات رویداد ممیزی</span>
+            </DialogTitle>
+            <DialogDescription>
+              مقادیر حساس (نظیر رمز عبور، کلیدهای مخفی و امضاها) در گزارش ممیزی ذخیره یا بازنمایی نمی‌شوند.
+            </DialogDescription>
+          </DialogHeader>
+          {selectedAudit && (() => {
+            const diffs = buildJsonDiff(selectedAudit.before, selectedAudit.after);
+            return (
+              <div className="max-h-[75vh] space-y-4 overflow-y-auto text-xs pe-1">
+                <div className="grid gap-2 rounded-xl border bg-muted/35 p-3 sm:grid-cols-2">
+                  <div>عملیات: <Badge variant="outline" dir="ltr" className="font-mono">{selectedAudit.action}</Badge></div>
+                  <div>زمان: <span className="tabular-nums font-medium">{formatJalaliDateTime(selectedAudit.createdAt)}</span></div>
+                  <div>موجودیت: <code dir="ltr" className="font-mono">{selectedAudit.entity} ({selectedAudit.entityId})</code></div>
+                  <div>شناسه عامل / IP: <code dir="ltr" className="font-mono">{selectedAudit.actorUserId ?? 'system'} · {selectedAudit.ip ?? '—'}</code></div>
+                </div>
+
+                {diffs.length === 0 ? (
+                  <p className="rounded-xl border border-dashed py-6 text-center text-muted-foreground">
+                    این رویداد فاقد ساختار تغییر قبل/بعد (Diff) است.
+                  </p>
+                ) : (
+                  <div dir="ltr" className="overflow-x-auto rounded-xl border bg-card">
+                    <table className="w-full text-left font-mono text-xs">
+                      <thead>
+                        <tr className="border-b bg-muted/60 text-muted-foreground">
+                          <th className="px-3 py-2">Field</th>
+                          <th className="px-3 py-2">Before</th>
+                          <th className="px-3 py-2">After</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {diffs.map((d) => (
+                          <tr
+                            key={d.key}
+                            className={
+                              d.kind === 'added'
+                                ? 'bg-emerald-500/10'
+                                : d.kind === 'removed'
+                                  ? 'bg-red-500/10'
+                                  : d.kind === 'changed'
+                                    ? 'bg-amber-500/10'
+                                    : ''
+                            }
+                          >
+                            <td className="border-b px-3 py-1.5 font-semibold">{d.key}</td>
+                            <td className="border-b px-3 py-1.5 text-muted-foreground break-all">
+                              {d.beforeVal}
+                            </td>
+                            <td className="border-b px-3 py-1.5 break-all">{d.afterVal}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+
+                <div className="space-y-1.5">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold text-muted-foreground">داده ساختاریافته (JSON)</span>
+                    <CopyButton
+                      value={JSON.stringify(selectedAudit, null, 2)}
+                      label="کپی JSON"
+                      toastMessage="جزئیات ممیزی کپی شد"
+                      variant="outline"
+                      showText
+                    />
+                  </div>
+                  <pre dir="ltr" className="max-h-52 overflow-auto rounded-xl border bg-muted/40 p-3 font-mono text-[11px]">
+                    {JSON.stringify({ before: selectedAudit.before, after: selectedAudit.after }, null, 2)}
+                  </pre>
+                </div>
+              </div>
+            );
+          })()}
+        </DialogContent>
+      </Dialog>
     </AdminShell>
   );
 }

@@ -28,6 +28,7 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Select } from '@/components/ui/input';
 import { JalaliDateRangePicker } from '@/components/ui/jalali-date-range-picker';
+import { QueryErrorBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -37,12 +38,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-
-const VirtualListContainer = dynamic(
-  () =>
-    import('@/components/ui/virtual-table-wrapper').then((m) => m.VirtualListContainer<OrderItem>),
-  { ssr: false },
-);
+import { useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   cn,
@@ -55,6 +51,12 @@ import {
   toPersianDigits,
 } from '@/lib/format';
 
+const VirtualListContainer = dynamic(
+  () =>
+    import('@/components/ui/virtual-table-wrapper').then((m) => m.VirtualListContainer<OrderItem>),
+  { ssr: false },
+);
+
 interface OrderItem {
   id: string;
   merchant_id: string;
@@ -63,6 +65,7 @@ interface OrderItem {
   code: number;
   total_amount_rial: number;
   status: string;
+  payment_method?: string;
   card_number_masked?: string;
   reserved_at: string;
   expires_at: string;
@@ -73,10 +76,6 @@ interface CardOption {
   id: string;
   bank_code: string;
   card_number_masked: string;
-}
-
-interface MeMembershipResponse {
-  memberships: Array<{ merchantId: string; merchantName: string }>;
 }
 
 const STATUS_CHIPS = [
@@ -117,6 +116,7 @@ function OrdersContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
   const { merchantId } = useMerchantScope();
+  const { me } = useAdminPermissions();
 
   const [page, setPage] = React.useState(1);
   const [limit, setLimit] = React.useState(25);
@@ -129,13 +129,15 @@ function OrdersContent() {
   const [toJalali, setToJalali] = React.useState('');
   const [sorting, setSorting] = React.useState<SortingState>([]);
 
-  const meQuery = useQuery({
-    queryKey: ['auth', 'me'],
-    queryFn: () => bffFetch<MeMembershipResponse>('auth/me'),
-    retry: false,
-  });
+  const merchantNameMap = React.useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of me?.memberships ?? []) {
+      map.set(m.merchantId, m.merchantName);
+    }
+    return map;
+  }, [me?.memberships]);
 
-  const activeMerchantForCards = merchantId || meQuery.data?.memberships[0]?.merchantId || '';
+  const activeMerchantForCards = merchantId || me?.memberships[0]?.merchantId || '';
 
   const cardsQuery = useQuery({
     queryKey: ['merchant-cards-filter', activeMerchantForCards],
@@ -188,7 +190,7 @@ function OrdersContent() {
               <Link
                 href={`/orders/${info.row.original.id}`}
                 onClick={(e) => e.stopPropagation()}
-                className="font-mono text-xs font-semibold text-emerald-700 hover:underline dark:text-emerald-400"
+                className="font-mono text-xs font-semibold text-primary hover:underline"
                 dir="ltr"
               >
                 {info.getValue()}
@@ -203,6 +205,14 @@ function OrdersContent() {
             </div>
           ),
         }),
+        columnHelper.accessor('merchant_id', {
+          header: 'فروشگاه',
+          cell: (info) => (
+            <span className="text-xs font-medium text-foreground">
+              {merchantNameMap.get(info.getValue()) ?? `${info.getValue().slice(0, 8)}…`}
+            </span>
+          ),
+        }),
         columnHelper.accessor('status', {
           header: 'وضعیت',
           cell: (info) => {
@@ -215,8 +225,9 @@ function OrdersContent() {
           },
         }),
         columnHelper.accessor('total_amount_rial', {
-          header: 'مبلغ نهایی (قابل واریز)',
+          header: 'مبلغ پایه / نهایی',
           cell: (info) => {
+            const base = formatTomanParts(info.row.original.base_amount_rial);
             const toman = formatTomanParts(info.getValue());
             return (
               <div className="tabular-nums">
@@ -229,22 +240,33 @@ function OrdersContent() {
                   )}
                 </div>
                 <p className="mt-0.5 text-[11px] text-muted-foreground">
-                  {formatRial(info.getValue())} (کد +{toPersianDigits(info.row.original.code)})
+                  پایه: {base.tomanNumber} ت · کد +{toPersianDigits(info.row.original.code)}
                 </p>
               </div>
             );
           },
         }),
-        columnHelper.accessor('card_number_masked', {
-          header: 'کارت مقصد',
-          cell: (info) => (
-            <span dir="ltr" className="font-mono text-xs tabular-nums">
-              {info.getValue() ?? '—'}
-            </span>
-          ),
+        columnHelper.display({
+          id: 'method',
+          header: 'روش / کارت مقصد',
+          cell: (info) => {
+            const row = info.row.original;
+            return (
+              <div className="space-y-0.5 text-xs">
+                <Badge variant="outline" className="text-[10px]">
+                  {row.payment_method === 'crypto' ? 'رمزارز' : 'کارت‌به‌کارت'}
+                </Badge>
+                {row.card_number_masked && (
+                  <p dir="ltr" className="font-mono text-[11px] text-muted-foreground tabular-nums">
+                    {row.card_number_masked}
+                  </p>
+                )}
+              </div>
+            );
+          },
         }),
         columnHelper.accessor('reserved_at', {
-          header: 'زمان رزرو (شمسی)',
+          header: 'زمان ایجاد (شمسی)',
           cell: (info) => (
             <span className="text-xs text-muted-foreground tabular-nums">
               {formatJalaliDateTime(info.getValue())}
@@ -252,7 +274,7 @@ function OrdersContent() {
           ),
         }),
         columnHelper.accessor('paid_at', {
-          header: 'زمان تایید',
+          header: 'زمان پرداخت',
           cell: (info) => (
             <span className="text-xs text-muted-foreground tabular-nums">
               {formatJalaliDateTime(info.getValue())}
@@ -261,13 +283,13 @@ function OrdersContent() {
         }),
         columnHelper.display({
           id: 'actions',
-          header: 'جزئیات',
+          header: 'عملیات',
           cell: (info) => (
             <Link
               href={`/orders/${info.row.original.id}`}
               onClick={(e) => e.stopPropagation()}
               aria-label={`مشاهده سفارش ${info.row.original.merchant_order_ref}`}
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-xs font-medium text-foreground transition-colors hover:bg-accent hover:text-accent-foreground"
+              className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-xs font-medium text-primary transition-colors hover:bg-primary/10"
             >
               <ExternalLink className="h-3.5 w-3.5" aria-hidden="true" />
               <span>جزئیات</span>
@@ -275,7 +297,7 @@ function OrdersContent() {
           ),
         }),
       ]),
-    [],
+    [merchantNameMap],
   );
 
   const table = useTable({
@@ -298,20 +320,25 @@ function OrdersContent() {
     setPage(1);
   };
 
-  const hasFilters = Boolean(
-    status || normalizedSearch || normalizedMin || normalizedMax || cardId || fromJalali || toJalali,
-  );
+  const activeFilterCount = [
+    status,
+    normalizedSearch,
+    normalizedMin,
+    normalizedMax,
+    cardId,
+    fromJalali || toJalali,
+  ].filter(Boolean).length;
 
   return (
     <AdminShell
       title="سفارش‌های پرداخت"
-      subtitle="جستجو، فیلتر بر اساس تاریخ شمسی و بازه مبلغ، و بررسی وضعیت تایید تراکنش‌ها"
+      subtitle="جستجو، فیلتر تاریخ شمسی و مبلغ و بررسی کامل وضعیت تایید سفارش‌ها"
       actions={
         <div className="flex items-center gap-2">
           <div className="w-28">
             <Select
               aria-label="تعداد ردیف در صفحه"
-              className="h-8 text-xs"
+              className="h-9 text-xs"
               value={limit}
               onChange={(e) => {
                 setLimit(Number(e.target.value));
@@ -323,19 +350,23 @@ function OrdersContent() {
               <option value={100}>{toPersianDigits(100)} ردیف</option>
             </Select>
           </div>
-          {hasFilters && (
+          {activeFilterCount > 0 && (
             <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
-              <span>پاک کردن فیلترها</span>
+              <span>بازنشانی فیلترها ({toPersianDigits(activeFilterCount)})</span>
             </Button>
           )}
         </div>
       }
     >
-      <Card>
+      <Card className="rounded-2xl">
         <CardContent className="pt-5">
           {/* Status Chips */}
-          <div className="mb-4 flex flex-wrap items-center gap-1.5" role="group" aria-label="فیلتر سریع وضعیت سفارش">
+          <div
+            className="no-scrollbar mb-4 flex gap-1.5 overflow-x-auto pb-1 sm:flex-wrap"
+            role="group"
+            aria-label="فیلتر سریع وضعیت سفارش"
+          >
             {STATUS_CHIPS.map((chip) => {
               const active = status === chip.value;
               return (
@@ -347,7 +378,7 @@ function OrdersContent() {
                     setPage(1);
                   }}
                   className={cn(
-                    'inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                    'inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full border px-3 py-1.5 text-xs font-medium transition-all focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
                     active
                       ? 'border-primary bg-primary text-primary-foreground shadow-sm'
                       : 'border-border/80 bg-muted/40 text-muted-foreground hover:bg-muted hover:text-foreground',
@@ -366,7 +397,7 @@ function OrdersContent() {
             })}
           </div>
 
-          {/* Detailed Filter Bar */}
+          {/* Filter Bar */}
           <div className="mb-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
             <Input
               aria-label="جستجو بر اساس شماره سفارش یا شناسه"
@@ -430,100 +461,148 @@ function OrdersContent() {
           </div>
 
           {query.isLoading ? (
-            <TableSkeleton rows={6} cols={6} />
+            <TableSkeleton rows={6} cols={7} />
+          ) : query.isError ? (
+            <QueryErrorBanner error={query.error} onRetry={() => void query.refetch()} />
           ) : rows.length === 0 ? (
             <EmptyState
               icon={ShoppingBag}
-              title="سفارشی با این مشخصات یافت نشد"
-              description="فیلترهای فعال را تغییر دهید یا بازه زمانی دیگری را انتخاب کنید."
+              title="اطلاعاتی برای این فیلتر پیدا نشد"
+              description="فیلترهای فعال را تغییر دهید یا بازه زمانی دیگری انتخاب کنید."
               action={
-                hasFilters ? (
+                activeFilterCount > 0 ? (
                   <Button type="button" variant="outline" size="sm" onClick={resetFilters}>
                     نمایش همه سفارش‌ها
                   </Button>
                 ) : undefined
               }
             />
-          ) : rows.length > 100 ? (
-            <VirtualListContainer
-              items={rows.map((r) => r.original)}
-              estimateSize={60}
-              getKey={(item) => item.id}
-              renderItem={(item) => (
-                <div
-                  role="button"
-                  tabIndex={0}
-                  onClick={() => router.push(`/orders/${item.id}`)}
-                  onKeyDown={(e) => {
-                    if (e.key === 'Enter' || e.key === ' ') {
-                      e.preventDefault();
-                      router.push(`/orders/${item.id}`);
-                    }
-                  }}
-                  className="flex items-center justify-between border-b px-3 py-2.5 text-sm hover:bg-muted/40 cursor-pointer"
-                >
-                  <span dir="ltr" className="font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-400">
-                    {item.merchant_order_ref}
-                  </span>
-                  <Badge dot variant={STATUS_VARIANT[item.status] ?? 'secondary'}>
-                    {ORDER_STATUS_FA[item.status] ?? item.status}
-                  </Badge>
-                  <span className="font-semibold tabular-nums">
-                    {formatTomanParts(item.total_amount_rial).tomanNumber} تومان
-                  </span>
-                  <span className="text-xs text-muted-foreground tabular-nums">
-                    {formatJalaliDateTime(item.reserved_at)}
-                  </span>
-                </div>
-              )}
-            />
           ) : (
-            <Table>
-              <TableHeader>
-                {table.getHeaderGroups().map((headerGroup) => (
-                  <TableRow key={headerGroup.id}>
-                    {headerGroup.headers.map((header) => (
-                      <TableHead key={header.id}>
-                        {header.isPlaceholder ? null : header.column.getCanSort() ? (
-                          <button
-                            type="button"
-                            onClick={header.column.getToggleSortingHandler()}
-                            className="inline-flex items-center gap-1.5 hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded"
-                          >
-                            <table.FlexRender header={header} />
-                            <ArrowDownUp className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
-                          </button>
-                        ) : (
-                          <table.FlexRender header={header} />
-                        )}
-                      </TableHead>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableHeader>
-              <TableBody>
-                {rows.map((row) => (
-                  <TableRow
-                    key={row.id}
-                    tabIndex={0}
-                    onClick={() => router.push(`/orders/${row.original.id}`)}
-                    onKeyDown={(e) => {
-                      if (e.key === 'Enter' || e.key === ' ') {
-                        e.preventDefault();
-                        router.push(`/orders/${row.original.id}`);
-                      }
-                    }}
-                    className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                  >
-                    {row.getAllCells().map((cell) => (
-                      <TableCell key={cell.id}>
-                        <table.FlexRender cell={cell} />
-                      </TableCell>
-                    ))}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+            <>
+              {/* Mobile Stacked Cards */}
+              <div className="grid gap-3 md:hidden">
+                {rows.map((row) => {
+                  const o = row.original;
+                  const toman = formatTomanParts(o.total_amount_rial);
+                  return (
+                    <Link
+                      key={o.id}
+                      href={`/orders/${o.id}`}
+                      className="block space-y-2.5 rounded-2xl border border-border/80 bg-card p-4 shadow-card transition-colors hover:border-primary/40"
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <bdi dir="ltr" className="font-mono text-xs font-bold text-primary">
+                          {o.merchant_order_ref}
+                        </bdi>
+                        <Badge dot variant={STATUS_VARIANT[o.status] ?? 'secondary'}>
+                          {ORDER_STATUS_FA[o.status] ?? o.status}
+                        </Badge>
+                      </div>
+                      <div className="flex items-baseline justify-between gap-2 tabular-nums">
+                        <span className="text-base font-extrabold text-foreground">
+                          {toman.tomanNumber} تومان
+                        </span>
+                        <span className="text-[11px] text-muted-foreground">
+                          {formatRial(o.total_amount_rial)}
+                        </span>
+                      </div>
+                      <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2 text-[11px] text-muted-foreground">
+                        <span>{merchantNameMap.get(o.merchant_id) ?? 'فروشگاه'}</span>
+                        <span dir="ltr" className="font-mono">
+                          {o.payment_method === 'crypto' ? 'رمزارز' : (o.card_number_masked ?? 'کارت‌به‌کارت')}
+                        </span>
+                        <span className="tabular-nums">{formatJalaliDateTime(o.reserved_at)}</span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </div>
+
+              {/* Desktop Table */}
+              <div className="hidden md:block">
+                {rows.length > 100 ? (
+                  <VirtualListContainer
+                    items={rows.map((r) => r.original)}
+                    estimateSize={60}
+                    getKey={(item) => item.id}
+                    renderItem={(item) => (
+                      <div
+                        role="button"
+                        tabIndex={0}
+                        onClick={() => router.push(`/orders/${item.id}`)}
+                        onKeyDown={(e) => {
+                          if (e.key === 'Enter' || e.key === ' ') {
+                            e.preventDefault();
+                            router.push(`/orders/${item.id}`);
+                          }
+                        }}
+                        className="flex cursor-pointer items-center justify-between border-b px-3 py-2.5 text-sm hover:bg-muted/40"
+                      >
+                        <span dir="ltr" className="font-mono text-xs font-semibold text-primary">
+                          {item.merchant_order_ref}
+                        </span>
+                        <Badge dot variant={STATUS_VARIANT[item.status] ?? 'secondary'}>
+                          {ORDER_STATUS_FA[item.status] ?? item.status}
+                        </Badge>
+                        <span className="font-semibold tabular-nums">
+                          {formatTomanParts(item.total_amount_rial).tomanNumber} تومان
+                        </span>
+                        <span className="text-xs text-muted-foreground tabular-nums">
+                          {formatJalaliDateTime(item.reserved_at)}
+                        </span>
+                      </div>
+                    )}
+                  />
+                ) : (
+                  <Table>
+                    <TableHeader>
+                      {table.getHeaderGroups().map((headerGroup) => (
+                        <TableRow key={headerGroup.id}>
+                          {headerGroup.headers.map((header) => (
+                            <TableHead key={header.id}>
+                              {header.isPlaceholder ? null : header.column.getCanSort() ? (
+                                <button
+                                  type="button"
+                                  onClick={header.column.getToggleSortingHandler()}
+                                  className="inline-flex items-center gap-1.5 rounded hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                                >
+                                  <table.FlexRender header={header} />
+                                  <ArrowDownUp className="h-3 w-3 text-muted-foreground" aria-hidden="true" />
+                                </button>
+                              ) : (
+                                <table.FlexRender header={header} />
+                              )}
+                            </TableHead>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableHeader>
+                    <TableBody>
+                      {rows.map((row) => (
+                        <TableRow
+                          key={row.id}
+                          tabIndex={0}
+                          onClick={() => router.push(`/orders/${row.original.id}`)}
+                          onKeyDown={(e) => {
+                            if (e.key === 'Enter' || e.key === ' ') {
+                              e.preventDefault();
+                              router.push(`/orders/${row.original.id}`);
+                            }
+                          }}
+                          className="cursor-pointer focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+                        >
+                          {row.getAllCells().map((cell) => (
+                            <TableCell key={cell.id}>
+                              <table.FlexRender cell={cell} />
+                            </TableCell>
+                          ))}
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                )}
+              </div>
+            </>
           )}
 
           <PaginationControls

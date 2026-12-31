@@ -2,7 +2,6 @@
 
 import { useQuery } from '@tanstack/react-query';
 import {
-  Activity,
   AlertTriangle,
   BarChart3,
   ChevronLeft,
@@ -231,16 +230,26 @@ export function MerchantShell({
           )}
         >
           <Link href="/panel" className="flex items-center gap-2.5 overflow-hidden">
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-emerald-600 to-emerald-800 text-white shadow-sm ring-1 ring-white/15">
-              <Activity className="h-4 w-4" aria-hidden="true" />
-            </div>
-            {!iconOnly && (
-              <div className="truncate">
-                <p className="truncate text-sm font-bold tracking-tight text-foreground">
-                  {merchantName}
-                </p>
-                <p className="text-[11px] text-muted-foreground">پنل پذیرنده رسید</p>
-              </div>
+            {iconOnly ? (
+              <img
+                src="/brand/tazhadpay-emblem.png"
+                alt="نشان رسمی TazhadPAY"
+                className="h-8 w-auto shrink-0 object-contain"
+              />
+            ) : (
+              <>
+                <img
+                  src="/brand/tazhadpay-emblem.png"
+                  alt="نشان رسمی TazhadPAY"
+                  className="h-7 w-auto shrink-0 object-contain"
+                />
+                <div className="truncate">
+                  <p className="truncate text-sm font-bold tracking-tight text-foreground">
+                    {merchantName}
+                  </p>
+                  <p className="text-[11px] text-muted-foreground">پنل پذیرنده TazhadPAY</p>
+                </div>
+              </>
             )}
           </Link>
           {isMobile && (

@@ -145,4 +145,17 @@ export class MerchantsRepository {
       .returning();
     return updated[0] ?? null;
   }
+
+  async softDeleteById(merchantId: string) {
+    const deleted = await this.drizzle.db
+      .update(merchants)
+      .set({
+        status: 'suspended',
+        deletedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(and(eq(merchants.id, merchantId), isNull(merchants.deletedAt)))
+      .returning();
+    return deleted[0] ?? null;
+  }
 }

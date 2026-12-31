@@ -1,16 +1,19 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, FileUp, Loader2, ShieldAlert, Upload } from 'lucide-react';
+import { Download, FileUp, Info, Loader2, ShieldAlert, Upload } from 'lucide-react';
+import Link from 'next/link';
 import * as React from 'react';
 import { toast } from 'sonner';
 import { AdminShell } from '@/components/admin-shell';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Label, Textarea } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -20,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, ROLE_LABELS_FA, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, bffUploadForm, type UploadProgressInfo } from '@/lib/api-client';
 import { formatJalaliDateTime, toPersianDigits } from '@/lib/format';
 
@@ -38,6 +42,7 @@ interface AppReleaseItem {
 
 export default function AppReleasesPage() {
   const qc = useQueryClient();
+  const { canOperate, role, meQuery } = useAdminPermissions();
   const [versionCode, setVersionCode] = React.useState('2');
   const [versionName, setVersionName] = React.useState('1.0.1');
   const [minSupported, setMinSupported] = React.useState('1');
@@ -45,6 +50,10 @@ export default function AppReleasesPage() {
   const [notes, setNotes] = React.useState('');
   const [apkFile, setApkFile] = React.useState<File | null>(null);
   const [uploadProgress, setUploadProgress] = React.useState<UploadProgressInfo | null>(null);
+  const [pendingToggle, setPendingToggle] = React.useState<{
+    release: AppReleaseItem;
+    patch: { active?: boolean; force?: boolean };
+  } | null>(null);
   const fileInputRef = React.useRef<HTMLInputElement | null>(null);
   const uploadAbortRef = React.useRef<AbortController | null>(null);
 
@@ -85,7 +94,7 @@ export default function AppReleasesPage() {
       if (fileInputRef.current) fileInputRef.current.value = '';
       void qc.invalidateQueries({ queryKey: ['admin-app-releases'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
     onSettled: () => {
       uploadAbortRef.current = null;
       setUploadProgress(null);
@@ -100,9 +109,10 @@ export default function AppReleasesPage() {
       }),
     onSuccess: () => {
       toast.success('تنظیمات نسخه بروزرسانی شد');
+      setPendingToggle(null);
       void qc.invalidateQueries({ queryKey: ['admin-app-releases'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const items = releasesQuery.data?.items ?? [];
@@ -112,8 +122,25 @@ export default function AppReleasesPage() {
       title="انتشار و بروزرسانی خودکار اپلیکیشن اندروید"
       subtitle="بارگذاری APK امضاشده برای بروزرسانی داخلی گوشی‌های رله بدون نیاز به Google Play (همراه با بررسی SHA-256)"
     >
+      {!canOperate && !meQuery.isLoading ? (
+        <ReadOnlyRoleBanner roleLabel={role ? ROLE_LABELS_FA[role] : undefined} />
+      ) : null}
+
+      <div className="mb-5 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-primary/25 bg-primary/5 px-4 py-3 text-xs leading-6 text-foreground">
+        <span className="flex items-start gap-2">
+          <Info className="mt-0.5 h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span>
+            وضعیت «منتشرشده/فعال» در این بخش فقط مشخص می‌کند کدام فایل APK برای دریافت گوشی‌ها آماده است؛ پایش آنلاین بودن هر گوشی در بخش سلامت دستگاه‌ها انجام می‌شود.
+          </span>
+        </span>
+        <Button variant="outline" size="sm" asChild>
+          <Link href="/devices">مشاهده سلامت دستگاه‌ها</Link>
+        </Button>
+      </div>
+
       <div className="grid gap-6 lg:grid-cols-5">
-        <Card className="lg:col-span-2">
+        {canOperate && (
+          <Card className="lg:col-span-2">
           <CardHeader>
             <CardTitle className="flex items-center gap-2">
               <FileUp className="h-4 w-4 text-primary" aria-hidden="true" />
@@ -280,8 +307,9 @@ export default function AppReleasesPage() {
             </form>
           </CardContent>
         </Card>
+        )}
 
-        <Card className="lg:col-span-3">
+        <Card className={canOperate ? 'lg:col-span-3' : 'lg:col-span-5'}>
           <CardHeader>
             <CardTitle>تاریخچه نسخه‌های منتشرشده</CardTitle>
             <CardDescription>
@@ -291,6 +319,12 @@ export default function AppReleasesPage() {
           <CardContent>
             {releasesQuery.isLoading ? (
               <TableSkeleton rows={4} cols={6} />
+            ) : releasesQuery.isError ? (
+              <QueryErrorBanner
+                error={releasesQuery.error}
+                title="دریافت تاریخچه نسخه‌ها انجام نشد."
+                onRetry={() => void releasesQuery.refetch()}
+              />
             ) : items.length === 0 ? (
               <EmptyState
                 icon={Download}
@@ -298,87 +332,169 @@ export default function AppReleasesPage() {
                 description="از فرم کنار صفحه اولین نسخه Release APK را منتشر کنید."
               />
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>نسخه</TableHead>
-                    <TableHead>حداقل مجاز</TableHead>
-                    <TableHead>SHA-256</TableHead>
-                    <TableHead>حجم</TableHead>
-                    <TableHead>وضعیت</TableHead>
-                    <TableHead>عملیات</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                <div className="grid gap-3 md:hidden">
                   {items.map((rel) => (
-                    <TableRow key={rel.id}>
-                      <TableCell className="whitespace-nowrap">
-                        <div className="font-mono text-xs font-bold" dir="ltr">
-                          v{rel.version_name} ({rel.version_code})
+                    <div key={rel.id} className="space-y-2.5 rounded-2xl border border-border/80 bg-card p-4 shadow-card">
+                      <div className="flex items-start justify-between gap-2">
+                        <div>
+                          <div dir="ltr" className="font-mono text-xs font-bold">
+                            v{rel.version_name} ({rel.version_code})
+                          </div>
+                          <div className="text-[11px] text-muted-foreground tabular-nums">
+                            {formatJalaliDateTime(rel.published_at)}
+                          </div>
                         </div>
-                        <div className="text-[11px] text-muted-foreground">
-                          {formatJalaliDateTime(rel.published_at)}
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums text-xs">
-                        {toPersianDigits(rel.min_supported_version_code)}
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap">
-                        <div className="flex items-center gap-1">
-                          <code dir="ltr" className="font-mono text-[11px] text-muted-foreground">
-                            {rel.sha256.slice(0, 12)}…
-                          </code>
-                          <CopyButton value={rel.sha256} label="کپی هش SHA-256" toastMessage="هش SHA-256 کپی شد" />
-                        </div>
-                      </TableCell>
-                      <TableCell className="whitespace-nowrap tabular-nums text-xs">
-                        {toPersianDigits((rel.file_size_bytes / (1024 * 1024)).toFixed(2))} MB
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1">
-                          <Badge dot variant={rel.active ? 'success' : 'secondary'}>
-                            {rel.active ? 'فعال' : 'غیرفعال'}
-                          </Badge>
-                          {rel.force && (
-                            <Badge variant="warning" className="gap-1">
-                              <ShieldAlert className="h-3 w-3" aria-hidden="true" />
-                              <span>اجباری</span>
-                            </Badge>
-                          )}
-                        </div>
-                      </TableCell>
-                      <TableCell>
-                        <div className="flex flex-wrap gap-1.5">
+                        <Badge dot variant={rel.active ? 'success' : 'secondary'}>
+                          {rel.active ? 'منتشرشده و فعال' : 'متوقف‌شده'}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center justify-between text-xs text-muted-foreground tabular-nums">
+                        <span>حداقل کد: {toPersianDigits(rel.min_supported_version_code)}</span>
+                        <span>{toPersianDigits((rel.file_size_bytes / (1024 * 1024)).toFixed(2))} MB</span>
+                      </div>
+                      {canOperate && (
+                        <div className="flex gap-2 border-t border-border/60 pt-2">
                           <Button
                             type="button"
                             size="sm"
                             variant="outline"
+                            className="flex-1"
                             onClick={() =>
-                              toggleMutation.mutate({ id: rel.id, patch: { active: !rel.active } })
+                              setPendingToggle({ release: rel, patch: { active: !rel.active } })
                             }
                           >
-                            {rel.active ? 'غیرفعال' : 'فعال'}
+                            {rel.active ? 'توقف انتشار' : 'فعال‌سازی'}
                           </Button>
                           <Button
                             type="button"
                             size="sm"
                             variant="ghost"
+                            className="flex-1"
                             onClick={() =>
-                              toggleMutation.mutate({ id: rel.id, patch: { force: !rel.force } })
+                              setPendingToggle({ release: rel, patch: { force: !rel.force } })
                             }
                           >
-                            {rel.force ? 'لغو اجبار' : 'اجباری'}
+                            {rel.force ? 'لغو اجبار' : 'اجباری کردن'}
                           </Button>
                         </div>
-                      </TableCell>
-                    </TableRow>
+                      )}
+                    </div>
                   ))}
-                </TableBody>
-              </Table>
+                </div>
+                <div className="hidden md:block">
+                  <Table>
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead>نسخه</TableHead>
+                        <TableHead>حداقل مجاز</TableHead>
+                        <TableHead>SHA-256</TableHead>
+                        <TableHead>حجم</TableHead>
+                        <TableHead>وضعیت</TableHead>
+                        <TableHead>عملیات</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {items.map((rel) => (
+                        <TableRow key={rel.id}>
+                          <TableCell className="whitespace-nowrap">
+                            <div className="font-mono text-xs font-bold" dir="ltr">
+                              v{rel.version_name} ({rel.version_code})
+                            </div>
+                            <div className="text-[11px] text-muted-foreground">
+                              {formatJalaliDateTime(rel.published_at)}
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap tabular-nums text-xs">
+                            {toPersianDigits(rel.min_supported_version_code)}
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap">
+                            <div className="flex items-center gap-1">
+                              <code dir="ltr" className="font-mono text-[11px] text-muted-foreground">
+                                {rel.sha256.slice(0, 12)}…
+                              </code>
+                              <CopyButton value={rel.sha256} label="کپی هش SHA-256" toastMessage="هش SHA-256 کپی شد" />
+                            </div>
+                          </TableCell>
+                          <TableCell className="whitespace-nowrap tabular-nums text-xs">
+                            {toPersianDigits((rel.file_size_bytes / (1024 * 1024)).toFixed(2))} MB
+                          </TableCell>
+                          <TableCell>
+                            <div className="flex flex-wrap gap-1">
+                              <Badge dot variant={rel.active ? 'success' : 'secondary'}>
+                                {rel.active ? 'منتشرشده و فعال' : 'متوقف‌شده'}
+                              </Badge>
+                              {rel.force && (
+                                <Badge variant="warning" className="gap-1">
+                                  <ShieldAlert className="h-3 w-3" aria-hidden="true" />
+                                  <span>اجباری</span>
+                                </Badge>
+                              )}
+                            </div>
+                          </TableCell>
+                          <TableCell>
+                            {canOperate ? (
+                              <div className="flex flex-wrap gap-1.5">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  onClick={() =>
+                                    setPendingToggle({ release: rel, patch: { active: !rel.active } })
+                                  }
+                                >
+                                  {rel.active ? 'توقف' : 'فعال'}
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() =>
+                                    setPendingToggle({ release: rel, patch: { force: !rel.force } })
+                                  }
+                                >
+                                  {rel.force ? 'لغو اجبار' : 'اجباری'}
+                                </Button>
+                              </div>
+                            ) : (
+                              <span className="text-xs text-muted-foreground">فقط مشاهده</span>
+                            )}
+                          </TableCell>
+                        </TableRow>
+                      ))}
+                    </TableBody>
+                  </Table>
+                </div>
+              </>
             )}
           </CardContent>
         </Card>
       </div>
+
+      <ConfirmDialog
+        open={pendingToggle !== null}
+        onOpenChange={(next) => {
+          if (!next) setPendingToggle(null);
+        }}
+        title="تغییر وضعیت نسخه انتشار"
+        description={
+          pendingToggle
+            ? pendingToggle.patch.active !== undefined
+              ? `نسخه ${pendingToggle.release.version_name} برای دستگاه‌های رله ${
+                  pendingToggle.patch.active ? 'فعال' : 'متوقف (غیرفعال)'
+                } شود؟`
+              : `وضعیت اجباری بودن بروزرسانی برای نسخه ${pendingToggle.release.version_name} تغییر کند؟`
+            : ''
+        }
+        confirmLabel="اعمال تغییر"
+        destructive={pendingToggle?.patch.active === false}
+        loading={toggleMutation.isPending}
+        onConfirm={() => {
+          if (pendingToggle) {
+            toggleMutation.mutate({ id: pendingToggle.release.id, patch: pendingToggle.patch });
+          }
+        }}
+      />
     </AdminShell>
   );
 }

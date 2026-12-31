@@ -64,7 +64,7 @@ function selectWallet(
     (w) => w.asset === asset && routeInfo(routeKey(w)).network === network,
   );
   if (!wallet) throw new BadRequestException('Unknown asset or network');
-  if (!settings.allowed[source].includes(routeKey(wallet)))
+  if (!wallet.addresses[source].length || !settings.allowed[source].includes(routeKey(wallet)))
     throw new BadRequestException('Asset unavailable for this source');
   return wallet;
 }
@@ -193,12 +193,13 @@ export class CryptoService extends CryptoSettings {
       'UPDATE crypto_deposits SET reserved=false WHERE reserved AND asset=$1 AND merchant_id=$2 AND expires_at<now()',
       [asset, page.merchantId],
     );
-    const first = chooseSlot(source);
+    const pool = wallet.addresses[source];
+    const first = chooseSlot(pool);
     for (let i = 0; i < 32; i++) {
-      const slot = i % 2 === 0 ? first : first % 2 === 0 ? first + 1 : first - 1;
-      const address = wallet.addresses[slot];
+      const slot = (first + i) % pool.length;
+      const address = pool[slot];
       if (!address) throw new ServiceUnavailableException();
-      const units = atomicQuote(totalRial, rate, asset, Math.floor(i / 2), decimals);
+      const units = atomicQuote(totalRial, rate, asset, Math.floor(i / pool.length), decimals);
       if (!units) break;
       const result = await this.store.pool.query<{ id: string; expires_at: Date }>(reserveSql, [
         page.id,

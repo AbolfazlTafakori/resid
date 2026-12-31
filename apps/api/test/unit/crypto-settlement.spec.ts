@@ -243,3 +243,71 @@ async function checkReplay(deposit: string) {
   expect((await pg.query('SELECT id FROM orders')).rows).toHaveLength(1);
   expect((await pg.query('SELECT id FROM events')).rows).toHaveLength(1);
 }
+
+it('supports independent address counts, source isolation and editing after a quote', async () => {
+  const shop = randomUUID(),
+    page = randomUUID(),
+    publicId = 'wallet-test';
+  await pg.exec(`
+   INSERT INTO merchants(id,name,slug) VALUES ('${shop}','TEST2','wallet-test');
+   INSERT INTO merchant_users(user_id,merchant_id,role) VALUES ('${owner}','${shop}','owner');
+   INSERT INTO payment_pages(id,public_id,title,merchant_id) VALUES ('${page}','${publicId}','wallet-test','${shop}');
+ `);
+  vi.stubGlobal('fetch', async () =>
+    Response.json({ asset: 'USDT', rate_rial: 1000000, timestamp_ms: Date.now() }),
+  );
+  const key = 'USDT:BEP20';
+  const slots = ['5', '6', '7', '8', '9', 'a', 'b', 'c'].map((x) => '0x' + x.repeat(40));
+  const edit = async (iran: string[], international: string[]) =>
+    service.saveWallet(shop, owner, {
+      key,
+      addresses: { iran, international },
+      revision: (await service.settings(shop)).revision,
+    });
+  const enable = async (iran: boolean, international: boolean) =>
+    service.saveSettings(shop, owner, {
+      iran: iran ? [key] : [],
+      international: international ? [key] : [],
+      revision: (await service.settings(shop)).revision,
+    });
+  const quote = (source: string) => service.quote(publicId, { ...body, source });
+  const local = slots.slice(0, 1),
+    foreign = slots.slice(1, 4);
+  await expect(edit(local, local)).rejects.toMatchObject({ status: 400 });
+  await expect(edit(local, [...foreign, ...foreign])).rejects.toMatchObject({ status: 400 });
+  await expect(edit(local, ['invalid'])).rejects.toMatchObject({ status: 400 });
+  const initial = await edit(local, foreign);
+  expect(initial.allowed).toEqual({ iran: [], international: [] });
+  await enable(true, true);
+  expect(await service.options(publicId)).toEqual([]);
+  await service.authorizePage(shop, owner, page, { enabled: true });
+  const first = await quote('iran');
+  expect(first.address).toBe(local[0]);
+  const second = await quote('iran');
+  expect(second.address).toBe(local[0]);
+  expect(second.amount).not.toBe(first.amount);
+  const all = new Set<string>();
+  for (let i = 0; i < 3; i++) all.add((await quote('international')).address);
+  expect(all).toEqual(new Set(foreign));
+  expect((await edit([], foreign)).allowed).toEqual({ iran: [], international: [key] });
+  await expect(enable(true, true)).rejects.toMatchObject({ status: 400 });
+  await expect(quote('iran')).rejects.toMatchObject({ status: 400 });
+  expect(await service.options(publicId)).toEqual([
+    { asset: 'USDT', network: 'BEP20', sources: ['international'] },
+  ]);
+  await edit(slots, []);
+  await enable(true, false);
+  await expect(quote('international')).rejects.toMatchObject({ status: 400 });
+  const used = new Set<string>();
+  for (let i = 0; i < 8; i++)
+    used.add((await service.quote(publicId, { ...body, amount_rial: 7700000 })).address);
+  expect(used).toEqual(new Set(slots));
+  const cleared = await edit([], []);
+  expect(cleared.wallets).toEqual([]);
+  expect(cleared.allowed).toEqual({ iran: [], international: [] });
+  expect(await service.options(publicId)).toEqual([]);
+  expect(
+    (await pg.query('SELECT address,status FROM crypto_deposits WHERE id=$1', [first.id])).rows,
+  ).toEqual([{ address: local[0], status: 'waiting' }]);
+  expect(await service.list(shop)).toEqual([]);
+}, 30000);

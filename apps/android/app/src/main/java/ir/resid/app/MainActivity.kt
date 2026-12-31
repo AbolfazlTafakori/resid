@@ -58,6 +58,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import dagger.hilt.android.AndroidEntryPoint
+import ir.resid.app.merchant.MerchantPortalRoot
+import ir.resid.app.merchant.MerchantPortalViewModel
 import ir.resid.app.sales.SalesScreen
 import ir.resid.app.sales.SalesViewModel
 import ir.resid.app.ui.ChannelsScreen
@@ -112,10 +114,13 @@ class MainActivity : ComponentActivity() {
                     val diagnostics by vm.diagnostics.collectAsState()
                     val salesVm: SalesViewModel = hiltViewModel()
                     val sales by salesVm.state.collectAsState()
+                    val merchantVm: MerchantPortalViewModel = hiltViewModel()
+                    val merchantState by merchantVm.state.collectAsState()
                     val scope = rememberCoroutineScope()
                     val context = LocalContext.current
                     val lifecycleOwner = LocalLifecycleOwner.current
                     var selectedTab by rememberSaveable { mutableIntStateOf(0) }
+                    var portalMode by rememberSaveable { mutableIntStateOf(0) } // 0 = Relay Device, 1 = Merchant Portal
 
                     DisposableEffect(lifecycleOwner) {
                         val observer = LifecycleEventObserver { _, event ->
@@ -123,6 +128,7 @@ class MainActivity : ComponentActivity() {
                                 vm.refreshDiagnostics()
                                 vm.retryInstallIfPermitted()
                                 salesVm.refresh()
+                                merchantVm.checkTimeoutOnResume()
                             }
                         }
                         lifecycleOwner.lifecycle.addObserver(observer)
@@ -142,12 +148,18 @@ class MainActivity : ComponentActivity() {
                         unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
 
-                    val sectionSubtitle = when (currentTab) {
-                        SALES_TAB -> if (accountantOnly) "حالت حسابداری" else "فروش هر فروشگاه، جدا از بقیه"
-                        0 -> if (showWizard) "راه‌اندازی دستگاه" else uiState.deviceLabel.ifBlank { "رله بانکی فعال" }
-                        1 -> "فیلتر گفتگو و حریم خصوصی پیامک"
-                        2 -> "مجوزها، پایداری باتری و گزارش‌ها"
-                        else -> "اتصال سرور و تنظیمات دستگاه"
+                    val showPortal = portalMode == 1 && !accountantOnly
+
+                    val sectionSubtitle = if (showPortal) {
+                        "پنل اختصاصی ${merchantState.storeName}"
+                    } else {
+                        when (currentTab) {
+                            SALES_TAB -> if (accountantOnly) "حالت حسابداری" else "فروش هر فروشگاه، جدا از بقیه"
+                            0 -> if (showWizard) "راه‌اندازی دستگاه رله" else uiState.deviceLabel.ifBlank { "رله بانکی فعال" }
+                            1 -> "فیلتر گفتگو و حریم خصوصی پیامک"
+                            2 -> "مجوزها، پایداری باتری و گزارش‌ها"
+                            else -> "اتصال سرور و تنظیمات دستگاه"
+                        }
                     }
 
                     Scaffold(
@@ -170,6 +182,7 @@ class MainActivity : ComponentActivity() {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(10.dp),
+                                            modifier = Modifier.weight(1f),
                                         ) {
                                             ResidBrandLogo(
                                                 modifier = Modifier.size(38.dp),
@@ -177,7 +190,7 @@ class MainActivity : ComponentActivity() {
                                             )
                                             Column {
                                                 Text(
-                                                    text = "رسید | Resid",
+                                                    text = "تژاد پی | پذیرنده",
                                                     style = MaterialTheme.typography.titleMedium,
                                                     color = MaterialTheme.colorScheme.onSurface,
                                                 )
@@ -189,10 +202,24 @@ class MainActivity : ComponentActivity() {
                                             }
                                         }
                                         if (!accountantOnly) {
-                                            ResidStatusPill(
-                                                text = if (isPaired) "متصل" else "در انتظار اتصال",
-                                                tone = if (isPaired) ResidStatusTone.Success else ResidStatusTone.Warning,
-                                            )
+                                            Row(
+                                                verticalAlignment = Alignment.CenterVertically,
+                                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                            ) {
+                                                Surface(
+                                                    onClick = { portalMode = if (showPortal) 0 else 1 },
+                                                    shape = RoundedCornerShape(10.dp),
+                                                    color = if (showPortal) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.primaryContainer,
+                                                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.primary.copy(alpha = 0.35f)),
+                                                ) {
+                                                    Text(
+                                                        text = if (showPortal) "حالت رله" else "پنل پذیرنده",
+                                                        style = MaterialTheme.typography.labelSmall,
+                                                        color = if (showPortal) androidx.compose.ui.graphics.Color.White else MaterialTheme.colorScheme.onPrimaryContainer,
+                                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                                                    )
+                                                }
+                                            }
                                         }
                                     }
                                     HorizontalDivider(
@@ -203,7 +230,7 @@ class MainActivity : ComponentActivity() {
                             }
                         },
                         bottomBar = {
-                            if (!accountantOnly) Column {
+                            if (!accountantOnly && !showPortal) Column {
                                 HorizontalDivider(
                                     thickness = 0.75.dp,
                                     color = MaterialTheme.colorScheme.outlineVariant,
@@ -297,7 +324,13 @@ class MainActivity : ComponentActivity() {
                         },
                     ) { innerPadding ->
                         Box(modifier = Modifier.padding(innerPadding)) {
-                            when (currentTab) {
+                            if (showPortal) {
+                                MerchantPortalRoot(
+                                    state = merchantState,
+                                    viewModel = merchantVm,
+                                    onSwitchBackToRelay = { portalMode = 0 },
+                                )
+                            } else when (currentTab) {
                                 SALES_TAB -> SalesScreen(
                                     state = sales,
                                     onSelectDays = salesVm::selectDays,

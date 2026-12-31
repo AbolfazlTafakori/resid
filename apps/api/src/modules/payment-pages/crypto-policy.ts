@@ -101,6 +101,14 @@ function validBase58(asset: Asset, address: string) {
     Buffer.from(bytes.slice(1)).toString('hex') !== 'a614f803b6fd780986a42c78ec9c7f77e6ded13c'
   );
 }
+const addressList = z.array(z.string().trim().min(1).max(100)).max(32767);
+export const addressPools = z.union([
+  z.object({ iran: addressList, international: addressList }).strict(),
+  // Older database rows, server configuration and clients use two addresses per source.
+  addressList
+    .length(4)
+    .transform((list) => ({ iran: list.slice(0, 2), international: list.slice(2) })),
+]);
 export const walletSchema = z
   .object({
     master: z
@@ -111,7 +119,7 @@ export const walletSchema = z
     merchant: z.uuid(),
     asset: symbolSchema,
     network: z.string().optional(),
-    addresses: z.array(z.string().trim()).length(4),
+    addresses: addressPools,
   })
   .strict()
   .refine((w) => w.network === undefined || routeInfo(routeKey(w)).network === w.network)
@@ -120,8 +128,10 @@ export const walletSchema = z
       (asset === 'GRAM'
         ? !!master && !!decimals
         : master === undefined && decimals === undefined) &&
-      addresses.every((a) => a !== master && validDestination(asset, a, network)) &&
-      new Set(addresses.map((a) => normalize(asset, a, network))).size === 4,
+      [...addresses.iran, ...addresses.international].every(
+        (a) => a !== master && validDestination(asset, a, network),
+      ) &&
+      addresses.iran.length + addresses.international.length > 0,
   );
 export function readWallets(raw: string) {
   const rows = z
@@ -129,7 +139,10 @@ export function readWallets(raw: string) {
     .parse(JSON.parse(raw || '[]'))
     .map((w) => ({
       ...w,
-      addresses: w.addresses.map((a) => normalize(w.asset, a, w.network)),
+      addresses: {
+        iran: w.addresses.iran.map((a) => normalize(w.asset, a, w.network)),
+        international: w.addresses.international.map((a) => normalize(w.asset, a, w.network)),
+      },
     }));
   const owners = new Map<string, string>();
   const configured = new Set<string>();
@@ -138,17 +151,21 @@ export function readWallets(raw: string) {
     const key = merchant + ':' + routeKey(row);
     if (configured.has(key)) throw new Error('Duplicate asset and network for merchant');
     configured.add(key);
-    addresses.forEach((id, i) => {
-      const owner = merchant + ':' + String(i);
-      if (owners.has(id) && owners.get(id) !== owner)
-        throw new Error('Wallet shared across slots or merchants');
-      owners.set(id, owner);
-    });
+    const seen = new Set<string>();
+    for (const source of sourceSchema.options) {
+      const owner = merchant + ':' + source;
+      for (const id of addresses[source]) {
+        if (seen.has(id) || (owners.has(id) && owners.get(id) !== owner))
+          throw new Error('Duplicate wallet or wallet shared across sources or merchants');
+        seen.add(id);
+        owners.set(id, owner);
+      }
+    }
   }
   return rows;
 }
-export function chooseSlot(source: z.infer<typeof sourceSchema>) {
-  return (source === 'iran' ? 0 : 2) + randomInt(2);
+export function chooseSlot(pool: readonly string[]) {
+  return randomInt(pool.length);
 }
 export function atomicQuote(
   rial: bigint,

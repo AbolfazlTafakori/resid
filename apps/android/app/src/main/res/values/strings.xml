@@ -1,9 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">رسید</string>
-    <string name="notification_listener_label">شنونده پیام‌های بانکی رسید</string>
-    <string name="foreground_channel_name">سرویس رله پرداخت رسید</string>
-    <string name="foreground_notification_title">رله پرداخت رسید فعال است</string>
+    <string name="app_name">TazhadPAY</string>
+    <string name="notification_listener_label">شنونده پیام‌های بانکی تژاد پی</string>
+    <string name="foreground_channel_name">سرویس رله پرداخت تژاد پی</string>
+    <string name="foreground_notification_title">رله پرداخت تژاد پی فعال است</string>
     <string name="foreground_notification_body">در حال پایش بی‌صدا و ایمن پیامک و اعلان‌های بانکی</string>
     <string name="nav_status">وضعیت</string>
     <string name="nav_pairing">راه‌اندازی</string>

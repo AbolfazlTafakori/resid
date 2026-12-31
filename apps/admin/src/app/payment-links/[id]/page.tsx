@@ -12,6 +12,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { Skeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -21,6 +22,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, ROLE_LABELS_FA, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch } from '@/lib/api-client';
 import {
   BANK_LABELS_FA,
@@ -77,6 +79,7 @@ interface PaymentLinkDetailResponse {
 export default function PaymentLinkDetailPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { canOperate, role, meQuery } = useAdminPermissions();
   const [simulateOpen, setSimulateOpen] = React.useState(false);
   const [cancelOpen, setCancelOpen] = React.useState(false);
 
@@ -92,7 +95,7 @@ export default function PaymentLinkDetailPage() {
       setSimulateOpen(false);
       void qc.invalidateQueries({ queryKey: ['admin-payment-link-detail', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const cancelMutation = useMutation({
@@ -102,7 +105,7 @@ export default function PaymentLinkDetailPage() {
       setCancelOpen(false);
       void qc.invalidateQueries({ queryKey: ['admin-payment-link-detail', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const replayEventMutation = useMutation({
@@ -111,7 +114,7 @@ export default function PaymentLinkDetailPage() {
       toast.success('ارسال مجدد رویداد در صف قرار گرفت');
       void qc.invalidateQueries({ queryKey: ['admin-payment-link-detail', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const replayDeliveryMutation = useMutation({
@@ -120,7 +123,7 @@ export default function PaymentLinkDetailPage() {
       toast.success('ارسال مجدد وب‌هوک در صف قرار گرفت');
       void qc.invalidateQueries({ queryKey: ['admin-payment-link-detail', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const d = detailQuery.data;
@@ -133,13 +136,13 @@ export default function PaymentLinkDetailPage() {
       actions={
         pl ? (
           <div className="flex flex-wrap gap-2">
-            {d.simulate_payment_enabled && pl.status === 'pending' && (
+            {canOperate && d.simulate_payment_enabled && pl.status === 'pending' && (
               <Button variant="outline" size="sm" onClick={() => setSimulateOpen(true)}>
                 <FlaskConical className="h-4 w-4 text-amber-600" />
                 <span>شبیه‌سازی پرداخت (تست)</span>
               </Button>
             )}
-            {pl.status === 'pending' && (
+            {canOperate && pl.status === 'pending' && (
               <Button variant="destructive" size="sm" onClick={() => setCancelOpen(true)}>
                 <XCircle className="h-4 w-4" />
                 <span>لغو لینک</span>
@@ -152,7 +155,15 @@ export default function PaymentLinkDetailPage() {
         ) : undefined
       }
     >
-      {detailQuery.isLoading || !pl ? (
+      {!canOperate && !meQuery.isLoading ? (
+        <ReadOnlyRoleBanner roleLabel={role ? ROLE_LABELS_FA[role] : undefined} />
+      ) : null}
+      {detailQuery.error ? (
+        <QueryErrorBanner
+          error={detailQuery.error}
+          onRetry={() => void detailQuery.refetch()}
+        />
+      ) : detailQuery.isLoading || !pl ? (
         <Skeleton className="h-64 w-full" />
       ) : (
         <div className="space-y-6">

@@ -22,6 +22,14 @@ const config: Config = {
         elevated: 'var(--shadow-elevated)',
       },
       colors: {
+        brand: {
+          blue: 'var(--brand-blue)',
+          hover: 'var(--brand-blue-hover)',
+          active: 'var(--brand-blue-active)',
+          sky: 'var(--brand-sky)',
+          cyan: 'var(--brand-cyan)',
+          navy: 'var(--brand-navy)',
+        },
         border: 'hsl(var(--border))',
         input: 'hsl(var(--input))',
         ring: 'hsl(var(--ring))',

@@ -38,7 +38,12 @@ const routes = Object.entries(assets).flatMap(([asset, network]) => [
 const catalog = routes.map((r) => ({
   ...r,
   fixed: false,
-  wallet: { addresses: [1, 2, 3, 4].map((n) => 'DEMO-ONLY-' + r.network + '-' + n) },
+  wallet: {
+    addresses: {
+      iran: ['DEMO-ONLY-' + r.network + '-1'],
+      international: [2, 3, 4].map((n) => 'DEMO-ONLY-' + r.network + '-' + n),
+    },
+  },
 }));
 const quotes = new Map();
 const pages = [];
@@ -85,23 +90,54 @@ http
         }
         if (p.endsWith('/crypto-wallets')) {
           const route = catalog.find((r) => r.key === b.key);
+          const lists = b.addresses;
+          if (!route || !Array.isArray(lists?.iran) || !Array.isArray(lists?.international)) {
+            res.statusCode = 400;
+            return send({});
+          }
+          const all = [...lists.iran, ...lists.international];
           if (
-            !route ||
-            !Array.isArray(b.addresses) ||
-            b.addresses.length !== 4 ||
-            new Set(b.addresses).size !== 4 ||
-            !b.addresses.every((a) => a.startsWith('DEMO-ONLY-'))
+            new Set(all).size !== all.length ||
+            !all.every((a) => typeof a === 'string' && a.startsWith('DEMO-ONLY-'))
           ) {
             res.statusCode = 400;
             return send({});
           }
-          route.wallet = { addresses: b.addresses };
-          for (const k of Object.keys(allowed))
-            allowed[k] = allowed[k].filter((key) => key !== b.key);
-        } else allowed = { iran: b.iran, international: b.international };
+          for (const k of Object.keys(allowed)) {
+            if (JSON.stringify(route.wallet?.addresses[k]) !== JSON.stringify(lists[k]))
+              allowed[k] = allowed[k].filter((key) => key !== b.key);
+          }
+          route.wallet = all.length
+            ? { addresses: lists, master: b.master, decimals: b.decimals }
+            : undefined;
+        } else {
+          for (const k of Object.keys(allowed)) {
+            if (
+              !Array.isArray(b[k]) ||
+              b[k].some((key) => !catalog.find((r) => r.key === key)?.wallet?.addresses[k].length)
+            ) {
+              res.statusCode = 400;
+              return send({});
+            }
+          }
+          allowed = { iran: b.iran, international: b.international };
+        }
         revision = crypto.randomUUID();
       }
-      return send({ routes, allowed, catalog, revision, demo: true });
+      const available = Object.fromEntries(
+        Object.keys(allowed).map((k) => [
+          k,
+          catalog.filter((r) => r.wallet?.addresses[k].length).map((r) => r.key),
+        ]),
+      );
+      return send({
+        routes: catalog.filter((r) => r.wallet),
+        available,
+        allowed,
+        catalog,
+        revision,
+        demo: true,
+      });
     }
     if (p.endsWith('/crypto-deposits')) return send(deposits);
     if (p.endsWith('/review')) {
@@ -167,13 +203,27 @@ http
               }))
               .filter((a) => a.sources.length),
       });
+    if (p.endsWith('/crypto/rate')) {
+      const asset = new URL(req.url, 'http://localhost').searchParams.get('asset');
+      return send({
+        asset,
+        rate_rial: String(prices[Object.keys(assets).indexOf(asset)]),
+        timestamp_ms: Date.now(),
+        provider: 'demo',
+      });
+    }
     if (p.endsWith('/crypto/quote')) {
       const route = routes.find((r) => r.asset === b.asset && r.network === b.network);
       if (!selected?.crypto_enabled || !route || !allowed[b.source]?.includes(route.key)) {
         res.statusCode = 400;
         return send({});
       }
-      const slot = (b.source === 'iran' ? 1 : 3) + (quotes.size % 2),
+      const pool = catalog.find((r) => r.key === route.key)?.wallet?.addresses[b.source];
+      if (!pool?.length) {
+        res.statusCode = 400;
+        return send({});
+      }
+      const slot = 1 + (quotes.size % pool.length),
         rate = prices[Object.keys(assets).indexOf(b.asset)],
         gross = Math.ceil(b.amount_rial / 0.99),
         id = crypto.randomUUID();
@@ -190,7 +240,7 @@ http
         network: route.network,
         rate_rial: rate,
         gross_rial: gross,
-        address: 'DEMO-ONLY-' + route.network + '-WALLET-' + slot,
+        address: pool[slot - 1],
         amount: ((Math.ceil((gross / rate) * 1e8) + quotes.size + 1) / 1e8).toString(),
       };
       quotes.set(id, q);

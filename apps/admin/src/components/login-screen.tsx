@@ -2,7 +2,6 @@
 
 import { useMutation } from '@tanstack/react-query';
 import {
-  Activity,
   AlertCircle,
   CheckCircle2,
   Eye,
@@ -14,6 +13,7 @@ import {
   Sun,
   Webhook,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
@@ -26,18 +26,18 @@ import { normalizeInputDigits } from '@/lib/format';
 const HIGHLIGHTS = [
   {
     icon: CheckCircle2,
-    title: 'تطبیق هوشمند تا آخرین ریال',
-    desc: 'تشخیص آنی واریز با کد یکتای رزروشده بدون نیاز به ارسال فیش یا بررسی دستی.',
+    title: 'تطبیق دقیق تراکنش‌ها و کد یکتا',
+    desc: 'رهگیری خودکار سفارش‌ها و بررسی موارد نیازمند تایید اپراتور همراه با سوابق کامل ممیزی.',
   },
   {
     icon: Smartphone,
-    title: 'رله امن اندروید با صف آفلاین',
-    desc: 'دریافت پیامک و اعلان بانکی 21 بانک با امضای HMAC-SHA256 و همگام‌سازی خودکار.',
+    title: 'پایش پیوسته دستگاه‌های رله اندروید',
+    desc: 'رصد ضربان قلب، دسترسی اعلان، صف آفلاین پیامک و صدور کدهای جفت‌سازی یک‌بارمصرف.',
   },
   {
     icon: Webhook,
-    title: 'وب‌هوک‌های رمزنگاری‌شده و ممیزی دقیق',
-    desc: 'تحویل رویداد پرداخت در لحظه با بازپخش هوشمند و لاگ کامل تغییرات.',
+    title: 'کنترل تحویل وب‌هوک‌ها و امنیت کلیدها',
+    desc: 'بررسی وضعیت ارسال‌های امضاشده، بازپخش رویدادها و کنترل دسترسی بر اساس نقش کاربری.',
   },
 ];
 
@@ -51,7 +51,7 @@ function LoginFormInner({
   const { resolvedTheme, toggleTheme } = useTheme();
   const expiredReason = searchParams.get('reason') === 'expired';
 
-  const [email, setEmail] = React.useState(portalMode ? '' : 'admin@resid.local');
+  const [email, setEmail] = React.useState('');
   const [password, setPassword] = React.useState('');
   const [rememberMe, setRememberMe] = React.useState(false);
   const [showPassword, setShowPassword] = React.useState(false);
@@ -148,7 +148,7 @@ function LoginFormInner({
     <div className="relative min-h-screen overflow-hidden bg-background">
       <div
         aria-hidden="true"
-        className="pointer-events-none absolute inset-0 bg-grid-subtle opacity-50"
+        className="pointer-events-none absolute inset-0 bg-grid-subtle opacity-45"
       />
       <div
         aria-hidden="true"
@@ -161,7 +161,7 @@ function LoginFormInner({
         size="icon"
         onClick={toggleTheme}
         aria-label={resolvedTheme === 'dark' ? 'تغییر به تم روشن' : 'تغییر به تم تیره'}
-        className="fixed end-4 top-4 z-20 rounded-xl bg-card/85 backdrop-blur-md"
+        className="fixed end-4 top-4 z-20 rounded-xl bg-card/90 backdrop-blur-md"
       >
         {resolvedTheme === 'dark' ? (
           <Sun className="h-4 w-4 text-amber-400" aria-hidden="true" />
@@ -171,32 +171,35 @@ function LoginFormInner({
       </Button>
 
       <div className="relative z-10 mx-auto grid min-h-screen max-w-6xl items-center gap-10 px-4 py-12 lg:grid-cols-12 lg:px-8">
-        {/* Brand Narrative Column (Desktop) */}
+        {/* Operations Identity Column (Desktop) */}
         <section className="hidden lg:col-span-6 lg:block">
-          <div className="relative overflow-hidden rounded-3xl border border-emerald-500/20 bg-gradient-to-br from-slate-900 via-slate-900 to-emerald-950 p-9 text-white shadow-elevated">
+          <div className="relative overflow-hidden rounded-3xl border border-white/10 bg-[#020D36] p-9 text-white shadow-elevated">
             <div
               aria-hidden="true"
-              className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full bg-emerald-500/20 blur-3xl"
+              className="pointer-events-none absolute -left-16 -top-16 h-64 w-64 rounded-full bg-[#0055FF]/30 blur-3xl"
             />
-            <div className="relative flex items-center gap-3">
-              <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-emerald-500 text-white shadow-sm">
-                <Activity className="h-5 w-5" aria-hidden="true" />
+            <div className="relative flex items-center gap-3.5">
+              <div className="rounded-xl bg-white/95 px-3 py-1.5 shadow-sm">
+                <img
+                  src="/brand/tazhadpay-logo.png"
+                  alt="لوگوی رسمی TazhadPAY"
+                  className="h-10 w-auto object-contain"
+                />
               </div>
               <div>
-                <p className="text-base font-bold tracking-tight">درگاه پرداخت رسید</p>
-                <p className="text-xs text-emerald-200/80">
-                  {portalMode ? 'پورتال اختصاصی پذیرندگان' : 'زیرساخت تایید خودکار کارت‌به‌کارت'}
+                <p className="text-xs font-semibold text-[#27C4FF]">
+                  {portalMode ? 'پورتال اختصاصی پذیرندگان' : 'کنسول عملیات داخلی پلتفرم'}
                 </p>
               </div>
             </div>
 
             <h2 className="relative mt-8 text-2xl font-extrabold leading-snug tracking-tight">
-              تایید خودکار واریزهای بانکی با دقت لحظه‌ای و امنیت بانکی
+              مدیریت متمرکز زیرساخت پرداخت، پایش رله و رسیدگی تراکنش‌ها
             </h2>
-            <p className="relative mt-3 text-xs leading-relaxed text-slate-300">
+            <p className="relative mt-3 text-xs leading-relaxed text-[#AAB7CA]">
               {portalMode
-                ? 'فروش، کارت‌های تسویه، گوشی‌های رله اندروید و ظاهر صفحه پرداخت خود را از یک پنل یکپارچه مدیریت کنید.'
-                : 'مدیریت کامل سفارش‌ها، صف مغایرت‌ها، الگوهای 21 بانک کشور، دستگاه‌های رله و گزارش ممیزی.'}
+                ? 'فروش، کارت‌های تسویه، گوشی‌های رله اندروید و تنظیمات صفحه پرداخت خود را از یک پنل یکپارچه مدیریت کنید.'
+                : 'نظارت دقیق بر سفارش‌ها، صف مغایرت‌ها، الگوهای بانکی، سلامت دستگاه‌ها، واریزهای رمزارزی و گزارش ممیزی در یک محیط یکپارچه.'}
             </p>
 
             <div className="relative mt-8 space-y-4">
@@ -207,12 +210,12 @@ function LoginFormInner({
                     key={item.title}
                     className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/5 p-3.5 backdrop-blur-sm"
                   >
-                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-emerald-500/20 text-emerald-300">
+                    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#0055FF]/25 text-[#27C4FF]">
                       <Icon className="h-4 w-4" aria-hidden="true" />
                     </div>
                     <div>
                       <p className="text-xs font-semibold text-white">{item.title}</p>
-                      <p className="mt-1 text-[11px] leading-relaxed text-slate-300">{item.desc}</p>
+                      <p className="mt-1 text-[11px] leading-relaxed text-[#AAB7CA]">{item.desc}</p>
                     </div>
                   </div>
                 );
@@ -221,22 +224,30 @@ function LoginFormInner({
           </div>
         </section>
 
-        {/* Form Column */}
+        {/* Login Card Column */}
         <section className="mx-auto w-full max-w-md lg:col-span-6">
           <Card variant="elevated" className="overflow-hidden rounded-2xl">
-            <div className="h-1 w-full bg-gradient-to-l from-emerald-500 via-primary to-emerald-700" />
+            <div className="h-1.5 w-full bg-gradient-to-l from-brand-sky via-primary to-brand-active" />
             <CardContent className="p-6 sm:p-8">
               <div className="mb-6 flex flex-col items-center text-center">
-                <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20">
-                  <Lock className="h-5 w-5" aria-hidden="true" />
+                <div className="mb-3 rounded-xl dark:bg-white/95 dark:px-3 dark:py-1">
+                  <img
+                    src="/brand/tazhadpay-logo.png"
+                    alt="لوگوی رسمی TazhadPAY"
+                    className="h-12 w-auto object-contain"
+                  />
                 </div>
+                <span className="mb-2 inline-flex items-center gap-1.5 rounded-full border border-primary/20 bg-primary/8 px-3 py-0.5 text-[11px] font-semibold text-primary">
+                  <Lock className="h-3 w-3" aria-hidden="true" />
+                  <span>{portalMode ? 'پورتال پذیرندگان' : 'ورود کارکنان عملیات'}</span>
+                </span>
                 <h1 className="text-xl font-bold tracking-tight text-foreground">
-                  {portalMode ? 'ورود به پنل پذیرندگان رسید' : 'ورود به پنل مدیریت رسید'}
+                  {portalMode ? 'ورود به پنل پذیرندگان TazhadPAY' : 'ورود به کنسول عملیات TazhadPAY'}
                 </h1>
                 <p className="mt-1 text-xs text-muted-foreground">
                   {portalMode
                     ? 'مدیریت سفارش‌ها، کارت‌ها، دستگاه‌ها و ظاهر صفحه پرداخت'
-                    : 'درگاه تایید خودکار تراکنش‌های کارت‌به‌کارت'}
+                    : 'دسترسی اختصاصی بر اساس نقش کاربری و ممیزی رویدادها'}
                 </p>
               </div>
 
@@ -258,10 +269,11 @@ function LoginFormInner({
                     type="email"
                     autoComplete="email"
                     dir="ltr"
+                    placeholder="operator@tazhadpay.local"
                     required
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
-                    className="h-10 font-mono text-xs"
+                    className="font-mono text-xs"
                   />
                 </div>
 
@@ -275,7 +287,7 @@ function LoginFormInner({
                       required
                       value={password}
                       onChange={(e) => setPassword(e.target.value)}
-                      className="h-10 pe-10"
+                      className="pe-10"
                     />
                     <button
                       type="button"
@@ -352,6 +364,16 @@ function LoginFormInner({
                   {loginMutation.isPending ? 'در حال بررسی اعتبار...' : 'ورود به پنل'}
                 </Button>
               </form>
+
+              {!portalMode && (
+                <div className="mt-5 border-t border-border/60 pt-4 text-center text-[11px] text-muted-foreground">
+                  در اولین ورود و پیش از دسترسی به کنسول، تکمیل{' '}
+                  <Link href="/first-setup" className="font-semibold text-primary hover:underline">
+                    تنظیمات امنیتی اولیه
+                  </Link>{' '}
+                  انجام می‌شود.
+                </div>
+              )}
             </CardContent>
           </Card>
         </section>

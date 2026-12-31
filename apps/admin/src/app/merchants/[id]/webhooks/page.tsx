@@ -14,6 +14,7 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent } from '@/components/ui/card';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Select } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -23,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import { formatJalaliDateTime, toPersianDigits, WEBHOOK_STATUS_FA } from '@/lib/format';
 
@@ -41,6 +43,7 @@ interface WebhookItem {
 export default function MerchantWebhooksPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { canOperate, isSupportOnly } = useAdminPermissions(id);
   const [page, setPage] = React.useState(1);
   const [status, setStatus] = React.useState('');
 
@@ -62,7 +65,7 @@ export default function MerchantWebhooksPage() {
       toast.success('ارسال مجدد وب‌هوک در صف قرار گرفت');
       void qc.invalidateQueries({ queryKey: ['merchant-webhooks', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const items = webhooksQuery.data?.items ?? [];
@@ -70,6 +73,7 @@ export default function MerchantWebhooksPage() {
   return (
     <AdminShell title="گزارش ارسال وب‌هوک‌ها">
       <MerchantTabs merchantId={id} />
+      {isSupportOnly && <ReadOnlyRoleBanner />}
 
       <Card>
         <CardContent className="pt-5">
@@ -93,6 +97,8 @@ export default function MerchantWebhooksPage() {
 
           {webhooksQuery.isLoading ? (
             <TableSkeleton rows={5} cols={8} />
+          ) : webhooksQuery.isError ? (
+            <QueryErrorBanner error={webhooksQuery.error} onRetry={() => void webhooksQuery.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState icon={Webhook} title="رکوردی ثبت نشده است" />
           ) : (
@@ -148,16 +154,18 @@ export default function MerchantWebhooksPage() {
                       {formatJalaliDateTime(w.sent_at ?? w.created_at)}
                     </TableCell>
                     <TableCell>
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="sm"
-                        onClick={() => replayMutation.mutate(w.id)}
-                        disabled={replayMutation.isPending}
-                      >
-                        <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                        <span>ارسال مجدد</span>
-                      </Button>
+                      {canOperate && (
+                        <Button
+                          type="button"
+                          variant="outline"
+                          size="sm"
+                          onClick={() => replayMutation.mutate(w.id)}
+                          disabled={replayMutation.isPending}
+                        >
+                          <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                          <span>ارسال مجدد</span>
+                        </Button>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}

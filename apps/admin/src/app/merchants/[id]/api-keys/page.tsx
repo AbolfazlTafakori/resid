@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import {
   Table,
   TableBody,
@@ -22,6 +23,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch } from '@/lib/api-client';
 import { formatJalaliDateTime } from '@/lib/format';
 
@@ -37,6 +39,7 @@ interface ApiKeyItem {
 export default function MerchantApiKeysPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { canOperate, isSupportOnly } = useAdminPermissions(id);
   const [issuedKey, setIssuedKey] = React.useState<{ key_id: string; key_secret: string } | null>(
     null,
   );
@@ -58,7 +61,7 @@ export default function MerchantApiKeysPage() {
       setIssuedKey({ key_id: res.key_id, key_secret: res.key_secret });
       void qc.invalidateQueries({ queryKey: ['merchant-api-keys', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const rotateMutation = useMutation({
@@ -71,7 +74,7 @@ export default function MerchantApiKeysPage() {
       setIssuedKey({ key_id: res.key_id, key_secret: res.key_secret });
       void qc.invalidateQueries({ queryKey: ['merchant-api-keys', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const revokeMutation = useMutation({
@@ -82,7 +85,7 @@ export default function MerchantApiKeysPage() {
       setRevokeTarget(null);
       void qc.invalidateQueries({ queryKey: ['merchant-api-keys', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const items = keysQuery.data?.items ?? [];
@@ -91,20 +94,26 @@ export default function MerchantApiKeysPage() {
     <AdminShell
       title="کلیدهای API فروشنده"
       actions={
-        <Button size="sm" onClick={() => issueMutation.mutate()} disabled={issueMutation.isPending}>
-          <Plus className="h-4 w-4" aria-hidden="true" />
-          <span>صدور کلید جدید</span>
-        </Button>
+        canOperate ? (
+          <Button size="sm" onClick={() => issueMutation.mutate()} disabled={issueMutation.isPending}>
+            <Plus className="h-4 w-4" aria-hidden="true" />
+            <span>صدور کلید جدید</span>
+          </Button>
+        ) : undefined
       }
     >
       <MerchantTabs merchantId={id} />
+      {isSupportOnly && <ReadOnlyRoleBanner />}
 
       {issuedKey && (
-        <Card className="mb-6 border-emerald-300 bg-emerald-50 dark:border-emerald-800 dark:bg-emerald-950/50">
-          <CardHeader className="pb-2">
-            <CardTitle className="text-emerald-900 dark:text-emerald-200">
-              کلید جدید صادر شد (این مقدار فقط یک‌بار نمایش داده می‌شود)
+        <Card className="mb-6 border-amber-300 bg-amber-50/80 dark:border-amber-800 dark:bg-amber-950/50">
+          <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
+            <CardTitle className="text-amber-950 dark:text-amber-100">
+              کلید جدید صادر شد (نمایش یک‌باره — پس از بستن قابل بازیابی نیست)
             </CardTitle>
+            <Button type="button" size="sm" variant="outline" onClick={() => setIssuedKey(null)}>
+              ذخیره کردم، بستن
+            </Button>
           </CardHeader>
           <CardContent className="space-y-2 text-sm">
             <div className="flex flex-wrap items-center gap-2">
@@ -129,6 +138,8 @@ export default function MerchantApiKeysPage() {
         <CardContent className="pt-5">
           {keysQuery.isLoading ? (
             <TableSkeleton rows={4} cols={6} />
+          ) : keysQuery.isError ? (
+            <QueryErrorBanner error={keysQuery.error} onRetry={() => void keysQuery.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState icon={KeyRound} title="کلیدی صادر نشده است" />
           ) : (
@@ -164,7 +175,7 @@ export default function MerchantApiKeysPage() {
                       {formatJalaliDateTime(k.created_at)}
                     </TableCell>
                     <TableCell>
-                      {!k.revoked_at && (
+                      {!k.revoked_at && canOperate && (
                         <div className="flex gap-2">
                           <Button
                             type="button"

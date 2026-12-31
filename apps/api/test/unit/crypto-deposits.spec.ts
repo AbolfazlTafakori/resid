@@ -33,10 +33,14 @@ function mock(body: unknown) {
 }
 it('keeps destination pools distinct and rejects accidental reuse', () => {
   expect(readWallets('')).toEqual([]);
-  expect(readWallets(JSON.stringify([wallet]))).toEqual([wallet]);
+  const [legacy] = readWallets(JSON.stringify([wallet]));
+  expect(legacy?.addresses).toEqual({
+    iran: addresses.slice(0, 2),
+    international: addresses.slice(2),
+  });
   for (let i = 0; i < 32; i++) {
-    expect([0, 1]).toContain(chooseSlot('iran'));
-    expect([2, 3]).toContain(chooseSlot('international'));
+    expect(chooseSlot(['single'])).toBe(0);
+    expect([0, 1, 2]).toContain(chooseSlot(addresses.slice(1)));
   }
   expect(() =>
     readWallets(JSON.stringify([{ ...wallet, addresses: addresses.map(() => addresses[0]) }])),

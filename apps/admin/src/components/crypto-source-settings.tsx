@@ -4,6 +4,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { SlidersHorizontal, ChevronDown } from 'lucide-react';
 import { coinIcons } from '@resid/shared/coin-icons';
 import { Button } from '@/components/ui/button';
+import { QueryErrorBanner } from '@/components/ui/query-state';
 import { bffFetch } from '@/lib/api-client';
 
 import { WalletEditor, type Limits, type Settings } from './crypto-wallets';
@@ -43,17 +44,17 @@ export function SourceSettings({ merchant }: { merchant: string }) {
     );
   if (!owner) return null;
   return (
-    <section className="mb-5 overflow-hidden rounded-xl border bg-card text-sm">
+    <section className="mb-5 overflow-hidden rounded-2xl border border-border/80 bg-card text-sm shadow-card">
       <button
         type="button"
         disabled={!ready}
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((v) => !v)}
-        className="flex w-full items-center gap-2 p-4 font-bold hover:bg-muted/50 disabled:cursor-wait disabled:opacity-60"
+        className="flex w-full items-center gap-2 p-4 font-bold transition-colors hover:bg-muted/50 disabled:cursor-wait disabled:opacity-60"
       >
         <SlidersHorizontal size={18} className="text-primary" />
-        تنظیم ارز و شبکهٔ مجاز هر صرافی
+        تنظیم ارز و شبکهٔ مجاز هر صرافی (فقط مالک)
         <ChevronDown
           size={16}
           className={'ms-auto transition-transform ' + (open ? 'rotate-180' : '')}
@@ -67,6 +68,7 @@ export function SourceSettings({ merchant }: { merchant: string }) {
 }
 
 function MerchantSourceOptions({ merchant, open }: { merchant: string; open: boolean }) {
+  const [editingWallet, setEditingWallet] = useState(false);
   const [draft, setDraft] = useState<Limits & { revision: string | null }>();
   const cache = useQueryClient();
   const key = ['crypto-sources', merchant];
@@ -90,7 +92,11 @@ function MerchantSourceOptions({ merchant, open }: { merchant: string; open: boo
       {!merchant ? (
         'برای تنظیم ارزها یک فروشگاه مشخص انتخاب کنید.'
       ) : query.isError ? (
-        'دریافت تنظیمات ممکن نشد.'
+        <QueryErrorBanner
+          error={query.error}
+          title="دریافت تنظیمات ارز و شبکه ممکن نشد."
+          onRetry={() => void query.refetch()}
+        />
       ) : !query.data || !selected ? (
         'در حال دریافت…'
       ) : (
@@ -99,14 +105,19 @@ function MerchantSourceOptions({ merchant, open }: { merchant: string; open: boo
             merchant={merchant}
             data={query.data}
             disabled={!!draft || save.isPending}
+            dirty={editingWallet}
+            onDirty={(value) => {
+              if (value) save.reset();
+              setEditingWallet(value);
+            }}
           />
           {!query.data.routes.length ? (
-            <p>برای شروع، چهار آدرس دریافت برای یک شبکه ثبت کنید.</p>
+            <p>برای شروع، حداقل یک آدرس دریافت برای یکی از مبدأها ثبت کنید.</p>
           ) : (
             <>
-              <p className="mb-3 text-xs leading-6 text-muted-foreground">
-                این انتخاب‌ها برای همهٔ درگاه‌های تأییدشدهٔ همین فروشگاه اعمال می‌شوند. هر درگاه به
-                تأیید جداگانهٔ مالک نیاز دارد.
+              <p className="mb-3 rounded-xl border border-primary/20 bg-primary/5 px-3 py-2 text-xs leading-6 text-muted-foreground">
+                وجود آدرس کیف‌پول یا فعال بودن شبکه در این جدول به معنای فعال شدن رمزارز روی صفحهٔ پرداخت
+                نیست؛ هر صفحهٔ پرداخت علاوه بر وضعیت «فعال»، به تأیید صریح مالک نیاز دارد.
               </p>
               <table className="w-full max-w-xl text-center">
                 <thead>
@@ -134,31 +145,35 @@ function MerchantSourceOptions({ merchant, open }: { merchant: string; open: boo
                       </td>
                       {(['iran', 'international'] as const).map((source) => (
                         <td key={source}>
-                          <label className="flex cursor-pointer justify-center py-3">
-                            <input
-                              type="checkbox"
-                              className="size-4 accent-emerald-600"
-                              aria-label={
-                                asset +
-                                ' ' +
-                                network +
-                                ' ' +
-                                (source === 'iran' ? 'ایرانی' : 'غیرایرانی')
-                              }
-                              disabled={save.isPending}
-                              checked={selected[source].includes(route)}
-                              onChange={(e) => {
-                                save.reset();
-                                setDraft({
-                                  ...selected,
-                                  revision: draft ? draft.revision : query.data.revision,
-                                  [source]: e.target.checked
-                                    ? [...selected[source], route]
-                                    : selected[source].filter((a) => a !== route),
-                                });
-                              }}
-                            />
-                          </label>
+                          {!query.data.available[source].includes(route) ? (
+                            <span className="text-xs text-muted-foreground">بدون آدرس</span>
+                          ) : (
+                            <label className="flex cursor-pointer justify-center py-3">
+                              <input
+                                type="checkbox"
+                                className="size-4 accent-primary"
+                                aria-label={
+                                  asset +
+                                  ' ' +
+                                  network +
+                                  ' ' +
+                                  (source === 'iran' ? 'ایرانی' : 'غیرایرانی')
+                                }
+                                disabled={save.isPending || editingWallet}
+                                checked={selected[source].includes(route)}
+                                onChange={(e) => {
+                                  save.reset();
+                                  setDraft({
+                                    ...selected,
+                                    revision: draft ? draft.revision : query.data.revision,
+                                    [source]: e.target.checked
+                                      ? [...selected[source], route]
+                                      : selected[source].filter((a) => a !== route),
+                                  });
+                                }}
+                              />
+                            </label>
+                          )}
                         </td>
                       ))}
                     </tr>
@@ -167,11 +182,23 @@ function MerchantSourceOptions({ merchant, open }: { merchant: string; open: boo
               </table>
               <div className="mt-4 flex items-center gap-3">
                 <Button
-                  disabled={!draft || save.isPending}
+                  disabled={!draft || save.isPending || editingWallet}
                   onClick={() => draft && save.mutate(draft)}
                 >
                   ذخیره تنظیمات
                 </Button>
+                {draft && (
+                  <Button
+                    variant="ghost"
+                    disabled={save.isPending}
+                    onClick={() => {
+                      setDraft(undefined);
+                      save.reset();
+                    }}
+                  >
+                    لغو تغییرات
+                  </Button>
+                )}
                 <span role="status">
                   {save.isSuccess
                     ? 'ذخیره شد'

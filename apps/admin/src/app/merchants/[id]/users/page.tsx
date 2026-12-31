@@ -1,7 +1,7 @@
 'use client';
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { KeyRound, ShieldAlert, UserPlus, Users } from 'lucide-react';
+import { KeyRound, ShieldAlert, Trash2, UserPlus, Users } from 'lucide-react';
 import { useParams } from 'next/navigation';
 import * as React from 'react';
 import { toast } from 'sonner';
@@ -14,6 +14,7 @@ import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Label, Select } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -23,6 +24,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch } from '@/lib/api-client';
 import { formatJalaliDateTime } from '@/lib/format';
 
@@ -53,10 +55,12 @@ const MEMBERSHIP_ROLE_LABELS: Record<string, string> = {
 export default function MerchantUsersPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { canOperate, isOwner, isSupportOnly } = useAdminPermissions(id);
   const [email, setEmail] = React.useState('');
-  const [role, setRole] = React.useState<'owner' | 'admin' | 'support'>('owner');
+  const [role, setRole] = React.useState<'owner' | 'admin' | 'support'>('admin');
   const [issued, setIssued] = React.useState<OneTimeCredential | null>(null);
   const [resetTarget, setResetTarget] = React.useState<MerchantUserItem | null>(null);
+  const [removeTarget, setRemoveTarget] = React.useState<MerchantUserItem | null>(null);
 
   const usersQuery = useQuery({
     queryKey: ['merchant-users', id],
@@ -105,7 +109,31 @@ export default function MerchantUsersPage() {
       toast.success('وضعیت حساب کاربری به‌روزرسانی شد');
       void qc.invalidateQueries({ queryKey: ['merchant-users', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
+  });
+
+  const updateRoleMutation = useMutation({
+    mutationFn: (p: { userId: string; role: 'owner' | 'admin' | 'support' }) =>
+      bffFetch(`merchants/${id}/users/${p.userId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ role: p.role }),
+      }),
+    onSuccess: () => {
+      toast.success('نقش کاربر به‌روزرسانی شد');
+      void qc.invalidateQueries({ queryKey: ['merchant-users', id] });
+    },
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
+  });
+
+  const removeMutation = useMutation({
+    mutationFn: (userId: string) =>
+      bffFetch(`merchants/${id}/users/${userId}`, { method: 'DELETE' }),
+    onSuccess: () => {
+      toast.success('عضویت کاربر حذف شد');
+      setRemoveTarget(null);
+      void qc.invalidateQueries({ queryKey: ['merchant-users', id] });
+    },
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const items = usersQuery.data?.items ?? [];
@@ -115,6 +143,7 @@ export default function MerchantUsersPage() {
   return (
     <AdminShell title="کاربران پنل پذیرنده">
       <MerchantTabs merchantId={id} />
+      {isSupportOnly && <ReadOnlyRoleBanner />}
 
       <div className="mb-4 flex items-start gap-2.5 rounded-lg border border-amber-300 bg-amber-50 p-3.5 text-xs text-amber-900 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-200">
         <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -159,11 +188,15 @@ export default function MerchantUsersPage() {
                 variant="outline"
                 showText
               />
+              <Button type="button" size="sm" variant="ghost" onClick={() => setIssued(null)}>
+                بستن و پاک‌کردن
+              </Button>
             </div>
           </CardContent>
         </Card>
       )}
 
+      {canOperate && (
       <Card className="mb-6">
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-base">
@@ -212,6 +245,7 @@ export default function MerchantUsersPage() {
           </form>
         </CardContent>
       </Card>
+      )}
 
       <Card>
         <CardHeader>
@@ -223,6 +257,8 @@ export default function MerchantUsersPage() {
         <CardContent>
           {usersQuery.isLoading ? (
             <TableSkeleton rows={4} cols={6} />
+          ) : usersQuery.isError ? (
+            <QueryErrorBanner error={usersQuery.error} onRetry={() => void usersQuery.refetch()} />
           ) : items.length === 0 ? (
             <EmptyState
               icon={Users}
@@ -248,11 +284,31 @@ export default function MerchantUsersPage() {
                       {u.email}
                     </TableCell>
                     <TableCell className="text-xs">
-                      {MEMBERSHIP_ROLE_LABELS[u.role] ?? u.role}
-                      {u.user_role === 'owner' && (
-                        <Badge variant="info" className="mr-1.5">
-                          اپراتور کل
-                        </Badge>
+                      {isOwner && u.user_role !== 'owner' ? (
+                        <Select
+                          aria-label={`نقش ${u.email}`}
+                          className="h-8 text-xs"
+                          value={u.role}
+                          onChange={(e) =>
+                            updateRoleMutation.mutate({
+                              userId: u.user_id,
+                              role: e.target.value as 'owner' | 'admin' | 'support',
+                            })
+                          }
+                        >
+                          <option value="owner">مالک فروشگاه</option>
+                          <option value="admin">مدیر فروشگاه</option>
+                          <option value="support">پشتیبان</option>
+                        </Select>
+                      ) : (
+                        <>
+                          {MEMBERSHIP_ROLE_LABELS[u.role] ?? u.role}
+                          {u.user_role === 'owner' && (
+                            <Badge variant="info" className="mr-1.5">
+                              اپراتور کل
+                            </Badge>
+                          )}
+                        </>
                       )}
                     </TableCell>
                     <TableCell>
@@ -270,29 +326,41 @@ export default function MerchantUsersPage() {
                       {formatJalaliDateTime(u.created_at)}
                     </TableCell>
                     <TableCell>
-                      <div className="flex flex-wrap gap-1.5">
-                        <Button
-                          type="button"
-                          size="sm"
-                          variant="outline"
-                          disabled={resetMutation.isPending}
-                          onClick={() => setResetTarget(u)}
-                        >
-                          <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
-                          <span>بازنشانی رمز / دعوت مجدد</span>
-                        </Button>
-                        {u.user_role !== 'owner' && (
+                      {canOperate && (
+                        <div className="flex flex-wrap gap-1.5">
                           <Button
                             type="button"
                             size="sm"
-                            variant={u.status === 'active' ? 'destructive' : 'outline'}
-                            disabled={toggleStatusMutation.isPending}
-                            onClick={() => toggleStatusMutation.mutate(u)}
+                            variant="outline"
+                            disabled={resetMutation.isPending}
+                            onClick={() => setResetTarget(u)}
                           >
-                            {u.status === 'active' ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                            <KeyRound className="h-3.5 w-3.5" aria-hidden="true" />
+                            <span>بازنشانی رمز</span>
                           </Button>
-                        )}
-                      </div>
+                          {u.user_role !== 'owner' && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant={u.status === 'active' ? 'destructive' : 'outline'}
+                              disabled={toggleStatusMutation.isPending}
+                              onClick={() => toggleStatusMutation.mutate(u)}
+                            >
+                              {u.status === 'active' ? 'غیرفعال‌سازی' : 'فعال‌سازی'}
+                            </Button>
+                          )}
+                          {isOwner && u.user_role !== 'owner' && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="destructive"
+                              onClick={() => setRemoveTarget(u)}
+                            >
+                              <Trash2 className="h-3.5 w-3.5" aria-hidden="true" />
+                            </Button>
+                          )}
+                        </div>
+                      )}
                     </TableCell>
                   </TableRow>
                 ))}
@@ -317,6 +385,20 @@ export default function MerchantUsersPage() {
         loading={resetMutation.isPending}
         onConfirm={() => {
           if (resetTarget) return void resetMutation.mutateAsync(resetTarget.user_id);
+        }}
+      />
+
+      <ConfirmDialog
+        open={removeTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setRemoveTarget(null);
+        }}
+        title="حذف عضویت کاربر"
+        description={`آیا دسترسی «${removeTarget?.email ?? ''}» از این فروشنده حذف شود؟`}
+        confirmLabel="بله، حذف شود"
+        loading={removeMutation.isPending}
+        onConfirm={() => {
+          if (removeTarget) return void removeMutation.mutateAsync(removeTarget.user_id);
         }}
       />
     </AdminShell>

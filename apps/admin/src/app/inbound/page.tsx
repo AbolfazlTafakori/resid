@@ -5,11 +5,11 @@ import {
   Bell,
   CheckCircle2,
   ExternalLink,
-  FileText,
   MessageSquare,
   Play,
   Plus,
   RotateCcw,
+  ShieldCheck,
   Wrench,
 } from 'lucide-react';
 import Link from 'next/link';
@@ -34,6 +34,7 @@ import {
 } from '@/components/ui/dialog';
 import { EmptyState } from '@/components/ui/empty-state';
 import { Input, Select } from '@/components/ui/input';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { TableSkeleton } from '@/components/ui/skeleton';
 import {
   Table,
@@ -43,6 +44,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
+import { formatAdminErrorFa, ROLE_LABELS_FA, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch, buildBffCsvUrl } from '@/lib/api-client';
 import {
   BANK_LABELS_FA,
@@ -136,6 +138,7 @@ const STATUS_BADGE: Record<string, 'success' | 'warning' | 'destructive' | 'seco
 export default function InboundPage() {
   const qc = useQueryClient();
   const { merchantId } = useMerchantScope();
+  const { canOperate, role, meQuery } = useAdminPermissions(merchantId || undefined);
   const [page, setPage] = React.useState(1);
   const [matchStatus, setMatchStatus] = React.useState('');
   const [source, setSource] = React.useState('');
@@ -188,7 +191,7 @@ export default function InboundPage() {
         toast.warning(`وضعیت پس از بازپخش: ${INBOUND_STATUS_FA[res.match_status] ?? res.match_status} (${formatFailureReasonFa(res.failure_reason)})`);
       }
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const addSenderAndReplayMutation = useMutation({
@@ -211,7 +214,7 @@ export default function InboundPage() {
         toast.info(`فرستنده به بانک اضافه شد. وضعیت بازپخش: ${INBOUND_STATUS_FA[res.match_status] ?? res.match_status}`);
       }
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const addSampleMutation = useMutation({
@@ -224,7 +227,7 @@ export default function InboundPage() {
       await invalidateAll();
       toast.success(`نمونه به الگوی بانکی اضافه شد (کل نمونه‌ها: ${toPersianDigits(res.verified_samples_count)})`);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const manualConfirmMutation = useMutation({
@@ -238,7 +241,7 @@ export default function InboundPage() {
       toast.success('سفارش به‌صورت دستی تایید شد و وب‌هوک ارسال گردید');
       setFixInboundId(null);
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   /** Actions that can end in a paid order ask again when the sender looks spoofed. */
@@ -255,7 +258,7 @@ export default function InboundPage() {
       const data = await bffFetch<RawInboundResponse>(`inbound/${id}/raw`);
       setRawRecord(data);
     } catch (err) {
-      toast.error(err instanceof Error ? err.message : 'خطا در دریافت متن خام');
+      toast.error(formatAdminErrorFa(err));
     }
   };
 
@@ -296,6 +299,9 @@ export default function InboundPage() {
         )
       }
     >
+      {!canOperate && !meQuery.isLoading ? (
+        <ReadOnlyRoleBanner roleLabel={role ? ROLE_LABELS_FA[role] : undefined} />
+      ) : null}
       <Card>
         <CardContent className="pt-5">
           <div className="mb-4 flex flex-wrap gap-3">
@@ -344,6 +350,12 @@ export default function InboundPage() {
 
           {query.isLoading ? (
             <TableSkeleton rows={6} cols={6} />
+          ) : query.isError ? (
+            <QueryErrorBanner
+              error={query.error}
+              title="دریافت پیامک‌ها و اعلان‌های بانکی انجام نشد."
+              onRetry={() => void query.refetch()}
+            />
           ) : items.length === 0 ? (
             <EmptyState
               icon={MessageSquare}
@@ -351,7 +363,88 @@ export default function InboundPage() {
               description="هنوز پیامکی با این فیلترها از دستگاه رله دریافت نشده است."
             />
           ) : (
-            <Table>
+            <>
+              <div className="grid gap-3 md:hidden">
+                {items.map((item) => (
+                  <div
+                    key={item.id}
+                    className="space-y-3 rounded-2xl border border-border/80 bg-card p-4 shadow-card"
+                  >
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <div className="flex items-center gap-1.5 text-xs font-semibold">
+                          {item.source === 'sms' ? (
+                            <MessageSquare className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          ) : (
+                            <Bell className="h-3.5 w-3.5 text-sky-500" aria-hidden="true" />
+                          )}
+                          <span>{item.source === 'sms' ? 'پیامک' : 'اعلان اپ'}</span>
+                          <span dir="ltr" className="font-mono text-muted-foreground">
+                            {item.sender}
+                          </span>
+                        </div>
+                        <p className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+                          {formatJalaliDateTime(item.received_at)}
+                        </p>
+                      </div>
+                      <Badge dot variant={STATUS_BADGE[item.match_status] ?? 'secondary'}>
+                        {INBOUND_STATUS_FA[item.match_status] ?? item.match_status}
+                      </Badge>
+                    </div>
+                    <pre className="whitespace-pre-wrap rounded-xl border border-border/70 bg-muted/35 p-2.5 font-sans text-xs leading-relaxed">
+                      {item.body}
+                    </pre>
+                    <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <span className="font-bold text-primary tabular-nums">
+                        {item.parsed?.amountRial ? formatToman(item.parsed.amountRial) : 'مبلغ نامشخص'}
+                      </span>
+                      <TransactionKindBadge kind={item.parsed?.transactionKind} />
+                    </div>
+                    <FailureReasonText reason={item.failure_reason} />
+                    <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/60 pt-2">
+                      {item.matched_order_id ? (
+                        <Link
+                          href={`/orders/${item.matched_order_id}`}
+                          className="inline-flex items-center gap-1 text-xs font-medium text-primary hover:underline"
+                        >
+                          <span>مشاهده سفارش</span>
+                          <ExternalLink className="h-3 w-3" aria-hidden="true" />
+                        </Link>
+                      ) : (
+                        <span className="text-[11px] text-muted-foreground">سفارش متصل ندارد</span>
+                      )}
+                      <div className="flex flex-wrap gap-1.5">
+                        {canOperate &&
+                          (item.match_status === 'ignored' ||
+                            item.match_status === 'unmatched' ||
+                            item.match_status === 'invalid') && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setFixInboundId(item.id)}
+                            >
+                              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>رفع مشکل</span>
+                            </Button>
+                          )}
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          title="دسترسی به متن خام در گزارش ممیزی ثبت می‌شود"
+                          onClick={() => void handleOpenRawAudit(item.id)}
+                        >
+                          <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
+                          <span>متن خام (ممیزی)</span>
+                        </Button>
+                      </div>
+                    </div>
+                  </div>
+                ))}
+              </div>
+              <div className="hidden md:block">
+                <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>منبع / فرستنده</TableHead>
@@ -441,26 +534,28 @@ export default function InboundPage() {
                     </TableCell>
                     <TableCell className="align-top">
                       <div className="flex flex-col items-start gap-1.5">
-                        {(item.match_status === 'ignored' ||
-                          item.match_status === 'unmatched' ||
-                          item.match_status === 'invalid') && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="outline"
-                            onClick={() => setFixInboundId(item.id)}
-                          >
-                            <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
-                            <span>رفع مشکل</span>
-                          </Button>
-                        )}
+                        {canOperate &&
+                          (item.match_status === 'ignored' ||
+                            item.match_status === 'unmatched' ||
+                            item.match_status === 'invalid') && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => setFixInboundId(item.id)}
+                            >
+                              <Wrench className="h-3.5 w-3.5" aria-hidden="true" />
+                              <span>رفع مشکل</span>
+                            </Button>
+                          )}
                         <Button
                           type="button"
                           size="sm"
                           variant="ghost"
+                          title="مشاهده متن خام پیام در دفتر ممیزی ثبت می‌شود"
                           onClick={() => void handleOpenRawAudit(item.id)}
                         >
-                          <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+                          <ShieldCheck className="h-3.5 w-3.5 text-primary" aria-hidden="true" />
                           <span>متن خام (ممیزی)</span>
                         </Button>
                       </div>
@@ -469,6 +564,8 @@ export default function InboundPage() {
                 ))}
               </TableBody>
             </Table>
+              </div>
+            </>
           )}
 
           <PaginationControls
@@ -503,6 +600,12 @@ export default function InboundPage() {
 
           {fixContextQuery.isLoading ? (
             <p className="py-6 text-center text-xs text-muted-foreground">در حال تحلیل پیام...</p>
+          ) : fixContextQuery.isError ? (
+            <QueryErrorBanner
+              error={fixContextQuery.error}
+              title="دریافت اطلاعات رفع مشکل انجام نشد."
+              onRetry={() => void fixContextQuery.refetch()}
+            />
           ) : fixContextQuery.data ? (
             <div className="max-h-[75vh] space-y-4 overflow-y-auto text-xs pe-1">
               <div className="rounded-lg border bg-muted/40 p-3 space-y-2">

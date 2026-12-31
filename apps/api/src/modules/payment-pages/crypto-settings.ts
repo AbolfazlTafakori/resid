@@ -10,7 +10,14 @@ import { randomUUID } from 'node:crypto';
 import { z } from 'zod';
 import type { DrizzleService } from '../../common/db/drizzle.service';
 import type { OutboxTx } from '../../common/events/outbox-event.util';
-import { readWallets, routeKey, routeInfo, routeSchema } from './crypto-policy';
+import {
+  addressPools,
+  readWallets,
+  routeKey,
+  routeInfo,
+  routeSchema,
+  sourceSchema,
+} from './crypto-policy';
 
 const limits = z
   .object({
@@ -23,7 +30,7 @@ const edit = z
   .object({
     revision: z.uuid().nullable(),
     key: routeSchema,
-    addresses: z.array(z.string().trim().min(1).max(100)).length(4),
+    addresses: addressPools,
     master: z.string().optional(),
     decimals: z.number().optional(),
   })
@@ -31,11 +38,31 @@ const edit = z
 type SettingsRow = { wallets: unknown[]; allowed: unknown; revision: string };
 type Wallet = ReturnType<typeof readWallets>[number];
 
-function validateAllowed(allowed: z.infer<typeof limits>, assets: z.infer<typeof routeSchema>[]) {
-  for (const list of Object.values(allowed)) {
-    if (new Set(list).size !== list.length || list.some((k) => !assets.includes(k)))
-      throw new BadRequestException();
+type Limits = z.infer<typeof limits>;
+function validateAllowed(allowed: Limits, available: Limits) {
+  for (const source of sourceSchema.options) {
+    const list = allowed[source];
+    if (new Set(list).size !== list.length || list.some((k) => !available[source].includes(k)))
+      throw new BadRequestException('No wallet available for this source');
   }
+}
+function afterEdit(
+  allowed: Limits,
+  key: z.infer<typeof routeSchema>,
+  before?: Wallet,
+  after?: Wallet,
+): Limits {
+  function keep(source: z.infer<typeof sourceSchema>) {
+    const unchanged =
+      before &&
+      after &&
+      before.master === after.master &&
+      before.decimals === after.decimals &&
+      before.addresses[source].length === after.addresses[source].length &&
+      before.addresses[source].every((addr, i) => addr === after.addresses[source][i]);
+    return unchanged ? allowed[source] : allowed[source].filter((k) => k !== key);
+  }
+  return { iran: keep('iran'), international: keep('international') };
 }
 
 async function lockOwner(tx: OutboxTx, merchant: string, user: string) {
@@ -59,10 +86,16 @@ export class CryptoSettings {
     const wallets = readWallets(JSON.stringify([...fixed, ...saved])).filter(
       (w) => w.merchant === merchant,
     );
-    const assets = wallets.filter((w) => w.asset !== 'GRAM' || this.hasRateFeed).map(routeKey);
+    const enabled = wallets.filter((w) => w.asset !== 'GRAM' || this.hasRateFeed);
+    const assets = enabled.map(routeKey);
+    const available = {
+      iran: enabled.filter((w) => w.addresses.iran.length).map(routeKey),
+      international: enabled.filter((w) => w.addresses.international.length).map(routeKey),
+    };
     const current = row ? limits.parse(row.allowed) : { iran: [], international: [] };
     return {
       assets,
+      available,
       wallets,
       routes: assets.map(routeInfo),
       revision: row?.revision ?? null,
@@ -73,8 +106,8 @@ export class CryptoSettings {
         needsFeed: key === 'GRAM' && !this.hasRateFeed,
       })),
       allowed: {
-        iran: assets.filter((a) => current.iran.includes(a)),
-        international: assets.filter((a) => current.international.includes(a)),
+        iran: available.iran.filter((a) => current.iran.includes(a)),
+        international: available.international.filter((a) => current.international.includes(a)),
       },
     };
   }
@@ -150,14 +183,17 @@ export class CryptoSettings {
       let allowed = current.allowed;
       if ('wallet' in change) {
         const { key } = change.wallet;
-        wallets = await this.replaceWallet(tx, merchant, wallets, change.wallet);
-        allowed = {
-          iran: allowed.iran.filter((k) => k !== key),
-          international: allowed.international.filter((k) => k !== key),
-        };
+        const next = await this.replaceWallet(tx, merchant, wallets, change.wallet);
+        allowed = afterEdit(
+          allowed,
+          key,
+          current.wallets.find((w) => routeKey(w) === key),
+          next.find((w) => routeKey(w) === key),
+        );
+        wallets = next;
       } else {
         allowed = change.allowed;
-        validateAllowed(allowed, current.assets);
+        validateAllowed(allowed, current.available);
       }
       const update = {
         wallets,
@@ -192,11 +228,14 @@ export class CryptoSettings {
     input: z.infer<typeof edit>,
   ) {
     const { asset, network, key } = routeInfo(input.key);
+    if (this.fixed.some((w) => w.merchant === merchant && routeKey(w) === key))
+      throw new ForbiddenException();
+    const wallets = readWallets(JSON.stringify(existing)).filter((w) => routeKey(w) !== key);
+    if (!input.addresses.iran.length && !input.addresses.international.length) return wallets;
     const others = await tx
       .select({ wallets: cryptoSources.wallets })
       .from(cryptoSources)
       .where(sql`${cryptoSources.merchantId} <> ${merchant}`);
-    const wallets = readWallets(JSON.stringify(existing)).filter((w) => routeKey(w) !== key);
     try {
       const [next] = readWallets(
         JSON.stringify([

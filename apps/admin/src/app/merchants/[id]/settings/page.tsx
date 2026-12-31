@@ -12,6 +12,8 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
 import { Input, Label, Select, Textarea } from '@/components/ui/input';
+import { ReadOnlyRoleBanner } from '@/components/ui/query-state';
+import { formatAdminErrorFa, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch } from '@/lib/api-client';
 import { normalizeInputDigits } from '@/lib/format';
 
@@ -43,6 +45,7 @@ interface PlanOption {
 export default function MerchantSettingsPage() {
   const { id } = useParams<{ id: string }>();
   const qc = useQueryClient();
+  const { canOperate, isOwner, isSupportOnly } = useAdminPermissions(id);
 
   const merchantQuery = useQuery({
     queryKey: ['merchant', id],
@@ -135,12 +138,13 @@ export default function MerchantSettingsPage() {
       void qc.invalidateQueries({ queryKey: ['merchant', id] });
       void qc.invalidateQueries({ queryKey: ['plans'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   return (
     <AdminShell title="تنظیمات فروشنده">
       <MerchantTabs merchantId={id} />
+      {isSupportOnly && <ReadOnlyRoleBanner />}
 
       <Card className="mb-6 max-w-2xl">
         <CardHeader>
@@ -166,10 +170,10 @@ export default function MerchantSettingsPage() {
             </div>
             <Button
               type="button"
-              disabled={planMutation.isPending}
+              disabled={!isOwner || planMutation.isPending}
               onClick={() => planMutation.mutate(selectedPlanId)}
             >
-              ذخیره پلن
+              {isOwner ? 'ذخیره پلن' : 'فقط مالک سامانه'}
             </Button>
           </div>
         </CardContent>
@@ -289,28 +293,36 @@ export default function MerchantSettingsPage() {
             </div>
 
             {rotatedSecret && (
-              <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-emerald-300 bg-emerald-50 p-3 text-xs text-emerald-900 dark:border-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-200">
+              <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-amber-300 bg-amber-50 p-3 text-xs text-amber-950 dark:border-amber-800 dark:bg-amber-950/60 dark:text-amber-100">
                 <div>
-                  کلید جدید وب‌هوک: <code dir="ltr" className="font-mono font-semibold">{rotatedSecret}</code>
+                  کلید جدید وب‌هوک (فقط همین یک‌بار نمایش داده می‌شود):{' '}
+                  <bdi dir="ltr" className="font-mono font-semibold">{rotatedSecret}</bdi>
                 </div>
-                <CopyButton value={rotatedSecret} label="کپی کلید" toastMessage="کلید جدید وب‌هوک کپی شد" />
+                <div className="flex items-center gap-1.5">
+                  <CopyButton value={rotatedSecret} label="کپی کلید" toastMessage="کلید جدید وب‌هوک کپی شد" />
+                  <Button type="button" size="sm" variant="ghost" onClick={() => setRotatedSecret(null)}>
+                    بستن و پاک‌کردن
+                  </Button>
+                </div>
               </div>
             )}
 
-            <div className="flex flex-wrap gap-3">
-              <Button type="submit" disabled={saveMutation.isPending}>
-                <Save className="h-4 w-4" aria-hidden="true" />
-                <span>ذخیره تنظیمات</span>
-              </Button>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => setRotateConfirmOpen(true)}
-                disabled={saveMutation.isPending}
-              >
-                چرخش کلید امضای وب‌هوک
-              </Button>
-            </div>
+            {canOperate && (
+              <div className="flex flex-wrap gap-3">
+                <Button type="submit" disabled={saveMutation.isPending}>
+                  <Save className="h-4 w-4" aria-hidden="true" />
+                  <span>ذخیره تنظیمات</span>
+                </Button>
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => setRotateConfirmOpen(true)}
+                  disabled={saveMutation.isPending}
+                >
+                  چرخش کلید امضای وب‌هوک
+                </Button>
+              </div>
+            )}
           </form>
         </CardContent>
       </Card>

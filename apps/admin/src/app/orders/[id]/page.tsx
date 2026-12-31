@@ -19,7 +19,9 @@ import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { ConfirmDialog } from '@/components/ui/confirm-dialog';
 import { CopyButton } from '@/components/ui/copy-button';
+import { QueryErrorBanner, ReadOnlyRoleBanner } from '@/components/ui/query-state';
 import { Skeleton } from '@/components/ui/skeleton';
+import { formatAdminErrorFa, useAdminPermissions } from '@/lib/admin-auth';
 import { bffFetch } from '@/lib/api-client';
 import {
   cn,
@@ -97,6 +99,9 @@ export default function OrderDetailPage() {
     queryFn: () => bffFetch<OrderDetailResponse>(`orders/${id}`),
   });
 
+  const orderMerchantId = detailQuery.data?.order.merchant_id;
+  const { canOperate, isSupportOnly } = useAdminPermissions(orderMerchantId);
+
   const replayMutation = useMutation({
     mutationFn: (deliveryId: string) =>
       bffFetch(`webhooks/${deliveryId}/replay`, { method: 'POST' }),
@@ -104,7 +109,7 @@ export default function OrderDetailPage() {
       toast.success('ارسال مجدد وب‌هوک در صف قرار گرفت');
       void qc.invalidateQueries({ queryKey: ['order-detail', id] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const cancelMutation = useMutation({
@@ -115,7 +120,7 @@ export default function OrderDetailPage() {
       void qc.invalidateQueries({ queryKey: ['order-detail', id] });
       void qc.invalidateQueries({ queryKey: ['orders'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const confirmReviewMutation = useMutation({
@@ -125,7 +130,7 @@ export default function OrderDetailPage() {
       void qc.invalidateQueries({ queryKey: ['order-detail', id] });
       void qc.invalidateQueries({ queryKey: ['orders'] });
     },
-    onError: (err) => toast.error(err.message),
+    onError: (err) => toast.error(formatAdminErrorFa(err)),
   });
 
   const data = detailQuery.data;
@@ -206,7 +211,7 @@ export default function OrderDetailPage() {
               variant="outline"
               showText
             />
-            {o.status === 'paid_review' && (
+            {o.status === 'paid_review' && canOperate && (
               <Button
                 type="button"
                 size="sm"
@@ -217,7 +222,7 @@ export default function OrderDetailPage() {
                 <span>تایید نهایی پرداخت (بررسی دستی)</span>
               </Button>
             )}
-            {o.status === 'pending' && (
+            {o.status === 'pending' && canOperate && (
               <Button
                 type="button"
                 variant="destructive"
@@ -232,6 +237,14 @@ export default function OrderDetailPage() {
         )
       }
     >
+      {isSupportOnly && <ReadOnlyRoleBanner />}
+      {detailQuery.isError && (
+        <QueryErrorBanner
+          error={detailQuery.error}
+          onRetry={() => void detailQuery.refetch()}
+          className="mb-6"
+        />
+      )}
       {detailQuery.isLoading ? (
         <div className="grid gap-6 lg:grid-cols-3">
           <Skeleton className="h-64 w-full" />
@@ -444,16 +457,18 @@ export default function OrderDetailPage() {
                                   )}
                                   <span>جزئیات</span>
                                 </Button>
-                                <Button
-                                  type="button"
-                                  size="sm"
-                                  variant="outline"
-                                  disabled={replayMutation.isPending}
-                                  onClick={() => replayMutation.mutate(d.id)}
-                                >
-                                  <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
-                                  <span>ارسال مجدد</span>
-                                </Button>
+                                {canOperate && (
+                                  <Button
+                                    type="button"
+                                    size="sm"
+                                    variant="outline"
+                                    disabled={replayMutation.isPending}
+                                    onClick={() => replayMutation.mutate(d.id)}
+                                  >
+                                    <RefreshCw className="h-3.5 w-3.5" aria-hidden="true" />
+                                    <span>ارسال مجدد</span>
+                                  </Button>
+                                )}
                               </div>
                             </div>
 

@@ -3,16 +3,24 @@
 import { Command } from 'cmdk';
 import {
   AlertTriangle,
+  BarChart3,
+  Download,
   FileText,
+  Layers,
   LayoutDashboard,
+  Link2,
+  ListChecks,
   MessageSquare,
   Moon,
+  QrCode,
+  Receipt,
   Regex,
   Search,
   ShoppingBag,
   Smartphone,
   Store,
   Sun,
+  Webhook,
 } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import * as React from 'react';
@@ -116,13 +124,22 @@ export function CommandPalette({
 
           <Command.Group heading="مسیرهای اصلی" className="px-2 py-1.5 text-xs text-muted-foreground">
             {[
-              { href: '/dashboard', label: 'داشبورد وضعیت درگاه', icon: LayoutDashboard },
+              { href: '/dashboard', label: 'داشبورد وضعیت پلتفرم', icon: LayoutDashboard },
               { href: '/orders', label: 'سفارش‌های پرداخت', icon: ShoppingBag },
+              { href: '/payment-links', label: 'لینک‌های پرداخت', icon: Link2 },
+              { href: '/crypto-deposits', label: 'واریزهای رمزارزی', icon: QrCode },
+              { href: '/payment-pages', label: 'صفحه‌های پرداخت', icon: QrCode },
               { href: '/unmatched', label: 'صف پیام‌های مغایر', icon: AlertTriangle },
               { href: '/inbound', label: 'پیامک‌ها و اعلان‌های دریافتی', icon: MessageSquare },
-              { href: '/bank-patterns', label: 'الگوهای پیامک بانکی', icon: Regex },
+              { href: '/sender-proposals', label: 'پیشنهاد سرشماره', icon: ListChecks },
+              { href: '/webhooks', label: 'وب‌هوک‌ها و رویدادها', icon: Webhook },
+              { href: '/bank-patterns', label: 'الگوها و بانک‌ها', icon: Regex },
               { href: '/devices', label: 'شبکه سلامت دستگاه‌ها', icon: Smartphone },
+              { href: '/releases', label: 'انتشار اپلیکیشن', icon: Download },
+              { href: '/sales', label: 'فروش فروشگاه‌ها', icon: BarChart3 },
               { href: '/merchants', label: 'مدیریت فروشندگان', icon: Store },
+              { href: '/plans', label: 'پلن‌ها و تعرفه', icon: Layers },
+              { href: '/settlement', label: 'گزارش تسویه', icon: Receipt },
               { href: '/audit', label: 'گزارش ممیزی عملیات', icon: FileText },
             ].map((route) => {
               const Icon = route.icon;
