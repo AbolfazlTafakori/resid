@@ -526,6 +526,13 @@ cmd_update() {
     warn "No .git repository in $INSTALL_DIR; rebuilding current workspace."
   fi
 
+  if [ -x "$INSTALL_DIR/scripts/upgrade-production.sh" ]; then
+    info "Handing update to the safe migration and backup workflow..."
+    RESID_INSTALL_DIR="$INSTALL_DIR" bash "$INSTALL_DIR/scripts/upgrade-production.sh"
+    return
+  fi
+
+  warn "Safe upgrade script is not present; using the legacy rebuild path."
   info "Rebuilding and restarting containers (secrets preserved)..."
   if ! compose_cmd build --pull; then
     warn "build --pull failed — rebuilding from cache/local images..."

@@ -11,13 +11,16 @@ BACKUP_ROOT=${UPGRADE_BACKUP_DIR:-backups}
 
 cd "$INSTALL_DIR"
 
+compose_files=(-f "$COMPOSE_FILE")
+[[ -f docker-compose.override.yml ]] && compose_files+=(-f docker-compose.override.yml)
+
 if [[ ! -f "$COMPOSE_FILE" || ! -f "$ENV_FILE" ]]; then
   echo "[upgrade] Missing $COMPOSE_FILE or $ENV_FILE in $INSTALL_DIR" >&2
   exit 1
 fi
 
 compose() {
-  docker compose -f "$COMPOSE_FILE" --env-file "$ENV_FILE" "$@"
+  docker compose "${compose_files[@]}" --env-file "$ENV_FILE" "$@"
 }
 
 require_command() {
@@ -36,7 +39,8 @@ if ! docker compose version >/dev/null 2>&1; then
   exit 1
 fi
 
-if [[ -n $(git status --porcelain 2>/dev/null || true) ]]; then
+dirty_source=$(git status --porcelain 2>/dev/null | awk '$2 !~ /^(\.env\.prod|Caddyfile|docker-compose\.override\.yml|install-result\.env)$/ { print }' || true)
+if [[ -n "$dirty_source" ]]; then
   echo '[upgrade] Refusing to upgrade a checkout with uncommitted changes.' >&2
   echo '[upgrade] Commit or stash local changes first.' >&2
   exit 1
