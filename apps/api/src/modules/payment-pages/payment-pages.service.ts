@@ -1,5 +1,4 @@
 import { z } from 'zod';
-import { OrdersRepository } from '../orders/orders.repository';
 import { AppConfigService } from '../../common/config/app-config.service';
 import { syncUrlWithProxyPort } from '../../common/config/origin-ports';
 import { HttpStatus, Injectable } from '@nestjs/common';
@@ -17,6 +16,7 @@ import { ERROR_CODES, type ErrorCode } from '@resid/shared';
 import { AppProblemException } from '../../common/errors/problem.exception';
 import type { MerchantAuthContext } from '../../common/types/auth.types';
 import { PaymentLinksService } from '../payment-links/payment-links.service';
+import { OrdersService } from '../orders/orders.service';
 import { PaymentPagesRepository, type PaymentPageRow } from './payment-pages.repository';
 
 const pageSchema = createPaymentLinkSchema
@@ -34,10 +34,10 @@ export class PaymentPagesService {
     private readonly config: AppConfigService,
     private readonly repo: PaymentPagesRepository,
     private readonly links: PaymentLinksService,
-    private readonly orders: OrdersRepository,
+    private readonly orders: OrdersService,
   ) {}
 
-  async create(
+  private async validateCreateInput(
     merchantId: string,
     input: {
       title: string;
@@ -51,26 +51,43 @@ export class PaymentPagesService {
   ) {
     const result = pageSchema.safeParse(input);
     if (!result.success) throw this.bad('Invalid payment page settings');
-    input = result.data;
+
     const min = BigInt(result.data.min_amount_rial);
     if (min >= CARD_TO_CARD_MAX_RIAL) throw this.bad('Minimum exceeds the transfer limit');
-    if (input.card_id && !(await this.orders.findActiveCard(merchantId, input.card_id))) {
+    if (result.data.card_id && !(await this.orders.findActiveCard(merchantId, result.data.card_id))) {
       throw this.bad('Card unavailable for this shop');
     }
-    const max = input.max_amount_rial === undefined ? null : BigInt(input.max_amount_rial);
+
+    const max = result.data.max_amount_rial === undefined ? null : BigInt(result.data.max_amount_rial);
     if (max !== null && max < min) {
       throw this.bad('The most this page will take cannot be less than the least it will take');
     }
+    return { data: result.data, min, max };
+  }
+
+  async create(
+    merchantId: string,
+    input: {
+      title: string;
+      note?: string;
+      min_amount_rial?: number;
+      max_amount_rial?: number;
+      card_id?: string;
+      ttl_seconds?: number;
+      callback_url?: string;
+    },
+  ) {
+    const { data, min, max } = await this.validateCreateInput(merchantId, input);
     const row = await this.repo.create({
       publicId: generateBase62Token(16),
       merchantId,
-      title: input.title.trim(),
-      note: input.note?.trim() || null,
+      title: data.title.trim(),
+      note: data.note?.trim() || null,
       minAmountRial: min,
       maxAmountRial: max,
-      cardId: input.card_id ?? null,
-      ttlSeconds: result.data.ttl_seconds,
-      callbackUrl: input.callback_url?.trim() || null,
+      cardId: data.card_id ?? null,
+      ttlSeconds: data.ttl_seconds,
+      callbackUrl: data.callback_url?.trim() || null,
     });
     return this.toOwnerDto(row);
   }

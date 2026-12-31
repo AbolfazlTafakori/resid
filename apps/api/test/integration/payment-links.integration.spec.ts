@@ -242,9 +242,13 @@ describe('Phase 5 Integration Layer (Payment Links, Outbox, Webhooks, Poll, Simu
   });
 
   afterAll(async () => {
-    await app.close();
-    await new Promise<void>((resolve) => echoServer.close(() => resolve()));
-    await Promise.all([pgContainer.stop(), redisContainer.stop()]);
+    const appToClose = app as INestApplication | undefined;
+    const echoServerToClose = echoServer as http.Server | undefined;
+    const pgToStop = pgContainer as StartedPostgreSqlContainer | undefined;
+    const redisToStop = redisContainer as StartedRedisContainer | undefined;
+    if (appToClose) await appToClose.close();
+    if (echoServerToClose) await new Promise<void>((resolve) => echoServerToClose.close(() => resolve()));
+    await Promise.all([pgToStop?.stop(), redisToStop?.stop()]);
   });
 
   it('registers webhook endpoints, hides secret in GET, and sends HMAC(ts.rawBody) test event', async () => {

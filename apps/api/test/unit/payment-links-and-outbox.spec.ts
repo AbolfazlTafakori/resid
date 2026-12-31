@@ -186,6 +186,12 @@ describe('Phase 5 Payment Links & Outbox Webhooks (Unit)', () => {
     expect(hiddenHolderRes.card_holder_name).toBeNull();
     expect(hiddenHolderRes.card_number).toBe('6037997512341234');
     expect(hiddenHolderRes.is_card_masked).toBe(false);
+    expect(hiddenHolderRes.brand).toMatchObject({
+      accent: '#0055FF',
+      radius: 'lg',
+      font_scale: 1,
+      show_powered_by: true,
+    });
     expect(JSON.stringify(hiddenHolderRes)).not.toContain('internal-uuid-secret');
     expect(JSON.stringify(hiddenHolderRes)).not.toContain('ord-internal-uuid');
     expect(JSON.stringify(hiddenHolderRes)).not.toContain('cust-secret-ref');
@@ -219,6 +225,83 @@ describe('Phase 5 Payment Links & Outbox Webhooks (Unit)', () => {
     });
     expect(headers['Cache-Control']).toBe('private, no-store');
     expect(headers['Retry-After']).toBe('12');
+  });
+
+  it('passes a shop brand through the legacy /p payment-link payload without leaking internal fields', async () => {
+    const now = new Date('2026-12-07T06:00:00Z');
+    const repo = {
+      findPublicJoinByPublicId: vi.fn(async () => ({
+        link: {
+          publicId: 'legacy-link-1',
+          merchantId: 'merchant-internal',
+          orderId: 'order-internal',
+          orderRef: 'ORD-LEGACY-1',
+          callbackUrl: null,
+          baseAmountRial: 500_000n,
+          code: 182,
+          totalAmountRial: 500_182n,
+          status: 'pending' as const,
+          expiresAt: new Date(now.getTime() + 900_000),
+          viewedAt: now,
+          paidAt: null,
+          cancelledAt: null,
+          expiredAt: null,
+          inboundSource: null,
+          metadata: { privateNote: 'must stay private' },
+          createdAt: now,
+          updatedAt: now,
+        },
+        merchantName: 'فروشگاه آبی',
+        merchantSettings: {
+          exposeCardHolder: false,
+          exposeCardNumber: false,
+          supportTelegram: null,
+          supportPhone: null,
+          hidePoweredBy: false,
+        },
+        cardMasked: '6037-99**-****-1234',
+        cardEncrypted: null,
+        bankCode: 'melli',
+        ownerName: 'مالک داخلی',
+        brand: {
+          accentColor: '#123456',
+          bgColor: '#F7F9FD',
+          radius: 'md',
+          fontScale: '1.05',
+          logoUrl: '/brand/merchant/logo.png',
+          logoPosition: 'center',
+          instructionsText: 'راهنمای پرداخت',
+          successText: 'پرداخت شما ثبت شد',
+          showPoweredBy: false,
+        },
+        merchantWebhookSecret: null,
+      })),
+    } as unknown as PaymentLinksRepository;
+    const svc = new PaymentLinksPublicService(
+      repo,
+      { env: { APP_ENCRYPTION_KEY: ENC_KEY }, previousEncryptionKeys: [] } as unknown as AppConfigService,
+      { consumeTokenBucket: vi.fn() } as unknown as RedisService,
+      { enqueueWebhookDeliveries: vi.fn() } as unknown as OrderEffectsService,
+    );
+
+    const payload = await svc.getPublicLink('legacy-link-1');
+    expect(payload).toMatchObject({
+      id: 'legacy-link-1',
+      merchant_name: 'فروشگاه آبی',
+      brand: {
+        accent: '#123456',
+        bg: '#F7F9FD',
+        radius: 'md',
+        font_scale: 1.05,
+        logo_url: '/brand/merchant/logo.png',
+        logo_position: 'center',
+        instructions_text: 'راهنمای پرداخت',
+        success_text: 'پرداخت شما ثبت شد',
+        show_powered_by: false,
+      },
+    });
+    expect(JSON.stringify(payload)).not.toContain('merchant-internal');
+    expect(JSON.stringify(payload)).not.toContain('privateNote');
   });
 
   it('blocks simulatePayment when ALLOW_SIMULATE_PAYMENT is disabled', async () => {

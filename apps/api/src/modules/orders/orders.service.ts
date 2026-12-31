@@ -134,6 +134,11 @@ export class OrdersService {
     private readonly audit: AuditService,
   ) {}
 
+  /** Exposes the card-availability check to other modules without leaking repository internals. */
+  async findActiveCard(merchantId: string, cardId: string) {
+    return this.repo.findActiveCard(merchantId, cardId);
+  }
+
   private async lookupIdempotentReserve(
     merchantId: string,
     idempotencyKey: string | undefined,

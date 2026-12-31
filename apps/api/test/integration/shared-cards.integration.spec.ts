@@ -237,9 +237,13 @@ describe('shops of one owner on the same bank account', () => {
   });
 
   afterAll(async () => {
-    await app.close();
-    await new Promise<void>((resolve) => webhookServer.close(() => resolve()));
-    await Promise.all([postgres.stop(), redis.stop()]);
+    const appToClose = app as INestApplication | undefined;
+    const webhookServerToClose = webhookServer as http.Server | undefined;
+    const postgresToStop = postgres as StartedPostgreSqlContainer | undefined;
+    const redisToStop = redis as StartedRedisContainer | undefined;
+    if (appToClose) await appToClose.close();
+    if (webhookServerToClose) await new Promise<void>((resolve) => webhookServerToClose.close(() => resolve()));
+    await Promise.all([postgresToStop?.stop(), redisToStop?.stop()]);
   });
 
   it('never has two shops waiting for the same amount, even when they order together', async () => {

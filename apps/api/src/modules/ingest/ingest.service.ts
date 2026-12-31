@@ -104,6 +104,9 @@ function onlyCard({ cardIds }: ReceivingCards): string | null {
 
 @Injectable()
 export class IngestService {
+  // Ingest coordinates six independent collaborators. Keeping them explicit preserves Nest's
+  // dependency graph and makes each side effect mockable in the unit and integration suites.
+  // eslint-disable-next-line max-params
   constructor(
     private readonly repo: IngestRepository,
     private readonly bankPatterns: BankPatternsService,

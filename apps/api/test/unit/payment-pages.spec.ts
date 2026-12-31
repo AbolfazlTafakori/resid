@@ -33,6 +33,108 @@ it('creates and lists the same public checkout URL on a custom domain', async ()
   expect(create).toHaveBeenCalledTimes(1);
 });
 
+it('keeps fixed-amount page links compatible and applies the merchant brand without changing the page data', async () => {
+  const page = {
+    id: 'page-internal',
+    publicId: 'fixed-page-1',
+    merchantId: 'shop',
+    title: 'شارژ حساب',
+    note: 'یادداشت فروشگاه',
+    minAmountRial: 100_000n,
+    maxAmountRial: 2_000_000n,
+    cardId: null,
+    ttlSeconds: 900,
+    callbackUrl: 'https://shop.example/callback',
+    active: true,
+    cryptoApprovedBy: null,
+    cryptoApprovedAt: null,
+    createdAt: new Date('2026-12-01T10:00:00Z'),
+  };
+  const customBrand = {
+    accent: '#123456',
+    bg: '#F7F9FD',
+    radius: 'md' as const,
+    font_scale: 1.05,
+    logo_url: '/brand/shop/logo.png',
+    logo_position: 'center' as const,
+    instructions_text: 'راهنمای فروشگاه',
+    success_text: 'پرداخت ثبت شد',
+    show_powered_by: false,
+    support_url: 'https://shop.example/support',
+  };
+  const repo = {
+    findByPublicId: vi.fn().mockResolvedValue(page),
+    findFeePercent: vi.fn().mockResolvedValue('1.50'),
+    findBrand: vi.fn().mockResolvedValue(customBrand),
+    findMerchantSettings: vi.fn().mockResolvedValue({ callbackUrl: null }),
+    stampPage: vi.fn(),
+  };
+  const createLink = vi.fn().mockResolvedValue({
+    id: 'order-link-1',
+    url: 'https://pay.example/p/order-link-1',
+    total_amount_rial: 101_500,
+    expires_at: '2026-12-01T10:15:00.000Z',
+  });
+  const service = new PaymentPagesService(
+    {
+      env: {
+        CHECKOUT_BASE_URL: 'https://pay.example',
+        CADDY_HTTP_PORT: 80,
+        CADDY_HTTPS_PORT: 443,
+      },
+    } as never,
+    repo as never,
+    { createLink } as never,
+    { findActiveCard: vi.fn() } as never,
+  );
+
+  const publicView = await service.publicView(page.publicId);
+  expect(publicView).toMatchObject({
+    id: page.publicId,
+    title: page.title,
+    min_amount_rial: 100_000,
+    max_amount_rial: 2_000_000,
+    brand: customBrand,
+  });
+
+  const started = await service.startPayment(page.publicId, 100_000, 'idem-fixed-page-1');
+  expect(started.url).toBe('https://pay.example/p/order-link-1');
+  expect(repo.stampPage).toHaveBeenCalledWith('order-link-1', page.id);
+  expect(createLink).toHaveBeenCalledWith(
+    expect.objectContaining({ merchantId: page.merchantId }),
+    expect.objectContaining({
+      ttl_seconds: page.ttlSeconds,
+      callback_url: page.callbackUrl,
+      metadata: expect.objectContaining({ payment_page_id: page.id }) as unknown,
+    }),
+    'idem-fixed-page-1',
+  );
+});
+
+it('uses the blue visual fallback when a legacy shop has no brand row', async () => {
+  const repo = {
+    findByPublicId: vi.fn().mockResolvedValue({
+      publicId: 'legacy-page',
+      merchantId: 'legacy-shop',
+      title: 'Legacy shop',
+      note: null,
+      minAmountRial: 10_000n,
+      maxAmountRial: null,
+      active: true,
+    }),
+    findFeePercent: vi.fn().mockResolvedValue('0.00'),
+    findBrand: vi.fn().mockResolvedValue(null),
+  };
+  const service = new PaymentPagesService({} as never, repo as never, {} as never, {} as never);
+  const view = await service.publicView('legacy-page');
+  expect(view.brand).toMatchObject({
+    accent: '#0055FF',
+    radius: 'lg',
+    font_scale: 1,
+    show_powered_by: true,
+  });
+});
+
 it('checks the role of the resolved merchant for each write and permits support reads', async () => {
   const pages = { create: vi.fn(), list: vi.fn(), setActive: vi.fn() };
   const tenancy = { resolveMerchantScope: async (id?: string) => id };

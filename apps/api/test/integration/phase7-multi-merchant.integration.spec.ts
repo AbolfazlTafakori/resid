@@ -338,11 +338,15 @@ describe('Phase 7 Multi-Merchant E2E: IDOR Sweep, Brand+Return, Plans/Fees/Settl
   });
 
   afterAll(async () => {
-    await app.close();
-    await new Promise<void>((resolve) => echoServer.close(() => resolve()));
+    const appToClose = app as INestApplication | undefined;
+    const echoServerToClose = echoServer as http.Server | undefined;
+    const pgToStop = pgContainer as StartedPostgreSqlContainer | undefined;
+    const redisToStop = redisContainer as StartedRedisContainer | undefined;
+    if (appToClose) await appToClose.close();
+    if (echoServerToClose) await new Promise<void>((resolve) => echoServerToClose.close(() => resolve()));
     await Promise.all([
-      pgContainer.stop(),
-      redisContainer.stop(),
+      pgToStop?.stop(),
+      redisToStop?.stop(),
       fs.rm(tmpBrandsDir, { recursive: true, force: true }),
       fs.rm(tmpReleasesDir, { recursive: true, force: true }),
     ]);

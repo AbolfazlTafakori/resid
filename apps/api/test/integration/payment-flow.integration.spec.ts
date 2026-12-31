@@ -279,9 +279,13 @@ describe('Workstream B — Hardened Payment Flow, Security Invariants & T1-T12 I
   });
 
   afterAll(async () => {
-    await app.close();
-    await new Promise<void>((resolve) => webhookServer.close(() => resolve()));
-    await Promise.all([pgContainer.stop(), redisContainer.stop()]);
+    const appToClose = app as INestApplication | undefined;
+    const webhookServerToClose = webhookServer as http.Server | undefined;
+    const pgToStop = pgContainer as StartedPostgreSqlContainer | undefined;
+    const redisToStop = redisContainer as StartedRedisContainer | undefined;
+    if (appToClose) await appToClose.close();
+    if (webhookServerToClose) await new Promise<void>((resolve) => webhookServerToClose.close(() => resolve()));
+    await Promise.all([pgToStop?.stop(), redisToStop?.stop()]);
   });
 
   it('Phase3-B3: enforces password change + TOTP QR enrollment on fresh seeded admin', async () => {
