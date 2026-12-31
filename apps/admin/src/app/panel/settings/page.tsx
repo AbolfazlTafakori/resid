@@ -1,6 +1,6 @@
 'use client';
 
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Save } from 'lucide-react';
 import * as React from 'react';
 import { toast } from 'sonner';
@@ -13,41 +13,7 @@ import { CopyButton } from '@/components/ui/copy-button';
 import { Input, Label, Textarea } from '@/components/ui/input';
 import { merchantBffFetch } from '@/lib/api-client';
 import { formatRial, formatToman, normalizeInputDigits, toPersianDigits } from '@/lib/format';
-
-interface PortalSettingsResponse {
-  merchant_id: string;
-  name: string;
-  slug: string;
-  has_webhook_secret: boolean;
-  settings: {
-    callbackUrl?: string | null;
-    callbackButtonText?: string | null;
-    successText?: string | null;
-    supportUrl?: string | null;
-    supportTelegram?: string | null;
-    supportPhone?: string | null;
-    maxAutoConfirmRial?: number | null;
-    orderTtlMinutes?: number;
-    cooldownMinutes?: number;
-    exposeCardHolder?: boolean;
-    exposeCardNumber?: boolean;
-  };
-  effective_auto_confirm_limit_rial: number | null;
-  plan?: {
-    name: string;
-    display_name_fa: string;
-    fee_percent: string;
-    min_amount_rial: number;
-    max_amount_rial: number | null;
-    auto_confirm_limit_rial: number | null;
-  } | null;
-  settlement?: {
-    paid_count: number;
-    gross_rial: number;
-    fee_rial: number;
-    net_rial: number;
-  } | null;
-}
+import { type PortalSettingsResponse, useMerchantSettings } from '@/lib/merchant-settings';
 
 export default function MerchantSettingsSelfPage() {
   const qc = useQueryClient();
@@ -66,10 +32,7 @@ export default function MerchantSettingsSelfPage() {
   const [rotateOpen, setRotateOpen] = React.useState(false);
   const [rotatedSecret, setRotatedSecret] = React.useState<string | null>(null);
 
-  const settingsQuery = useQuery({
-    queryKey: ['merchant-portal', 'settings'],
-    queryFn: () => merchantBffFetch<PortalSettingsResponse>('settings'),
-  });
+  const settingsQuery = useMerchantSettings();
 
   React.useEffect(() => {
     const d = settingsQuery.data;
@@ -154,13 +117,13 @@ export default function MerchantSettingsSelfPage() {
             <div className="rounded-md border p-3 tabular-nums">
               <div className="text-muted-foreground">فروش تاییدشده کل</div>
               <div className="mt-1 font-semibold">
-                {data.settlement ? formatRial(data.settlement.gross_rial) : '0 ریال'}
+                {data.settlement ? formatRial(data.settlement.gross_rial) : '—'}
               </div>
             </div>
             <div className="rounded-md border p-3 tabular-nums">
               <div className="text-muted-foreground">خالص پس از کارمزد گزارشی</div>
               <div className="mt-1 font-semibold text-emerald-700 dark:text-emerald-400">
-                {data.settlement ? formatRial(data.settlement.net_rial) : '0 ریال'}
+                {data.settlement ? formatRial(data.settlement.net_rial) : '—'}
               </div>
             </div>
           </CardContent>

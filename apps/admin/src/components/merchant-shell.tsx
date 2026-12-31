@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   AlertTriangle,
   BarChart3,
+  CircleUserRound,
   ChevronLeft,
   ChevronsLeft,
   ChevronsRight,
@@ -21,6 +22,7 @@ import {
   ShoppingBag,
   Smartphone,
   Sun,
+  Wallet,
   Webhook,
   X,
 } from 'lucide-react';
@@ -30,20 +32,16 @@ import * as React from 'react';
 import { useTheme } from '@/components/theme-provider';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
+import type { AdminMeResponse } from '@/lib/admin-auth';
 import { BffApiError, bffFetch, merchantBffFetch } from '@/lib/api-client';
 import { cn, toPersianDigits } from '@/lib/format';
 
-interface MeResponse {
-  user: {
-    id: string;
-    email: string;
-    role?: 'owner' | 'merchant';
-    totp_enabled: boolean;
-    must_change_password?: boolean;
-    totp_required?: boolean;
-  };
-  requires_security_setup?: boolean;
-  memberships: Array<{ merchantId: string; role: string; merchantName: string }>;
+export function useMerchantProfile() {
+  return useQuery({
+    queryKey: ['auth', 'me'],
+    queryFn: () => bffFetch<AdminMeResponse>('auth/me'),
+    retry: false,
+  });
 }
 
 interface PortalShellCounts {
@@ -65,8 +63,22 @@ const MERCHANT_NAV_GROUPS: Array<{ title: string; items: MerchantNavItem[] }> = 
     title: 'عملکرد و تراکنش‌ها',
     items: [
       { href: '/panel', label: 'داشبورد', icon: LayoutDashboard, exact: true },
-      { href: '/panel/sales', label: 'فروش و حسابداری', icon: BarChart3, exact: false },
       { href: '/panel/orders', label: 'سفارش‌ها', icon: ShoppingBag, exact: false },
+      { href: '/panel/sales', label: 'گزارش فروش', icon: BarChart3, exact: false },
+      { href: '/panel/settlement', label: 'گزارش تسویه', icon: Wallet, exact: false },
+    ],
+  },
+  {
+    title: 'واریز و تطبیق',
+    items: [
+      { href: '/panel/cards', label: 'کارت‌های بانکی', icon: CreditCard, exact: false },
+      {
+        href: '/panel/devices',
+        label: 'دستگاه‌های رله',
+        icon: Smartphone,
+        exact: false,
+        badgeKey: 'devices',
+      },
       { href: '/panel/inbound', label: 'پیامک‌ها و اعلان‌ها', icon: MessageSquare, exact: false },
       {
         href: '/panel/unmatched',
@@ -80,23 +92,16 @@ const MERCHANT_NAV_GROUPS: Array<{ title: string; items: MerchantNavItem[] }> = 
   {
     title: 'درگاه و اتصال',
     items: [
-      { href: '/panel/cards', label: 'کارت‌های بانکی', icon: CreditCard, exact: false },
-      {
-        href: '/panel/devices',
-        label: 'دستگاه‌های رله',
-        icon: Smartphone,
-        exact: false,
-        badgeKey: 'devices',
-      },
       { href: '/panel/webhooks', label: 'وب‌هوک‌ها', icon: Webhook, exact: false },
       { href: '/panel/api-keys', label: 'کلیدهای API', icon: KeyRound, exact: false },
     ],
   },
   {
-    title: 'برند و اپلیکیشن',
+    title: 'حساب و فروشگاه',
     items: [
-      { href: '/panel/brand', label: 'ظاهر صفحه پرداخت', icon: Palette, exact: false },
+      { href: '/panel/account', label: 'حساب کاربری', icon: CircleUserRound, exact: false },
       { href: '/panel/settings', label: 'تنظیمات فروشگاه', icon: Settings, exact: false },
+      { href: '/panel/brand', label: 'ظاهر صفحه پرداخت', icon: Palette, exact: false },
       { href: '/panel/download', label: 'دانلود اپ اندروید', icon: Download, exact: false },
     ],
   },
@@ -104,6 +109,8 @@ const MERCHANT_NAV_GROUPS: Array<{ title: string; items: MerchantNavItem[] }> = 
 
 const PANEL_SEGMENT_LABELS: Record<string, string> = {
   panel: 'پنل پذیرنده',
+  account: 'حساب کاربری',
+  settlement: 'گزارش تسویه',
   sales: 'فروش',
   orders: 'سفارش‌ها',
   inbound: 'پیامک‌ها',
@@ -151,11 +158,7 @@ export function MerchantShell({
     });
   };
 
-  const meQuery = useQuery({
-    queryKey: ['auth', 'me'],
-    queryFn: () => bffFetch<MeResponse>('auth/me'),
-    retry: false,
-  });
+  const meQuery = useMerchantProfile();
 
   const isMerchant = meQuery.data?.user.role === 'merchant';
   const securityReady = Boolean(meQuery.data && !meQuery.data.requires_security_setup && isMerchant);
@@ -283,6 +286,7 @@ export function MerchantShell({
                     key={item.href}
                     href={item.href}
                     title={iconOnly ? item.label : undefined}
+                    aria-label={item.label}
                     aria-current={active ? 'page' : undefined}
                     className={cn(
                       'group flex items-center gap-3 rounded-lg px-3 py-2 text-[13px] font-medium transition-all duration-150 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring',
@@ -317,7 +321,7 @@ export function MerchantShell({
 
         <div className="space-y-2 border-t border-border/75 p-3">
           {!iconOnly && (
-            <div className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/40 px-2.5 py-2 text-xs">
+            <Link href="/panel/account" className="flex items-center gap-2.5 rounded-xl border border-border/70 bg-muted/40 px-2.5 py-2 text-xs hover:border-primary/40">
               <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-primary/12 font-mono text-xs font-bold text-primary">
                 {userInitial}
               </div>
@@ -332,7 +336,7 @@ export function MerchantShell({
                 </div>
                 <p className="mt-0.5 text-[10px] text-muted-foreground">پذیرنده درگاه</p>
               </div>
-            </div>
+            </Link>
           )}
           <Button
             variant="outline"

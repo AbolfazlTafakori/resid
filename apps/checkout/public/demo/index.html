@@ -1,0 +1,1336 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src 'self' data:; connect-src 'none'; form-action 'none'; base-uri 'none'; object-src 'none'">
+<title>محیط نمایشی تژاد پی | TazhadPAY</title>
+<link rel="icon" href="/brand/tazhadpay-favicon.png">
+<link rel="stylesheet" href="./preview.css">
+<script src="./preview.js" defer></script>
+</head>
+<body>
+<div class="sample-warning">محیط نمایشی · اطلاعات واقعی وارد نکنید <a href="/">بازگشت به سایت</a></div>
+<noscript>برای کار با پنل نمونه جاوااسکریپت را فعال کنید.</noscript>
+ <!-- ============================================================
+       VIEW 2: AUTHENTICATION & ONBOARDING FLOW
+  ============================================================ -->
+<div class="auth-view" hidden="" id="view-auth">
+<div class="auth-topbar">
+<a aria-label="بازگشت به صفحه اصلی TazhadPAY" class="brand-link" data-route="#home" href="#home">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" src="/brand/tazhadpay-logo.png" style="height:44px; width:auto;"/>
+</a>
+<button class="btn btn--secondary btn--sm" data-route="#home" type="button">
+        بازگشت به وب‌سایت
+      </button>
+</div>
+<div class="auth-card-wrap">
+<!-- 2A. LOGIN -->
+<section aria-labelledby="loginTitle" class="auth-card" hidden="" id="auth-login">
+<div class="auth-logo-wrap">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" src="/brand/tazhadpay-logo.png"/>
+<span class="proto-pill">پیش‌نمایش با اطلاعات نمونه · بدون ثبت اطلاعات</span>
+<h1 class="auth-title" id="loginTitle">ورود به حساب تژاد پی</h1>
+<p class="auth-sub">برای مشاهده پنل پذیرنده نمایشی، با اطلاعات نمونه وارد شوید.</p>
+</div>
+<form autocomplete="off" class="form-grid" id="loginForm" novalidate="">
+<div class="field">
+<label for="loginIdentity">ایمیل یا شماره موبایل</label>
+<input autocomplete="off" dir="ltr" id="loginIdentity" placeholder="name@example.com" readonly="" required="" type="text" value="merchant@example.com"/>
+<span class="field-error" hidden="" id="loginIdentityErr">لطفاً ایمیل یا شماره موبایل معتبر وارد کنید.</span>
+</div>
+<div class="field">
+<label for="loginPassword">رمز عبور</label>
+<div class="input-wrap">
+<input autocomplete="off" dir="ltr" id="loginPassword" placeholder="••••••••" readonly="" required="" type="text" value="••••••••••"/>
+
+</div>
+<span class="field-error" hidden="" id="loginPasswordErr">رمز عبور باید حداقل ۶ کاراکتر باشد.</span>
+</div>
+<div class="check-row">
+<label class="checkbox-label">
+<input checked="" id="rememberMe" type="checkbox"/>
+<span>مرا به خاطر بسپار</span>
+</label>
+<button class="btn--link" data-route="#/auth/forgot" style="font-size:13.5px;" type="button">رمز عبور را فراموش کرده‌اید؟</button>
+</div>
+<button class="btn btn--primary btn--full" id="loginSubmitBtn" type="submit">ورود به پنل</button>
+</form>
+<div class="auth-footer-links">
+          حساب ندارید؟
+          <button class="btn--link" data-route="#/auth/register" style="font-size:13.5px;" type="button">ثبت‌نام کنید</button>
+</div>
+<p class="auth-note">این صفحه بخشی از پیش‌نمایش تعاملی محصول است؛ اطلاعات ورود روی سرور ارسال یا ذخیره نمی‌شود.</p>
+</section>
+<!-- 2B. REGISTER -->
+<section aria-labelledby="regTitle" class="auth-card auth-card--wide" hidden="" id="auth-register">
+<div class="auth-logo-wrap">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" src="/brand/tazhadpay-logo.png"/>
+<span class="proto-pill">پیش‌نمایش با اطلاعات نمونه · بدون ثبت اطلاعات</span>
+<h1 class="auth-title" id="regTitle">ساخت حساب پذیرنده</h1>
+<p class="auth-sub">اطلاعات فرم نمونه و فقط خواندنی است. با ادامه، مرحلهٔ تأیید را می‌بینید.</p>
+</div>
+<form autocomplete="off" class="form-grid" id="registerForm" novalidate="">
+<div class="form-grid-2">
+<div class="field">
+<label for="regName">نام و نام خانوادگی</label>
+<input autocomplete="off" id="regName" placeholder="مثلاً سارا محمدی" readonly="" required="" type="text" value="کاربر نمونه"/>
+<span class="field-error" hidden="" id="regNameErr">لطفاً نام و نام خانوادگی را وارد کنید.</span>
+</div>
+<div class="field">
+<label for="regBusiness">نام کسب‌وکار</label>
+<input autocomplete="off" id="regBusiness" placeholder="مثلاً فروشگاه آبان" readonly="" required="" type="text" value="فروشگاه آبان"/>
+<span class="field-error" hidden="" id="regBusinessErr">لطفاً نام کسب‌وکار را وارد کنید.</span>
+</div>
+</div>
+<div class="form-grid-2">
+<div class="field">
+<label for="regEmail">ایمیل</label>
+<input autocomplete="off" dir="ltr" id="regEmail" placeholder="name@example.com" readonly="" required="" type="email" value="shop@example.com"/>
+<span class="field-error" hidden="" id="regEmailErr">نشانی ایمیل معتبر نیست.</span>
+</div>
+<div class="field">
+<label for="regMobile">شماره موبایل</label>
+<input autocomplete="off" dir="ltr" id="regMobile" placeholder="09120000000" readonly="" required="" type="tel" value="09•••••••••"/>
+<span class="field-error" hidden="" id="regMobileErr">شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.</span>
+</div>
+</div>
+<div class="form-grid-2">
+<div class="field">
+<label for="regPassword">رمز عبور</label>
+<div class="input-wrap">
+<input autocomplete="off" dir="ltr" id="regPassword" placeholder="حداقل ۸ کاراکتر" readonly="" required="" type="text" value="••••••••••"/>
+
+</div>
+<span class="field-error" hidden="" id="regPasswordErr">رمز عبور باید حداقل ۸ کاراکتر باشد.</span>
+</div>
+<div class="field">
+<label for="regPasswordConfirm">تکرار رمز عبور</label>
+<div class="input-wrap">
+<input autocomplete="off" dir="ltr" id="regPasswordConfirm" placeholder="تکرار رمز عبور" readonly="" required="" type="text" value="••••••••••"/>
+
+</div>
+<span class="field-error" hidden="" id="regPasswordConfirmErr">تکرار رمز عبور مطابقت ندارد.</span>
+</div>
+</div>
+<div class="form-grid-2">
+<button class="btn btn--primary" type="submit">ساخت حساب و ادامه</button>
+<button class="btn btn--secondary" data-route="#/auth/login" type="button">لغو</button>
+</div>
+</form>
+<div class="auth-footer-links">
+          قبلاً حساب ساخته‌اید؟
+          <button class="btn--link" data-route="#/auth/login" style="font-size:13.5px;" type="button">ورود به حساب</button>
+</div>
+<p class="auth-note">توجه: این مرحله یک جریان نمایشی است و حساب کاربری واقعی ایجاد نمی‌شود.</p>
+</section>
+<!-- 2C. FORGOT PASSWORD -->
+<section aria-labelledby="forgotTitle" class="auth-card" hidden="" id="auth-forgot">
+<div class="auth-logo-wrap">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" src="/brand/tazhadpay-logo.png"/>
+<span class="proto-pill">پیش‌نمایش با اطلاعات نمونه · بدون ثبت اطلاعات</span>
+<h1 class="auth-title" id="forgotTitle">بازیابی رمز عبور</h1>
+<p class="auth-sub">مراحل بازیابی را با ایمیل نمونه ببینید. هیچ کدی ارسال نمی‌شود.</p>
+</div>
+<form autocomplete="off" class="form-grid" id="forgotForm" novalidate="">
+<div class="field">
+<label for="forgotIdentity">ایمیل یا شماره موبایل</label>
+<input autocomplete="off" dir="ltr" id="forgotIdentity" placeholder="name@example.com" readonly="" required="" type="text" value="shop@example.com"/>
+<span class="field-error" hidden="" id="forgotIdentityErr">لطفاً ایمیل یا شماره موبایل معتبر وارد کنید.</span>
+</div>
+<button class="btn btn--primary btn--full" type="submit">ارسال کد بازیابی (نمایشی)</button>
+<button class="btn btn--secondary btn--full" data-route="#/auth/login" type="button">بازگشت به ورود</button>
+</form>
+<div hidden="" id="forgotSuccess" style="text-align:center;">
+<div style="padding:16px; border-radius:14px; background:var(--success-background); color:var(--success-text); font-size:13.5px; line-height:1.8; margin-bottom:18px;">
+            درخواست بازیابی در محیط پیش‌نمایش ثبت شد. در این نمونه اولیه ایمیل یا پیامک واقعی ارسال نمی‌شود.
+          </div>
+<div style="display:grid; gap:10px;">
+<button class="btn btn--primary btn--full" data-route="#/auth/verify" type="button">ادامه به صفحه وارد کردن کد</button>
+<button class="btn btn--secondary btn--full" data-route="#/auth/login" type="button">بازگشت به ورود</button>
+</div>
+</div>
+</section>
+<!-- 2D. VERIFICATION SCREEN -->
+<section aria-labelledby="verifyTitle" class="auth-card" hidden="" id="auth-verify">
+<div class="auth-logo-wrap">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" src="/brand/tazhadpay-logo.png"/>
+<span class="proto-pill">پیش‌نمایش با اطلاعات نمونه · بدون ثبت اطلاعات</span>
+<h1 class="auth-title" id="verifyTitle">کد ۶ رقمی را وارد کنید</h1>
+<p class="auth-sub" id="verifySubtitle">کد نمایشی برای <bdi class="ltr" id="verifyContactDisplay">merchant@example.com</bdi> شبیه‌سازی شده است. (کد نمونه: <bdi class="mono">123456</bdi>)</p>
+</div>
+<form autocomplete="off" class="form-grid" id="verifyForm" novalidate="">
+<div class="field">
+<label for="otp-0">کد تأیید ۶ رقمی</label>
+<div class="otp-row" id="otpRow">
+<input aria-label="رقم اول کد" autocomplete="off" class="otp-input" id="otp-0" inputmode="numeric" maxlength="1" readonly="" type="text" value="1"/>
+<input aria-label="رقم دوم کد" autocomplete="off" class="otp-input" id="otp-1" inputmode="numeric" maxlength="1" readonly="" type="text" value="2"/>
+<input aria-label="رقم سوم کد" autocomplete="off" class="otp-input" id="otp-2" inputmode="numeric" maxlength="1" readonly="" type="text" value="3"/>
+<input aria-label="رقم چهارم کد" autocomplete="off" class="otp-input" id="otp-3" inputmode="numeric" maxlength="1" readonly="" type="text" value="4"/>
+<input aria-label="رقم پنجم کد" autocomplete="off" class="otp-input" id="otp-4" inputmode="numeric" maxlength="1" readonly="" type="text" value="5"/>
+<input aria-label="رقم ششم کد" autocomplete="off" class="otp-input" id="otp-5" inputmode="numeric" maxlength="1" readonly="" type="text" value="6"/>
+</div>
+<span class="field-error" hidden="" id="verifyOtpErr">کد واردشده نامعتبر است. برای مشاهده جریان عادی از کد <bdi class="mono">123456</bdi> استفاده کنید.</span>
+</div>
+<div class="check-row">
+<button class="btn--link" disabled="" id="resendOtpBtn" style="opacity:0.6; font-size:13px;" type="button">ارسال مجدد کد (<span class="num" id="otpTimer">۶۰</span> ثانیه)</button>
+<button class="btn--link" data-route="#/auth/register" style="font-size:13px;" type="button">تغییر روش دریافت کد</button>
+</div>
+<button class="btn btn--primary btn--full" type="submit">تأیید و ادامه</button>
+<button class="btn btn--secondary btn--full" data-route="#/auth/login" type="button">بازگشت به ورود</button>
+</form>
+</section>
+<!-- 2E. ONBOARDING STATUS -->
+<section aria-labelledby="onboardTitle" class="auth-card auth-card--wide" hidden="" id="auth-onboarding">
+<div class="auth-logo-wrap">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" src="/brand/tazhadpay-logo.png"/>
+<span class="proto-pill">پیش‌نمایش با اطلاعات نمونه · بدون ثبت اطلاعات</span>
+<h1 class="auth-title" id="onboardTitle">تکمیل مراحل راه‌اندازی حساب</h1>
+<p class="auth-sub">نمای کلی وضعیت مدارک، تنظیمات حساب و دسترسی‌های پنل پذیرنده <strong id="onboardBizName">فروشگاه آبان</strong></p>
+</div>
+<div class="onboard-stepper" id="onboardStepperList">
+<div class="onboard-step-item">
+<div class="onboard-step-left"><span class="onboard-step-num">01</span><div><div style="font-weight:700; font-size:14.5px;">ایجاد حساب کاربری</div><div style="font-size:12.5px; color:var(--text-tertiary);">ثبت اطلاعات پایه ورود و شماره تماس</div></div></div>
+<span class="status-badge status-badge--success">تأیید شده</span>
+</div>
+<div class="onboard-step-item">
+<div class="onboard-step-left"><span class="onboard-step-num">02</span><div><div style="font-weight:700; font-size:14.5px;">اطلاعات کسب‌وکار</div><div style="font-size:12.5px; color:var(--text-tertiary);">نشانی فروشگاه، سایت یا ربات تلگرام</div></div></div>
+<span class="status-badge status-badge--success">تأیید شده</span>
+</div>
+<div class="onboard-step-item">
+<div class="onboard-step-left"><span class="onboard-step-num">03</span><div><div style="font-weight:700; font-size:14.5px;">احراز هویت</div><div style="font-size:12.5px; color:var(--text-tertiary);">بررسی تطابق اطلاعات هویتی نماینده کسب‌وکار</div></div></div>
+<span class="status-badge status-badge--warning">در حال بررسی</span>
+</div>
+<div class="onboard-step-item">
+<div class="onboard-step-left"><span class="onboard-step-num">04</span><div><div style="font-weight:700; font-size:14.5px;">حساب مقصد تسویه</div><div style="font-size:12.5px; color:var(--text-tertiary);">ثبت حساب مقصد جهت درخواست‌های تسویه</div></div></div>
+<span class="status-badge status-badge--error">نیازمند اصلاح</span>
+</div>
+<div class="onboard-step-item">
+<div class="onboard-step-left"><span class="onboard-step-num">05</span><div><div style="font-weight:700; font-size:14.5px;">دسترسی <bdi class="ltr">API</bdi></div><div style="font-size:12.5px; color:var(--text-tertiary);">فعال‌سازی کلیدهای محیط تست و عملیاتی</div></div></div>
+<span class="status-badge status-badge--info">در حال بررسی</span>
+</div>
+<div class="onboard-step-item">
+<div class="onboard-step-left"><span class="onboard-step-num">06</span><div><div style="font-weight:700; font-size:14.5px;">بررسی نهایی</div><div style="font-size:12.5px; color:var(--text-tertiary);">آماده‌سازی کامل درگاه برای دریافت پرداخت</div></div></div>
+<span class="status-badge status-badge--muted">تکمیل نشده</span>
+</div>
+</div>
+<div class="form-grid-2">
+<button class="btn btn--primary" data-route="#/dashboard/overview" type="button">ورود به پیش‌نمایش پنل پذیرنده</button>
+<button class="btn btn--secondary" data-route="#/auth/login" type="button">بازگشت به ورود</button>
+</div>
+<p class="auth-note">وضعیت‌های نمایش‌داده‌شده در این صفحه صرفاً برای نمایش جریان کاربری است و هیچ بررسی حقوقی یا بانکی واقعی انجام نشده است.</p>
+</section>
+</div>
+</div>
+<!-- ============================================================
+       VIEW 3: MERCHANT ACCOUNT AREA (DASHBOARD SHELL)
+  ============================================================ -->
+<div class="app-shell" hidden="" id="view-dashboard">
+<div class="drawer-backdrop" hidden="" id="sbBackdrop"></div>
+<!-- Dashboard Sidebar -->
+<aside aria-label="منوی پنل پذیرنده" class="app-sidebar" id="appSidebar">
+<div class="sb-head">
+<a aria-label="بازگشت به وب‌سایت عمومی TazhadPAY" class="brand-link" data-route="#home" href="#home">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" class="sb-logo-full" src="/brand/tazhadpay-logo.png"/>
+<img alt="نشان رسمی تژاد پی" class="sb-logo-emblem" src="/brand/tazhadpay-emblem.png"/>
+</a>
+<button aria-label="بستن منوی پنل" class="drawer-close" id="sbMobileClose" style="display:none;" type="button">
+<svg fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-width="1.9" viewBox="0 0 24 24" width="20"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+</button>
+</div>
+<!-- Merchant Switcher -->
+<div class="sb-switcher">
+<button aria-expanded="false" aria-haspopup="listbox" class="sb-switcher-btn" id="merchantSwitchBtn" type="button">
+<div style="display:flex; align-items:center; gap:9px; min-width:0;">
+<span class="sb-merchant-badge" id="sbMerchantAvatar">آ</span>
+<div class="sb-switcher-text" style="min-width:0;">
+<div id="sbMerchantName" style="font-size:13px; font-weight:700; color:var(--text-primary); white-space:nowrap; overflow:hidden; text-overflow:ellipsis;">فروشگاه آبان</div>
+<div style="font-size:11px; color:var(--text-tertiary);">تغییر کسب‌وکار</div>
+</div>
+</div>
+<svg aria-hidden="true" fill="none" height="16" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="16"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"></path></svg>
+</button>
+<div class="account-dropdown" hidden="" id="merchantSwitchMenu" role="listbox" style="inset-inline:14px; width:auto;">
+<button class="account-dd-item" data-switch-char="آ" data-switch-merchant="فروشگاه آبان" role="option" type="button">فروشگاه آبان (سایت)</button>
+<button class="account-dd-item" data-switch-char="س" data-switch-merchant="ربات فروشگاهی سرو" role="option" type="button">ربات فروشگاهی سرو (تلگرام)</button>
+</div>
+</div>
+<!-- 10 Sidebar Navigation Items -->
+<nav aria-label="بخش‌های پنل پذیرنده" class="sb-nav">
+<button class="sb-nav-item is-active" data-dash-page="overview" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><rect height="7" rx="1.5" width="7" x="3" y="3"></rect><rect height="7" rx="1.5" width="7" x="14" y="3"></rect><rect height="7" rx="1.5" width="7" x="3" y="14"></rect><rect height="7" rx="1.5" width="7" x="14" y="14"></rect></svg>
+<span>نمای کلی</span>
+</button>
+<button class="sb-nav-item" data-dash-page="transactions" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 7h16M4 12h12M4 17h14"></path></svg>
+<span>تراکنش‌ها</span>
+</button>
+<button class="sb-nav-item" data-dash-page="payment-links" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.07 0l2.83-2.83a5 5 0 0 0-7.07-7.07L11 4.93"></path><path d="M14 11a5 5 0 0 0-7.07 0L4.1 13.83a5 5 0 0 0 7.07 7.07L13 19.07"></path></svg>
+<span>لینک‌های پرداخت</span>
+</button>
+<button class="sb-nav-item" data-dash-page="reports" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M5 19V11m7 8V5m7 14v-6M3 19h18"></path></svg>
+<span>گزارش‌ها</span>
+</button>
+<button class="sb-nav-item" data-dash-page="cards-devices" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><rect height="10" rx="2" width="14" x="3" y="5"></rect><rect height="12" rx="2" width="8" x="13" y="9"></rect></svg>
+<span>کارت‌ها و دستگاه‌ها</span>
+</button>
+<button class="sb-nav-item" data-dash-page="settlement" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M7 7h12l-3-3M17 17H5l3 3M19 7v4a3 3 0 0 1-3 3H8"></path></svg>
+<span>تسویه حساب</span>
+</button>
+<button class="sb-nav-item" data-dash-page="api-keys" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"></circle><path d="m10.85 12.15 8.15-8.15M15.5 7.5l2 2"></path></svg>
+<span>کلیدهای <bdi class="ltr">API</bdi></span>
+</button>
+<button class="sb-nav-item" data-dash-page="webhooks" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="m4 12 4-4 4 4-4 4-4-4Zm8 0 4-4 4 4-4 4-4-4Z"></path></svg>
+<span>وب‌هوک‌ها</span>
+</button>
+<button class="sb-nav-item" data-dash-nav="settings-store" data-route="#/dashboard/settings/store-info" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"></circle><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1Z"></path></svg>
+<span>تنظیمات فروشگاه</span>
+</button>
+<button class="sb-nav-item" data-dash-page="support" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2Z"></path></svg>
+<span>پشتیبانی</span>
+</button>
+</nav>
+<!-- Sidebar Bottom -->
+<div class="sb-footer">
+<div class="sb-merchant-card">
+<div style="min-width:0;">
+<div id="sbFooterMerchant" style="font-size:12.5px; font-weight:700; color:var(--text-primary);">فروشگاه آبان</div>
+<div style="font-size:11px; color:var(--text-tertiary);">وضعیت: پیش‌نمایش</div>
+</div>
+<span class="status-badge status-badge--info" style="font-size:10.5px;">نمونه</span>
+</div>
+<div class="sb-footer-actions">
+<button aria-label="حساب کاربری" class="btn btn--secondary btn--xs" data-route="#/dashboard/settings/profile" type="button">
+<svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="14"><circle cx="12" cy="8" r="4"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>
+<span class="sb-footer-label">حساب کاربری</span>
+</button>
+<button aria-label="خروج از پنل" class="btn btn--danger-soft btn--xs" data-logout="" type="button">
+<svg aria-hidden="true" fill="none" height="14" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="14"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path></svg>
+<span class="sb-footer-label">خروج</span>
+</button>
+</div>
+</div>
+</aside>
+<!-- Dashboard Main Area -->
+<div class="app-main">
+<header class="app-topbar">
+<div class="topbar-right">
+<button aria-expanded="false" aria-label="باز کردن منوی پنل پذیرنده" class="icon-btn sb-mobile-open-btn" id="sbMobileOpen" type="button">
+<svg aria-hidden="true" fill="none" height="20" stroke="currentColor" stroke-linecap="round" stroke-width="1.85" viewBox="0 0 24 24" width="20"><path d="M4 7h16M4 12h16M4 17h16"></path></svg>
+</button>
+<img alt="نشان رسمی تژاد پی" class="topbar-mobile-emblem" src="/brand/tazhadpay-emblem.png"/>
+<div style="min-width:0;">
+<div class="topbar-breadcrumb">پیش‌نمایش پنل پذیرنده / <span id="topbarMerchantLabel">فروشگاه آبان</span><span id="topbarSectionTrail"></span></div>
+<h1 class="topbar-title" id="topbarPageTitle">نمای کلی</h1>
+</div>
+</div>
+<div class="topbar-left">
+<div class="topbar-search">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-3.5-3.5"></path></svg>
+<input aria-label="جستجوی سریع در پنل" id="topbarQuickSearch" placeholder="جستجوی سفارش یا لینک..." type="search"/>
+</div>
+<div class="account-menu-wrap">
+<button aria-expanded="false" aria-haspopup="true" aria-label="اعلان‌ها" class="icon-btn" id="notifBtn" type="button">
+<svg aria-hidden="true" fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="19"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+<span aria-hidden="true" class="notif-dot"></span>
+</button>
+<div class="account-dropdown" hidden="" id="notifMenu" style="width:290px;">
+<div style="padding:8px 10px; font-size:12.5px; font-weight:700; border-bottom:1px solid var(--border-subtle);">اعلان‌های نمایشی</div>
+<button class="account-dd-item" data-dash-page="transactions" style="display:block; height:auto;" type="button">
+<div style="font-weight:700; font-size:12.5px;">سفارش <bdi class="ltr">#1048</bdi> تأیید شد</div>
+<div class="num" style="font-size:11.5px; color:var(--text-tertiary);">۸۵۰٬۰۰۰ تومان · پرداخت ریالی</div>
+</button>
+<button class="account-dd-item" data-dash-page="cards-devices" style="display:block; height:auto;" type="button">
+<div style="font-weight:700; font-size:12.5px;">دستگاه اندروید همگام‌سازی شد</div>
+<div style="font-size:11.5px; color:var(--text-tertiary);">۲ دقیقه پیش · ۳ پیام در انتظار</div>
+</button>
+</div>
+</div>
+<div class="account-menu-wrap">
+<button aria-expanded="false" aria-haspopup="true" aria-label="منوی حساب کاربری" class="account-trigger" id="accountMenuBtn" type="button">
+<span class="sb-merchant-badge" id="topbarAvatar" style="width:28px; height:28px; font-size:11.5px;">آ</span>
+<span class="brand-full-desktop" style="font-size:13px; font-weight:600; color:var(--text-primary);">حساب کاربری</span>
+<svg aria-hidden="true" fill="none" height="15" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" width="15"><path d="m6 9 6 6 6-6"></path></svg>
+</button>
+<div class="account-dropdown" hidden="" id="accountMenu" role="menu">
+<button class="account-dd-item" data-route="#/dashboard/settings/profile" role="menuitem" type="button">حساب کاربری</button>
+<button class="account-dd-item" data-route="#/dashboard/settings/store-info" role="menuitem" type="button">اطلاعات کسب‌وکار</button>
+<button class="account-dd-item" data-route="#/dashboard/settings/account-security" role="menuitem" type="button">امنیت حساب</button>
+<button class="account-dd-item account-dd-item--danger" data-logout="" role="menuitem" type="button">خروج</button>
+</div>
+</div>
+</div>
+</header>
+<main class="app-content" id="dashContent">
+<div class="demo-banner">
+<span class="demo-banner-desktop"><strong>پیش‌نمایش پنل پذیرنده:</strong> تمامی ارقام، تراکنش‌ها، کلیدها و وضعیت‌ها در این نسخه با داده‌های نمایشی و غیرواقعی ارائه شده‌اند.</span>
+<span class="demo-banner-mobile"><strong>پیش‌نمایش:</strong> این پنل برای نمایش جریان محصول و داده‌های نمونه است.</span>
+<div class="demo-banner-actions">
+<button class="btn btn--secondary btn--xs" data-route="#/checkout/ORDER-1048" type="button">مشاهده صفحه پرداخت مشتری</button>
+<button class="btn btn--secondary btn--xs" data-route="#home" type="button">صفحه اصلی وب‌سایت</button>
+</div>
+</div>
+<!-- PAGE 1: OVERVIEW -->
+<section class="dash-page" data-page="overview">
+<div class="kpi-grid">
+<div class="panel-card panel-card--primary">
+<div class="kpi-label">موجودی قابل تسویه</div>
+<div class="kpi-value num">۱۲٬۸۵۰٬۰۰۰ <span style="font-size:13px; font-weight:500; color:var(--text-secondary);">تومان</span></div>
+<div class="kpi-sub">آماده ثبت درخواست تسویه</div>
+</div>
+<div class="panel-card">
+<div class="kpi-label">فروش امروز</div>
+<div class="kpi-value num">۳٬۴۵۰٬۰۰۰ <span style="font-size:13px; font-weight:500; color:var(--text-secondary);">تومان</span></div>
+<div class="kpi-sub">داده‌های نمونه نمایشی</div>
+</div>
+<div class="panel-card">
+<div class="kpi-label">تراکنش‌های موفق</div>
+<div class="kpi-value num">۱۲۴ <span style="font-size:13px; font-weight:500; color:var(--text-secondary);">تراکنش</span></div>
+<div class="kpi-sub">در بازه ۷ روز گذشته</div>
+</div>
+<div class="panel-card">
+<div class="kpi-label">پرداخت‌های در حال بررسی</div>
+<div class="kpi-value num">۳ <span style="font-size:13px; font-weight:500; color:var(--text-secondary);">مورد در حال بررسی</span></div>
+<div class="kpi-sub">نیازمند تطبیق یا کنترل دستی</div>
+</div>
+</div>
+<!-- Quick Actions -->
+<div class="panel-card">
+<div class="panel-head" style="margin-bottom:14px;">
+<h2 class="panel-title">دسترسی سریع</h2>
+</div>
+<div class="quick-actions">
+<button class="btn btn--primary btn--sm" data-dash-page="payment-links" type="button">ساخت لینک پرداخت</button>
+<button class="btn btn--secondary btn--sm" data-dash-page="transactions" type="button">مشاهده تراکنش‌ها</button>
+<button class="btn btn--secondary btn--sm" data-dash-page="settlement" type="button">درخواست تسویه</button>
+<button class="btn btn--secondary btn--sm" data-dash-page="webhooks" type="button">اتصال وب‌هوک</button>
+<button class="btn btn--secondary btn--sm" data-modal-open="docs" type="button">مشاهده مستندات <bdi class="ltr">API</bdi></button>
+</div>
+</div>
+<!-- Chart + Summary / Pending Tasks -->
+<div class="dash-2col">
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">نمودار فروش ۷ روز گذشته (نمایشی)</h2>
+<span class="mini-chip">پرداخت‌های تأییدشده</span>
+</div>
+<svg aria-label="نمودار فروش هفتگی پنل پذیرنده" fill="none" role="img" style="width:100%; height:auto;" viewBox="0 0 560 180">
+<defs>
+<linearGradient gradientUnits="userSpaceOnUse" id="dashChartGrad" x1="0" x2="0" y1="20" y2="150">
+<stop offset="0%" stop-color="#0055FF" stop-opacity="0.18"></stop>
+<stop offset="100%" stop-color="#0055FF" stop-opacity="0"></stop>
+</linearGradient>
+</defs>
+<line stroke="#EDF1F7" x1="20" x2="540" y1="30" y2="30"></line>
+<line stroke="#EDF1F7" x1="20" x2="540" y1="70" y2="70"></line>
+<line stroke="#EDF1F7" x1="20" x2="540" y1="110" y2="110"></line>
+<line stroke="#DCE4F0" x1="20" x2="540" y1="150" y2="150"></line>
+<path d="M30 122 C80 110, 100 84, 128 88 C170 94, 194 106, 224 80 C260 48, 286 68, 318 58 C354 46, 380 76, 412 52 C448 28, 476 40, 520 26 L520 150 L30 150 Z" fill="url(#dashChartGrad)"></path>
+<path d="M30 122 C80 110, 100 84, 128 88 C170 94, 194 106, 224 80 C260 48, 286 68, 318 58 C354 46, 380 76, 412 52 C448 28, 476 40, 520 26" stroke="#0055FF" stroke-linecap="round" stroke-width="2.6"></path>
+<circle cx="520" cy="26" fill="#0055FF" r="5" stroke="#FFFFFF" stroke-width="2"></circle>
+<g fill="#75839A" font-family="Vazirmatn, Tahoma, sans-serif" font-size="11" text-anchor="middle">
+<text x="36" y="170">شنبه</text><text x="128" y="170">یک‌شنبه</text><text x="224" y="170">دوشنبه</text><text x="318" y="170">سه‌شنبه</text><text x="412" y="170">چهارشنبه</text><text fill="#071536" font-weight="700" x="515" y="170">پنج‌شنبه</text>
+</g>
+</svg>
+</div>
+<div style="display:grid; gap:16px;">
+<div class="panel-card">
+<div class="panel-head" style="margin-bottom:14px;"><h2 class="panel-title">خلاصه روش‌های پرداخت</h2></div>
+<div class="mini-bars">
+<div class="mini-bar-row"><div class="mini-bar-meta"><span>پرداخت ریالی</span><span class="num">۷۸٪</span></div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:78%"></div></div></div>
+<div class="mini-bar-row"><div class="mini-bar-meta"><span>پرداخت رمزارزی</span><span class="num">۲۲٪</span></div><div class="mini-bar-track"><div class="mini-bar-fill mini-bar-fill--soft" style="width:22%"></div></div></div>
+</div>
+</div>
+<div class="panel-card">
+<div class="panel-head" style="margin-bottom:12px;"><h2 class="panel-title">اقدامات در انتظار</h2></div>
+<div style="display:grid; gap:8px; font-size:13px;">
+<button class="mini-match-item" data-dash-page="transactions" style="width:100%; text-align:start;" type="button"><span>بررسی ۳ تراکنش نیازمند کنترل</span><span class="status-badge status-badge--warning">بررسی</span></button>
+<button class="mini-match-item" data-dash-page="cards-devices" style="width:100%; text-align:start;" type="button"><span>مشاهده ۳ پیام معطل در اپلیکیشن</span><span class="status-badge status-badge--info">دستگاه</span></button>
+</div>
+</div>
+</div>
+</div>
+<!-- Recent Transactions Table -->
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">تراکنش‌های اخیر (نمونه)</h2>
+<button class="btn--link" data-dash-page="transactions" type="button">مشاهده همه تراکنش‌ها</button>
+</div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>سفارش</th><th>مبلغ</th><th>روش پرداخت</th><th>وضعیت</th><th>زمان</th><th>جزئیات</th></tr></thead>
+<tbody id="overviewTxBody"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- PAGE 2: TRANSACTIONS -->
+<section class="dash-page" data-page="transactions" hidden="">
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">فهرست تراکنش‌ها</h2>
+<div aria-label="حالت نمایش نمونه" class="sub-tabs" role="group">
+<button aria-selected="true" class="sub-tab" data-tx-view="normal" type="button">حالت عادی</button>
+<button aria-selected="false" class="sub-tab" data-tx-view="loading" type="button">در حال بارگذاری</button>
+<button aria-selected="false" class="sub-tab" data-tx-view="empty" type="button">حالت خالی</button>
+<button aria-selected="false" class="sub-tab" data-tx-view="error" type="button">خطای نمایشی</button>
+</div>
+</div>
+<div class="filter-bar">
+<input aria-label="جستجو در تراکنش‌ها" id="txSearch" placeholder="جستجو با شماره سفارش..." style="flex:1; min-width:180px;" type="search"/>
+<select aria-label="بازه زمانی" id="txDateFilter">
+<option value="all">همه بازه‌ها</option>
+<option value="today">امروز</option>
+<option value="week">۷ روز گذشته</option>
+</select>
+<select aria-label="فیلتر وضعیت" id="txStatusFilter">
+<option value="all">همه وضعیت‌ها</option>
+<option value="success">موفق</option>
+<option value="review">در حال بررسی</option>
+<option value="failed">ناموفق</option>
+<option value="expired">منقضی‌شده</option>
+</select>
+<select aria-label="فیلتر روش پرداخت" id="txMethodFilter">
+<option value="all">همه روش‌ها</option>
+<option value="ریالی">پرداخت ریالی</option>
+<option value="رمزارزی">پرداخت رمزارزی</option>
+</select>
+</div>
+<div class="data-table-wrap" id="txNormalWrap">
+<table class="data-table">
+<thead><tr><th>سفارش</th><th>مبلغ</th><th>روش پرداخت</th><th>وضعیت</th><th>زمان</th><th>جزئیات</th></tr></thead>
+<tbody id="txTableBody"></tbody>
+</table>
+</div>
+<div class="state-box" hidden="" id="txLoadingBox">
+<img alt="نشان تژاد پی" class="is-pulsing" src="/brand/tazhadpay-emblem.png"/>
+<strong style="font-size:15px;">در حال دریافت اطلاعات تراکنش‌ها...</strong>
+<span style="font-size:13px; color:var(--text-tertiary);">پیش‌نمایش حالت بارگذاری پنل</span>
+</div>
+<div class="state-box" hidden="" id="txEmptyBox">
+<img alt="نشان تژاد پی" src="/brand/tazhadpay-emblem.png"/>
+<strong style="font-size:15px;">تراکنشی با این فیلترها یافت نشد</strong>
+<span style="font-size:13px; color:var(--text-tertiary);">فیلترها را تغییر دهید یا لینک پرداخت جدید بسازید.</span>
+<button class="btn btn--secondary btn--sm" id="resetTxFiltersBtn" type="button">پاک کردن فیلترها</button>
+</div>
+<div class="state-box" hidden="" id="txErrorBox" style="border-color:rgba(217,61,84,0.35); background:var(--error-background);">
+<img alt="نشان تژاد پی" src="/brand/tazhadpay-emblem.png"/>
+<strong style="font-size:15px; color:var(--error-text);">خطای نمایشی در بارگذاری فهرست</strong>
+<span style="font-size:13px; color:var(--text-secondary);">این نما برای بررسی طراحی حالت خطا در نمونه اولیه قرار داده شده است.</span>
+<button class="btn btn--secondary btn--sm" data-tx-view="normal" type="button">تلاش مجدد</button>
+</div>
+</div>
+</section>
+<!-- PAGE 3: PAYMENT LINKS -->
+<section class="dash-page" data-page="payment-links" hidden="">
+<div class="dash-2col">
+<div class="panel-card">
+<div class="panel-head"><h2 class="panel-title">ساخت لینک پرداخت جدید (نمایشی)</h2></div>
+<form autocomplete="off" class="form-grid" id="createLinkForm" novalidate="">
+<div class="form-grid-2">
+<div class="field">
+<label for="plOrderRef">شناسه سفارش</label>
+<input dir="ltr" id="plOrderRef" required="" type="text" value="ORDER-1049"/>
+</div>
+<div class="field">
+<label for="plAmountRial">مبلغ (ریال)</label>
+<input dir="ltr" id="plAmountRial" min="10000" required="" type="number" value="8500000"/>
+</div>
+</div>
+<div class="form-grid-2">
+<div class="field">
+<label for="plCustomerRef">شناسه مشتری</label>
+<input dir="ltr" id="plCustomerRef" type="text" value="CUST-204"/>
+</div>
+<div class="field">
+<label for="plTtl">زمان انقضا</label>
+<select id="plTtl">
+<option value="۱۵ دقیقه">۱۵ دقیقه</option>
+<option value="۳۰ دقیقه">۳۰ دقیقه</option>
+<option value="۱ ساعت">۱ ساعت</option>
+</select>
+</div>
+</div>
+<div class="field">
+<label for="plMethods">روش‌های پرداخت مجاز</label>
+<select id="plMethods">
+<option value="rial">پرداخت ریالی و رمزارزی</option>
+<option value="rial-only">فقط پرداخت ریالی</option>
+<option value="crypto-only">فقط پرداخت رمزارزی</option>
+</select>
+</div>
+<button class="btn btn--primary" type="submit">ساخت لینک پرداخت</button>
+</form>
+<div hidden="" id="createdLinkResult" style="margin-top:18px; padding:16px; border-radius:16px; background:var(--success-background); border:1px solid rgba(0,185,120,0.28);">
+<div style="font-weight:800; color:var(--success-text); margin-bottom:6px;">لینک پرداخت ساخته شد</div>
+<div style="font-size:12.5px; color:var(--text-secondary); margin-bottom:10px;">نشانی نمایشی اختصاصی برای سفارش <bdi class="ltr" id="createdLinkOrder"></bdi>:</div>
+<div class="mini-url-bar" style="background:#fff;">
+<span class="mono" id="createdLinkUrl" style="font-size:12px;"></span>
+<div style="display:flex; gap:8px;">
+<button class="btn btn--secondary btn--xs" id="copyCreatedLinkBtn" type="button">کپی لینک</button>
+<button class="btn btn--primary btn--xs" id="openCreatedLinkBtn" type="button">مشاهده صفحه پرداخت</button>
+</div>
+</div>
+</div>
+</div>
+<div class="panel-card">
+<div class="panel-head"><h2 class="panel-title">راهنمای لینک اختصاصی</h2></div>
+<p style="font-size:14px; color:var(--text-secondary); line-height:1.85; margin-bottom:14px;">هر لینک پرداخت به یک شناسه سفارش متصل است و نتیجه آن پس از تأیید به بخش تراکنش‌ها و وب‌هوک پذیرنده گزارش می‌شود.</p>
+<div class="note-box">لینک نمونه روی همین سایت باز می‌شود. شناسهٔ سفارش، مبلغ و روش پرداخت در نشانی لینک دیده می‌شوند. از اطلاعات واقعی استفاده نکنید. زمان انقضا و شناسهٔ مشتری صرفاً نمایشی‌اند.</div>
+</div>
+</div>
+<div class="panel-card">
+<div class="panel-head"><h2 class="panel-title">لینک‌های پرداخت ساخته‌شده</h2></div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>شناسه سفارش</th><th>مبلغ</th><th>انقضا</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+<tbody id="linksTableBody"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- PAGE 4: REPORTS -->
+<section class="dash-page" data-page="reports" hidden="">
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">گزارش مالی</h2>
+<div style="display:flex; gap:8px; flex-wrap:wrap; align-items:center;">
+<select aria-label="بازه گزارش" id="reportRangeSelect" style="height:40px; padding:0 12px; border-radius:10px; border:1px solid var(--border-default); font-size:13px;">
+<option value="week">۷ روز گذشته</option>
+<option value="month">۳۰ روز گذشته</option>
+<option value="empty">بازه بدون داده (نمایش حالت خالی)</option>
+</select>
+<button class="btn btn--secondary btn--xs" id="downloadReportBtn" type="button">دانلود گزارش <bdi class="ltr">CSV</bdi></button>
+</div>
+</div>
+<div id="reportsDataWrap" style="display:grid; gap:20px;">
+<div class="kpi-grid-3">
+<div class="panel-card"><div class="kpi-label">فروش ناخالص (نمونه)</div><div class="kpi-value num" id="repGross">۱۶٬۵۰۰٬۰۰۰ تومان</div></div>
+<div class="panel-card"><div class="kpi-label">کارمزد محاسبه‌شده (نمونه)</div><div class="kpi-value num" id="repFees">۲۰۰٬۰۰۰ تومان</div></div>
+<div class="panel-card panel-card--primary"><div class="kpi-label">مبلغ خالص (نمونه)</div><div class="kpi-value num" id="repNet">۱۶٬۳۰۰٬۰۰۰ تومان</div></div>
+</div>
+<div class="dash-2col">
+<div class="panel-card">
+<h3 class="panel-title" style="margin-bottom:14px;">تفکیک روش پرداخت</h3>
+<div class="mini-bars">
+<div class="mini-bar-row"><div class="mini-bar-meta"><span>پرداخت ریالی</span><span class="num">۱۲٬۸۷۰٬۰۰۰ تومان</span></div><div class="mini-bar-track"><div class="mini-bar-fill" style="width:78%"></div></div></div>
+<div class="mini-bar-row"><div class="mini-bar-meta"><span>پرداخت رمزارزی</span><span class="num">۳٬۶۳۰٬۰۰۰ تومان</span></div><div class="mini-bar-track"><div class="mini-bar-fill mini-bar-fill--soft" style="width:22%"></div></div></div>
+</div>
+</div>
+<div class="panel-card">
+<h3 class="panel-title" style="margin-bottom:14px;">روند مقایسه فروش</h3>
+<svg aria-label="نمودار گزارش فروش" fill="none" role="img" style="width:100%; height:auto;" viewBox="0 0 360 120">
+<rect fill="#DCE9FF" height="55" rx="6" width="32" x="20" y="55"></rect><rect fill="#DCE9FF" height="68" rx="6" width="32" x="74" y="42"></rect><rect fill="#DCE9FF" height="46" rx="6" width="32" x="128" y="64"></rect><rect fill="#8AB6FF" height="76" rx="6" width="32" x="182" y="34"></rect><rect fill="#8AB6FF" height="64" rx="6" width="32" x="236" y="46"></rect><rect fill="#0055FF" height="92" rx="6" width="32" x="290" y="18"></rect>
+</svg>
+</div>
+</div>
+</div>
+<div class="state-box" hidden="" id="reportsEmptyBox">
+<img alt="نشان تژاد پی" src="/brand/tazhadpay-emblem.png"/>
+<strong style="font-size:15px;">داده‌ای برای این بازه زمانی ثبت نشده است</strong>
+<span style="font-size:13px; color:var(--text-tertiary);">بازه زمانی دیگری را انتخاب کنید.</span>
+</div>
+</div>
+</section>
+<!-- PAGE 5: CARDS AND DEVICES -->
+<section class="dash-page" data-page="cards-devices" hidden="">
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">کارت‌های دریافت و دستگاه‌های اندرویدی</h2>
+<div aria-label="بخش کارت‌ها و دستگاه‌ها" class="sub-tabs" role="tablist">
+<button aria-selected="true" class="sub-tab" data-cd-tab="cards" role="tab" type="button">کارت‌های دریافت</button>
+<button aria-selected="false" class="sub-tab" data-cd-tab="devices" role="tab" type="button">دستگاه‌های اندرویدی</button>
+</div>
+</div>
+<div id="cdCardsPanel">
+<div class="panel-head" style="margin-bottom:14px;">
+<span style="font-size:13px; color:var(--text-secondary);">کارت‌های نمایشی با شماره‌های مسدودشده برای دریافت پرداخت‌های ریالی</span>
+<button class="btn btn--primary btn--xs" data-modal-open="addCard" type="button">افزودن کارت جدید</button>
+</div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>شماره کارت (مسدود)</th><th>بانک</th><th>نوع مالکیت</th><th>پذیرنده متصل</th><th>وضعیت</th><th>آخرین فعالیت</th></tr></thead>
+<tbody id="cardsTableBody"></tbody>
+</table>
+</div>
+</div>
+<div hidden="" id="cdDevicesPanel">
+<div class="panel-head" style="margin-bottom:14px;">
+<span style="font-size:13px; color:var(--text-secondary);">مدیریت اتصال اپلیکیشن اندروید برای ارسال اعلان‌های بانکی مجاز</span>
+<button class="btn btn--primary btn--xs" data-modal-open="pairDevice" type="button">اتصال دستگاه جدید</button>
+</div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>نام دستگاه</th><th>وضعیت</th><th>آخرین سیگنال</th><th>نسخه اندروید</th><th>کارت متصل</th><th>پیام معطل</th></tr></thead>
+<tbody id="devicesTableBody"></tbody>
+</table>
+</div>
+</div>
+</div>
+</section>
+<!-- PAGE 6: SETTLEMENT -->
+<section class="dash-page" data-page="settlement" hidden="">
+<div class="kpi-grid-3">
+<div class="panel-card panel-card--primary"><div class="kpi-label">موجودی قابل تسویه</div><div class="kpi-value num" id="stlAvail">۱۲٬۸۵۰٬۰۰۰ تومان</div><div class="kpi-sub">واحد تسویه: تومان</div></div>
+<div class="panel-card"><div class="kpi-label">موجودی رزرو / در انتظار بررسی</div><div class="kpi-value num">۱٬۲۰۰٬۰۰۰ تومان</div><div class="kpi-sub">تراکنش‌های نیازمند تطبیق</div></div>
+<div class="panel-card"><div class="kpi-label">جمع تسویه‌شده (نمونه)</div><div class="kpi-value num">۴۲٬۶۰۰٬۰۰۰ تومان</div><div class="kpi-sub">درخواست‌های تکمیل‌شده</div></div>
+</div>
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">سوابق و درخواست‌های تسویه</h2>
+<button class="btn btn--primary btn--sm" data-modal-open="requestSettlement" type="button">ثبت درخواست تسویه</button>
+</div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>شناسه</th><th>مبلغ</th><th>مقصد نمایشی</th><th>وضعیت</th><th>تاریخ</th></tr></thead>
+<tbody id="settlementTableBody"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- PAGE 7: API KEYS -->
+<section class="dash-page" data-page="api-keys" hidden="">
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">کلیدهای دسترسی <bdi class="ltr">API</bdi></h2>
+<div style="display:flex; gap:10px; flex-wrap:wrap; align-items:center;">
+<select aria-label="محیط API" id="apiEnvSelect" style="height:40px; padding:0 12px; border-radius:10px; border:1px solid var(--border-default); font-size:13px;">
+<option value="sandbox">محیط تست (Sandbox)</option>
+<option value="production">محیط عملیاتی (Production)</option>
+</select>
+<button class="btn btn--primary btn--xs" id="createApiKeyBtn" type="button">ساخت کلید جدید</button>
+</div>
+</div>
+<div class="note-box" style="margin-bottom:18px; border-color:rgba(217,144,0,0.35); background:var(--warning-background); color:var(--warning-text);">
+              هشدار امنیتی: کلیدهای محرمانه تنها یک بار در زمان ساخت نمایش داده می‌شوند و مقادیر این جدول صرفاً کلیدهای مسدودشده و غیرواقعی پیش‌نمایش هستند.
+            </div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>نام کلید</th><th>مقدار مسدود</th><th>تاریخ ایجاد</th><th>آخرین استفاده</th><th>وضعیت</th><th>عملیات</th></tr></thead>
+<tbody id="apiKeysTableBody"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- PAGE 8: WEBHOOKS -->
+<section class="dash-page" data-page="webhooks" hidden="">
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">نشانی‌های وب‌هوک (<bdi class="ltr">Webhooks</bdi>)</h2>
+<div style="display:flex; gap:8px; flex-wrap:wrap;">
+<button class="btn btn--secondary btn--xs" id="sendTestWebhookBtn" type="button">ارسال رویداد تستی</button>
+<button class="btn btn--primary btn--xs" data-modal-open="addWebhook" type="button">افزودن وب‌هوک</button>
+</div>
+</div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>نشانی <bdi class="ltr">Endpoint</bdi></th><th>رویدادها</th><th>وضعیت</th><th>آخرین ارسال</th><th>خطاها</th></tr></thead>
+<tbody id="webhooksTableBody"></tbody>
+</table>
+</div>
+</div>
+<div class="panel-card">
+<div class="panel-head"><h2 class="panel-title">تاریخچه ارسال رویدادها</h2></div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>شناسه رویداد</th><th>نوع رویداد</th><th>کد پاسخ</th><th>زمان</th></tr></thead>
+<tbody id="webhookLogsBody"></tbody>
+</table>
+</div>
+</div>
+</section>
+<!-- PAGE 9: SETTINGS (SEPARATED ACCOUNT & STORE ARCHITECTURE) -->
+<section class="dash-page" data-page="settings" hidden="">
+<div class="settings-page-header">
+<div>
+<h2 class="settings-page-title" id="settingsScopeHeading">تنظیمات فروشگاه</h2>
+<p class="settings-page-sub" id="settingsScopeSub">مدیریت اطلاعات، روش‌های پرداخت و ظاهر فروشگاه</p>
+</div>
+<div id="settingsGlobalStatus"></div>
+</div>
+<div aria-label="انتخاب بخش تنظیمات" class="settings-mobile-scope" role="group">
+<button aria-pressed="false" class="settings-scope-btn" data-mobile-scope="account" type="button">حساب کاربری</button>
+<button aria-pressed="true" class="settings-scope-btn is-active" data-mobile-scope="store" type="button">تنظیمات فروشگاه</button>
+</div>
+<div class="settings-layout">
+<!-- Left/Start Settings Navigation Column (240px desktop, horizontal scroll mobile) -->
+<aside aria-label="ناوبری تنظیمات حساب و فروشگاه" class="settings-nav-card">
+<div class="settings-nav-group" data-nav-scope="account">
+<div class="settings-nav-label">حساب کاربری</div>
+<button class="settings-nav-btn" data-settings-section="profile" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"></circle><path d="M5 20a7 7 0 0 1 14 0"></path></svg>
+<span><span class="settings-nav-title">اطلاعات شخصی</span><span class="settings-nav-desc">مشخصات فردی و تماس</span></span>
+</button>
+<button class="settings-nav-btn" data-settings-section="account-security" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><rect height="10" rx="2" width="16" x="4" y="11"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+<span><span class="settings-nav-title">امنیت حساب</span><span class="settings-nav-desc">رمز عبور و تأیید دو مرحله‌ای</span></span>
+</button>
+<button class="settings-nav-btn" data-settings-section="account-notifications" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M18 8A6 6 0 0 0 6 8c0 7-3 9-3 9h18s-3-2-3-9"></path><path d="M13.73 21a2 2 0 0 1-3.46 0"></path></svg>
+<span><span class="settings-nav-title">اعلان‌ها</span><span class="settings-nav-desc">هشدارهای تراکنش و امنیت</span></span>
+</button>
+<button class="settings-nav-btn" data-settings-section="sessions" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><rect height="12" rx="2" width="18" x="3" y="4"></rect><path d="M8 20h8M12 16v4"></path></svg>
+<span><span class="settings-nav-title">نشست‌ها و دستگاه‌ها</span><span class="settings-nav-desc">نشست‌های فعال و سوابق ورود</span></span>
+</button>
+</div>
+<div class="settings-nav-group" data-nav-scope="store" style="padding-top:8px; border-top:1px solid var(--border-subtle);">
+<div class="settings-nav-label">تنظیمات فروشگاه</div>
+<button class="settings-nav-btn is-active" data-settings-section="store-info" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="M4 10h16l-1.5-5h-13L4 10Zm1.5 0v9a1 1 0 0 0 1 1h11a1 1 0 0 0 1-1v-9"></path></svg>
+<span><span class="settings-nav-title">اطلاعات کسب‌وکار</span><span class="settings-nav-desc">نام، نشانی و لوگوی فروشگاه</span></span>
+</button>
+<button class="settings-nav-btn" data-settings-section="payment-methods" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><rect height="14" rx="3" width="18" x="3" y="5"></rect><path d="M3 10h18"></path></svg>
+<span><span class="settings-nav-title">روش‌های پرداخت</span><span class="settings-nav-desc">پرداخت ریالی و رمزارزی</span></span>
+</button>
+<button class="settings-nav-btn" data-settings-section="checkout-appearance" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 3"></path></svg>
+<span><span class="settings-nav-title">ظاهر صفحه پرداخت</span><span class="settings-nav-desc">رنگ برند و پیام مشتری</span></span>
+</button>
+<button class="settings-nav-btn" data-settings-section="store-webhooks" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><path d="m4 12 4-4 4 4-4 4-4-4Zm8 0 4-4 4 4-4 4-4-4Z"></path></svg>
+<span><span class="settings-nav-title">وب‌هوک‌ها</span><span class="settings-nav-desc">نشانی دریافت وضعیت سفارش</span></span>
+</button>
+<button class="settings-nav-btn" data-settings-section="team" type="button">
+<svg aria-hidden="true" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"></circle><path d="M3 19a6 6 0 0 1 12 0"></path><circle cx="17" cy="9" r="2.5"></circle><path d="M17 14a4.5 4.5 0 0 1 4 4.5"></path></svg>
+<span><span class="settings-nav-title">اعضای تیم و دسترسی‌ها</span><span class="settings-nav-desc">نقش‌ها و همکاران پنل</span></span>
+</button>
+</div>
+</aside>
+<!-- Right/End Content Column -->
+<div class="settings-main">
+<!-- ACCOUNT 1: PROFILE -->
+<div class="settings-main" data-settings-panel="profile" hidden="">
+<div class="profile-summary-card">
+<div class="profile-top-row">
+<div class="profile-identity">
+<div class="profile-avatar"><img alt="نشان رسمی تژاد پی" src="/brand/tazhadpay-emblem.png"/></div>
+<div>
+<div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+<strong id="profileSummaryName" style="font-size:18px; color:var(--text-primary);">سارا محمدی</strong>
+<span class="status-badge status-badge--success">احراز پایه (نمایشی)</span>
+</div>
+<div id="profileSummaryEmail" style="font-size:13.5px; color:var(--text-secondary);">merchant@example.com</div>
+</div>
+</div>
+<button class="btn btn--secondary btn--sm" id="focusProfileEditBtn" type="button">ویرایش اطلاعات شخصی</button>
+</div>
+<div class="profile-meta-grid">
+<div class="profile-meta-item"><span class="profile-meta-label">شماره موبایل</span><span class="profile-meta-val ltr" id="profileSummaryMobile">0912-000-0000</span></div>
+<div class="profile-meta-item"><span class="profile-meta-label">نقش حساب</span><span class="profile-meta-val">مالک حساب پذیرنده</span></div>
+<div class="profile-meta-item"><span class="profile-meta-label">تاریخ ایجاد حساب</span><span class="profile-meta-val num">۱۴۰۵/۰۸/۱۴</span></div>
+<div class="profile-meta-item"><span class="profile-meta-label">آخرین ورود</span><span class="profile-meta-val num">امروز · ۱۴:۰۵</span></div>
+</div>
+</div>
+<form autocomplete="off" class="settings-card" data-settings-form="profile" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">اطلاعات شخصی</h3>
+<p class="settings-card-desc">مشخصات فردی و راه‌های ارتباطی مالک حساب پذیرنده را مدیریت کنید.</p>
+</div>
+</div>
+<div class="settings-form-grid">
+<div class="field">
+<label for="profFullName">نام و نام خانوادگی</label>
+<input id="profFullName" required="" type="text" value="سارا محمدی"/>
+<span class="field-help">در مکاتبات رسمی و سوابق حساب نمایش داده می‌شود.</span>
+<span class="field-error" data-err-for="profFullName" hidden="">نام و نام خانوادگی نمی‌تواند کمتر از ۲ حرف باشد.</span>
+</div>
+<div class="field">
+<label for="profMobile">شماره موبایل</label>
+<input dir="ltr" id="profMobile" required="" type="tel" value="09120000000"/>
+<span class="field-help">برای دریافت کدهای تأیید و هشدارهای حساب (نمونه نمایشی).</span>
+<span class="field-error" data-err-for="profMobile" hidden="">شماره موبایل باید ۱۱ رقم و با ۰۹ شروع شود.</span>
+</div>
+<div class="field">
+<label for="profEmail">نشانی ایمیل</label>
+<input dir="ltr" id="profEmail" required="" type="email" value="merchant@example.com"/>
+<span class="field-error" data-err-for="profEmail" hidden="">لطفاً یک ایمیل معتبر وارد کنید.</span>
+</div>
+<div class="field">
+<label for="profTimezone">منطقه زمانی گزارش‌ها</label>
+<select id="profTimezone">
+<option value="Asia/Tehran">تهران (UTC+03:30)</option>
+<option value="UTC">زمان جهانی (UTC)</option>
+</select>
+</div>
+</div>
+<div class="settings-card-footer">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+<button class="btn btn--primary btn--sm" type="submit">ذخیره تغییرات</button>
+<button class="btn btn--secondary btn--sm" data-cancel-form="profile" hidden="" type="button">لغو تغییرات</button>
+<button class="btn btn--nav-ghost btn--xs" data-simulate-fail="profile" type="button">شبیه‌سازی خطا</button>
+</div>
+<div aria-live="polite" class="save-state-slot"></div>
+</div>
+</form>
+</div>
+<!-- ACCOUNT 2: SECURITY -->
+<div class="settings-main" data-settings-panel="account-security" hidden="">
+<form autocomplete="off" class="settings-card" data-settings-form="account-security" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">تغییر رمز عبور</h3>
+<p class="settings-card-desc">برای محافظت از دسترسی به پنل، از رمز عبور قوی و منحصربه‌فرد استفاده کنید.</p>
+</div>
+</div>
+<div class="settings-form-grid">
+<div class="field settings-field-full">
+<label for="secCurPw">رمز عبور فعلی</label>
+<div class="input-wrap">
+<input autocomplete="off" dir="ltr" id="secCurPw" placeholder="رمز عبور فعلی را وارد کنید" readonly="" required="" type="text" value="••••••••••"/>
+
+</div>
+<span class="field-error" data-err-for="secCurPw" hidden="">وارد کردن رمز عبور فعلی الزامی است.</span>
+</div>
+<div class="field">
+<label for="secNewPw">رمز عبور جدید</label>
+<div class="input-wrap">
+<input autocomplete="off" dir="ltr" id="secNewPw" placeholder="حداقل ۸ کاراکتر" readonly="" required="" type="text" value="••••••••••"/>
+
+</div>
+<span class="field-error" data-err-for="secNewPw" hidden="">رمز عبور جدید باید حداقل ۸ کاراکتر باشد.</span>
+</div>
+<div class="field">
+<label for="secConfPw">تکرار رمز عبور جدید</label>
+<div class="input-wrap">
+<input autocomplete="off" dir="ltr" id="secConfPw" placeholder="تکرار رمز عبور جدید" readonly="" required="" type="text" value="••••••••••"/>
+
+</div>
+<span class="field-error" data-err-for="secConfPw" hidden="">تکرار رمز عبور مطابقت ندارد.</span>
+</div>
+</div>
+<div class="settings-card-footer">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+<button class="btn btn--primary btn--sm" type="submit">به‌روزرسانی رمز عبور</button>
+<button class="btn btn--secondary btn--sm" data-cancel-form="account-security" hidden="" type="button">لغو</button>
+</div>
+<div aria-live="polite" class="save-state-slot"></div>
+</div>
+</form>
+<div class="settings-card">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">تأیید دو مرحله‌ای و امنیت <bdi class="ltr">API</bdi></h3>
+<p class="settings-card-desc">کنترل ورودهای حساس و حفاظت از کلیدهای اتصال فروشگاه.</p>
+</div>
+<span class="status-badge status-badge--warning" id="twoFaBadge">نیازمند تنظیم</span>
+</div>
+<div style="display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap;">
+<div style="font-size:14px; color:var(--text-secondary); line-height:1.8;">درخواست کد یک‌بارمصرف هنگام ورود یا تغییر اطلاعات تسویه (پیش‌نمایش نمایشی).</div>
+<button class="btn btn--secondary btn--sm" id="toggleTwoFaBtn" type="button">فعال‌سازی در پیش‌نمایش</button>
+</div>
+<div class="note-box">هشدار امنیتی <bdi class="ltr">API</bdi>: هیچ‌گاه کلیدهای محرمانه را در کد سمت کاربر قرار ندهید و هنگام تغییر تیم، کلیدها را از بخش «کلیدهای API» بازنشانی کنید.</div>
+</div>
+<div class="settings-card">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">تاریخچه رویدادهای امنیتی</h3>
+<p class="settings-card-desc">آخرین رخدادهای ورود و تغییر تنظیمات امنیتی (داده‌های نمایشی).</p>
+</div>
+</div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>رویداد</th><th>نشانی نمایشی</th><th>زمان</th><th>وضعیت</th></tr></thead>
+<tbody>
+<tr><td data-label="رویداد">ورود به پنل پذیرنده</td><td data-label="نشانی"><bdi class="mono">198.51.100.14</bdi></td><td class="num" data-label="زمان">امروز · ۱۴:۰۵</td><td data-label="وضعیت"><span class="status-badge status-badge--success">فعال</span></td></tr>
+<tr><td data-label="رویداد">تنظیم تأیید دو مرحله‌ای</td><td data-label="نشانی"><bdi class="mono">198.51.100.14</bdi></td><td data-label="زمان">دیروز</td><td data-label="وضعیت"><span class="status-badge status-badge--warning">نیازمند تنظیم</span></td></tr>
+<tr><td data-label="رویداد">نشست مرورگر قبلی</td><td data-label="نشانی"><bdi class="mono">203.0.113.42</bdi></td><td data-label="زمان">هفته گذشته</td><td data-label="وضعیت"><span class="status-badge status-badge--muted">منقضی‌شده</span></td></tr>
+</tbody>
+</table>
+</div>
+</div>
+</div>
+<!-- ACCOUNT 3: NOTIFICATIONS -->
+<div class="settings-main" data-settings-panel="account-notifications" hidden="">
+<form autocomplete="off" class="settings-card" data-settings-form="account-notifications" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">تنظیمات اعلان‌ها</h3>
+<p class="settings-card-desc">انتخاب کنید کدام رویدادهای مالی، فنی و امنیتی به شما اطلاع داده شوند.</p>
+</div>
+</div>
+<div class="form-grid">
+<label class="checkbox-label"><input checked="" type="checkbox"/><span>اعلان فوری برای تراکنش‌های نیازمند بررسی دستی</span></label>
+<label class="checkbox-label"><input checked="" type="checkbox"/><span>هشدار قطع ارتباط یا تأخیر همگام‌سازی اپلیکیشن اندروید</span></label>
+<label class="checkbox-label"><input checked="" type="checkbox"/><span>گزارش وضعیت درخواست‌های تسویه حساب</span></label>
+<label class="checkbox-label"><input type="checkbox"/><span>هشدار ورود از دستگاه یا مرورگر جدید</span></label>
+</div>
+<div class="settings-card-footer">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+<button class="btn btn--primary btn--sm" type="submit">ذخیره تغییرات</button>
+<button class="btn btn--secondary btn--sm" data-cancel-form="account-notifications" hidden="" type="button">لغو تغییرات</button>
+</div>
+<div aria-live="polite" class="save-state-slot"></div>
+</div>
+</form>
+</div>
+<!-- ACCOUNT 4: SESSIONS & DEVICES -->
+<div class="settings-main" data-settings-panel="sessions" hidden="">
+<div class="settings-card">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">نشست‌ها و دستگاه‌های فعال</h3>
+<p class="settings-card-desc">مدیریت مرورگرها و دستگاه‌های متصل به حساب کاربری شما (پیش‌نمایش نمایشی).</p>
+</div>
+</div>
+<div id="sessionsList" style="display:grid; gap:12px;"></div>
+</div>
+</div>
+<!-- STORE 1: STORE INFO (DEFAULT FOR تنظیمات فروشگاه) -->
+<div class="settings-main" data-settings-panel="store-info">
+<form autocomplete="off" class="settings-card" data-settings-form="store-info" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">اطلاعات کسب‌وکار</h3>
+<p class="settings-card-desc">مشخصات اصلی فروشگاه، نشانی پذیرنده و اطلاعات نمایشی صفحه پرداخت را تنظیم کنید.</p>
+</div>
+<span class="status-badge status-badge--success">فعال (پیش‌نمایش)</span>
+</div>
+<div class="settings-form-grid">
+<div class="field">
+<label for="stDisplayName">نام نمایشی فروشگاه</label>
+<input id="stDisplayName" required="" type="text" value="فروشگاه آبان"/>
+<span class="field-help">این نام در صفحه پرداخت به مشتریان نمایش داده می‌شود.</span>
+<span class="field-error" data-err-for="stDisplayName" hidden="">نام نمایشی فروشگاه الزامی است.</span>
+</div>
+<div class="field">
+<label for="stStoreId">شناسه فروشگاه</label>
+<input dir="ltr" id="stStoreId" readonly="" style="background:var(--background-soft); color:var(--text-secondary);" type="text" value="STR-ABAN-104"/>
+<span class="field-help">شناسه یکتا برای ارجاع در درخواست‌های <bdi class="ltr">API</bdi>.</span>
+</div>
+<div class="field">
+<label for="stCategory">دسته‌بندی فعالیت</label>
+<select id="stCategory">
+<option value="shop">فروشگاه اینترنتی و کالا</option>
+<option value="bot">ربات تلگرام و خدمات دیجیتال</option>
+<option value="saas">پلتفرم اشتراکی / SaaS</option>
+</select>
+</div>
+<div class="field">
+<label for="stStatus">وضعیت فروشگاه</label>
+<select id="stStatus">
+<option value="active">فعال (پیش‌نمایش)</option>
+<option value="paused">توقف موقت دریافت</option>
+</select>
+</div>
+<div class="field settings-field-full">
+<label for="stWebsite">نشانی وب‌سایت یا ربات</label>
+<input dir="ltr" id="stWebsite" required="" type="url" value="https://shop.example.com"/>
+<span class="field-help">نشانی‌ای که پذیرنده برای دریافت پرداخت از آن استفاده می‌کند.</span>
+<span class="field-error" data-err-for="stWebsite" hidden="">لطفاً یک نشانی معتبر با <bdi class="ltr">https://</bdi> وارد کنید.</span>
+</div>
+<div class="field settings-field-full">
+<label for="stDesc">توضیح کوتاه کسب‌وکار</label>
+<textarea id="stDesc" placeholder="معرفی کوتاه خدمات یا محصولات فروشگاه">عرضه آنلاین محصولات دیجیتال و اشتراک سرویس‌های کاربردی با تسویه منظم.</textarea>
+</div>
+<div class="field settings-field-full">
+<label>لوگوی فروشگاه</label>
+<div class="upload-box">
+<div style="display:flex; align-items:center; gap:12px;">
+<div class="profile-avatar" style="width:48px; height:48px;"><img alt="پیش‌نمایش لوگوی فروشگاه" src="/brand/tazhadpay-emblem.png"/></div>
+<div>
+<div id="uploadFileName" style="font-size:13.5px; font-weight:700; color:var(--text-primary);">لوگوی نمونه پیش‌فرض</div>
+<div style="font-size:12px; color:var(--text-tertiary);">فرمت‌های مجاز: PNG یا SVG (حداکثر ۲ مگابایت — نمایشی)</div>
+</div>
+</div>
+<label class="btn btn--secondary btn--xs" style="cursor:pointer;">
+                          انتخاب فایل نمونه
+                          <input accept="image/*" class="sr-only" id="stLogoInput" type="file"/>
+</label>
+</div>
+</div>
+<div class="field settings-field-full">
+<label>رنگ اصلی صفحه پرداخت</label>
+<div aria-label="انتخاب رنگ اصلی صفحه پرداخت" class="swatch-row" role="radiogroup">
+<button class="swatch-btn is-active" data-swatch="#0055FF" type="button"><span class="swatch-dot" style="background:#0055FF;"></span>آبی رسمی تژاد پی</button>
+<button class="swatch-btn" data-swatch="#020D36" type="button"><span class="swatch-dot" style="background:#020D36;"></span>سرمه‌ای تیره</button>
+<button class="swatch-btn" data-swatch="#003DDE" type="button"><span class="swatch-dot" style="background:#003DDE;"></span>آبی عمیق</button>
+</div>
+</div>
+</div>
+<div class="settings-card-footer">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+<button class="btn btn--primary btn--sm" type="submit">ذخیره تغییرات</button>
+<button class="btn btn--secondary btn--sm" data-cancel-form="store-info" hidden="" type="button">لغو تغییرات</button>
+<button class="btn btn--nav-ghost btn--xs" data-simulate-fail="store-info" type="button">شبیه‌سازی خطا</button>
+</div>
+<div aria-live="polite" class="save-state-slot"></div>
+</div>
+</form>
+</div>
+<!-- STORE 2: PAYMENT METHODS -->
+<div class="settings-main" data-settings-panel="payment-methods" hidden="">
+<form autocomplete="off" class="settings-card" data-settings-form="payment-methods" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">روش‌های پرداخت فروشگاه</h3>
+<p class="settings-card-desc">روش‌های پرداختی را که در صفحه تسویه برای مشتریان نمایش داده می‌شود انتخاب کنید.</p>
+</div>
+</div>
+<div class="form-grid">
+<label class="checkbox-label"><input checked="" type="checkbox"/><span>پرداخت ریالی (انتقال وجه به کارت‌های متصل و تطبیق خودکار اعلان اندروید)</span></label>
+<label class="checkbox-label"><input checked="" type="checkbox"/><span>پرداخت رمزارزی (نمایش شبکه‌های پشتیبانی‌شده برای پذیرندگان تأییدشده)</span></label>
+<div class="field" style="max-width:320px;">
+<label for="pmDefaultTtl">مهلت پیش‌فرض لینک‌های پرداخت</label>
+<select id="pmDefaultTtl">
+<option value="15">۱۵ دقیقه</option>
+<option value="30">۳۰ دقیقه</option>
+<option value="60">۶۰ دقیقه</option>
+</select>
+</div>
+</div>
+<div class="settings-card-footer">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+<button class="btn btn--primary btn--sm" type="submit">ذخیره تغییرات</button>
+<button class="btn btn--secondary btn--sm" data-cancel-form="payment-methods" hidden="" type="button">لغو تغییرات</button>
+</div>
+<div aria-live="polite" class="save-state-slot"></div>
+</div>
+</form>
+</div>
+<!-- STORE 3: CHECKOUT APPEARANCE -->
+<div class="settings-main" data-settings-panel="checkout-appearance" hidden="">
+<form autocomplete="off" class="settings-card" data-settings-form="checkout-appearance" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">ظاهر صفحه پرداخت</h3>
+<p class="settings-card-desc">عنوان، پیام راهنما و پیش‌نمایش صفحه پرداخت مشتری را شخصی‌سازی کنید.</p>
+</div>
+</div>
+<div class="settings-form-grid">
+<div class="field">
+<label for="caTitle">عنوان نمایشی صفحه پرداخت</label>
+<input id="caTitle" required="" type="text" value="فروشگاه آبان"/>
+</div>
+<div class="field">
+<label for="caBtnText">متن دکمه پرداخت</label>
+<input id="caBtnText" required="" type="text" value="ادامه و تأیید پرداخت"/>
+</div>
+<div class="field settings-field-full">
+<label for="caNote">پیام راهنمای مشتری</label>
+<input id="caNote" type="text" value="لطفاً مبلغ دقیق سفارش را پیش از پایان مهلت واریز نمایید."/>
+</div>
+<div class="settings-field-full">
+<div class="bento-visual" style="margin-top:0;">
+<div style="font-size:12px; font-weight:700; color:var(--text-tertiary); margin-bottom:10px;">پیش‌نمایش زنده صفحه پرداخت</div>
+<div class="rial-card" style="box-shadow:var(--shadow-subtle);">
+<div class="rial-card-head" style="margin-bottom:12px; padding-bottom:12px;">
+<strong id="caPreviewTitle">فروشگاه آبان</strong>
+<span class="rial-timer num">مهلت: ۱۵:۰۰</span>
+</div>
+<p id="caPreviewNote" style="font-size:13px; color:var(--text-secondary); margin-bottom:14px;">لطفاً مبلغ دقیق سفارش را پیش از پایان مهلت واریز نمایید.</p>
+<button class="btn btn--primary btn--sm" id="caPreviewBtn" style="pointer-events:none;" type="button">ادامه و تأیید پرداخت</button>
+</div>
+</div>
+</div>
+</div>
+<div class="settings-card-footer">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+<button class="btn btn--primary btn--sm" type="submit">ذخیره تغییرات</button>
+<button class="btn btn--secondary btn--sm" data-cancel-form="checkout-appearance" hidden="" type="button">لغو تغییرات</button>
+</div>
+<div aria-live="polite" class="save-state-slot"></div>
+</div>
+</form>
+</div>
+<!-- STORE 4: WEBHOOKS -->
+<div class="settings-main" data-settings-panel="store-webhooks" hidden="">
+<form autocomplete="off" class="settings-card" data-settings-form="store-webhooks" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">تنظیمات وب‌هوک فروشگاه</h3>
+<p class="settings-card-desc">نشانی دریافت رویدادهای پرداخت و تنظیمات امضای <bdi class="ltr">HMAC</bdi>.</p>
+</div>
+<button class="btn btn--secondary btn--xs" data-dash-page="webhooks" type="button">گزارش ارسال وب‌هوک‌ها</button>
+</div>
+<div class="settings-form-grid">
+<div class="field settings-field-full">
+<label for="swUrl">نشانی دریافت رویداد (<bdi class="ltr">Endpoint URL</bdi>)</label>
+<input dir="ltr" id="swUrl" required="" type="url" value="https://merchant.example.com/webhooks/tazhadpay"/>
+<span class="field-help">درخواست‌های <bdi class="ltr">POST</bdi> امضاشده به این نشانی ارسال می‌شوند.</span>
+<span class="field-error" data-err-for="swUrl" hidden="">لطفاً نشانی معتبر <bdi class="ltr">https://</bdi> وارد کنید.</span>
+</div>
+<div class="settings-field-full">
+<label class="checkbox-label"><input checked="" type="checkbox"/><span>امضای دیجیتال <bdi class="ltr">HMAC-SHA256</bdi> برای تمامی رویدادها</span></label>
+</div>
+</div>
+<div class="settings-card-footer">
+<div style="display:flex; align-items:center; gap:10px; flex-wrap:wrap;">
+<button class="btn btn--primary btn--sm" type="submit">ذخیره تغییرات</button>
+<button class="btn btn--secondary btn--sm" data-cancel-form="store-webhooks" hidden="" type="button">لغو تغییرات</button>
+</div>
+<div aria-live="polite" class="save-state-slot"></div>
+</div>
+</form>
+</div>
+<!-- STORE 5: TEAM & PERMISSIONS -->
+<div class="settings-main" data-settings-panel="team" hidden="">
+<div class="settings-card">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">اعضای تیم و دسترسی‌ها</h3>
+<p class="settings-card-desc">مدیریت همکاران دارای دسترسی به پنل فروشگاه (پیش‌نمایش نمایشی).</p>
+</div>
+</div>
+<div class="data-table-wrap">
+<table class="data-table">
+<thead><tr><th>نام</th><th>ایمیل نمایشی</th><th>نقش</th><th>وضعیت</th></tr></thead>
+<tbody id="teamTableBody"></tbody>
+</table>
+</div>
+</div>
+<form autocomplete="off" class="settings-card" id="inviteTeamForm" novalidate="">
+<div class="settings-card-head">
+<div>
+<h3 class="settings-card-title">دعوت عضو جدید</h3>
+<p class="settings-card-desc">افزودن همکار جدید با نقش مشخص در پیش‌نمایش.</p>
+</div>
+</div>
+<div class="settings-form-grid">
+<div class="field"><label for="tmName">نام همکار</label><input id="tmName" placeholder="مثلاً علی رضایی" required="" type="text"/></div>
+<div class="field"><label for="tmEmail">ایمیل همکار</label><input dir="ltr" id="tmEmail" placeholder="colleague@example.com" required="" type="email"/></div>
+<div class="field">
+<label for="tmRole">نقش دسترسی</label>
+<select id="tmRole">
+<option value="مدیر مالی">مدیر مالی (مشاهده تراکنش و تسویه)</option>
+<option value="توسعه‌دهنده">توسعه‌دهنده (کلیدهای API و وب‌هوک)</option>
+</select>
+</div>
+</div>
+<div class="settings-card-footer">
+<button class="btn btn--primary btn--sm" type="submit">ارسال دعوت‌نامه (نمایشی)</button>
+<div aria-live="polite" id="teamInviteStatus"></div>
+</div>
+</form>
+</div>
+</div>
+</div>
+</section>
+<!-- PAGE 10: SUPPORT -->
+<section class="dash-page" data-page="support" hidden="">
+<div class="dash-2col">
+<div class="panel-card">
+<div class="panel-head"><h2 class="panel-title">ثبت تیکت پشتیبانی (نمایشی)</h2></div>
+<form autocomplete="off" class="form-grid" id="supportForm">
+<div class="field"><label for="supSubject">موضوع</label><input id="supSubject" placeholder="مثلاً راهنمایی اتصال وب‌هوک" required="" type="text"/></div>
+<div class="field"><label for="supMsg">شرح درخواست</label><textarea id="supMsg" placeholder="جزئیات سؤال یا مورد فنی را بنویسید" required=""></textarea></div>
+<button class="btn btn--primary btn--sm" type="submit">ارسال در پیش‌نمایش</button>
+</form>
+</div>
+<div class="panel-card">
+<div class="panel-head">
+<h2 class="panel-title">سوابق پشتیبانی و مستندات</h2>
+<button class="btn btn--secondary btn--xs" data-modal-open="docs" type="button">مستندات <bdi class="ltr">API</bdi></button>
+</div>
+<div class="mini-match-list" id="supportTicketsList">
+<div class="mini-match-item"><div><div class="mini-match-title">تیکت <bdi class="ltr">#SUP-102</bdi> · فعال‌سازی وب‌هوک</div><div class="mini-match-sub">پیش‌نمایش نمونه</div></div><span class="status-badge status-badge--success">پاسخ داده شده</span></div>
+</div>
+</div>
+</div>
+</section>
+</main>
+</div>
+</div>
+<!-- ============================================================
+       VIEW 4: CUSTOMER CHECKOUT PREVIEW EXPERIENCE
+  ============================================================ -->
+<div class="checkout-page" hidden="" id="view-checkout">
+<div class="checkout-shell">
+<div class="auth-topbar" style="margin-bottom:0;">
+<a aria-label="بازگشت به وب‌سایت TazhadPAY" class="brand-link" data-route="#home" href="#home">
+<img alt="لوگوی رسمی تژاد پی TazhadPAY" src="/brand/tazhadpay-logo.png" style="height:44px; width:auto;"/>
+</a>
+<div style="display:flex; gap:8px; flex-wrap:wrap;">
+<button class="btn btn--secondary btn--sm" data-route="#/dashboard/transactions" type="button">مشاهده در پنل پذیرنده</button>
+<button class="btn btn--secondary btn--sm" data-route="#home" type="button">بازگشت به صفحه اصلی</button>
+</div>
+</div>
+<!-- State Switcher for Prototype Demonstration -->
+<div class="checkout-state-bar">
+<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap;">
+<strong style="font-size:14px;">شبیه‌ساز وضعیت پرداخت (متصل به پنل پذیرنده نمونه):</strong>
+<span style="font-size:12px; color:var(--text-tertiary);">تغییر وضعیت در اینجا، وضعیت سفارش در پنل پذیرنده را نیز به‌روز می‌کند.</span>
+</div>
+<div aria-label="تغییر وضعیت نمایشی پرداخت" class="state-pills" role="group">
+<button class="state-pill is-active" data-chk-state="waiting" type="button">در انتظار پرداخت</button>
+<button class="state-pill" data-chk-state="detected" type="button">واریز شناسایی شد</button>
+<button class="state-pill" data-chk-state="review" type="button">در حال بررسی</button>
+<button class="state-pill" data-chk-state="confirmed" type="button">پرداخت تأیید شد</button>
+<button class="state-pill" data-chk-state="failed" type="button">پرداخت ناموفق</button>
+<button class="state-pill" data-chk-state="expired" type="button">لینک منقضی شد</button>
+</div>
+</div>
+<div class="checkout-main-card">
+<div style="display:grid; gap:18px; align-content:start;">
+<div style="display:flex; align-items:center; justify-content:space-between; gap:12px; padding-bottom:16px; border-bottom:1px solid var(--border-subtle);">
+<div>
+<div style="font-size:18px; font-weight:800; color:var(--brand-navy);">فروشگاه آبان</div>
+<div style="font-size:13px; color:var(--text-tertiary);">شناسه سفارش: <bdi class="ltr" id="chkOrderRef">ORDER-1048</bdi></div>
+</div>
+<div class="rial-timer num" id="chkExpiryBox">مهلت: ۱۴:۳۲</div>
+</div>
+<div class="rial-amount-box" style="margin-bottom:0;">
+<span style="font-size:14px; font-weight:600; color:var(--brand-800);">مبلغ قابل پرداخت</span>
+<span class="rial-amount-val num" id="chkAmountText">۸۵۰٬۰۰۰ <span style="font-size:13px;">تومان</span></span>
+</div>
+<div>
+<div style="font-size:13.5px; font-weight:700; margin-bottom:10px;">روش پرداخت</div>
+<div class="origin-grid">
+<button class="origin-btn is-active" data-chk-method="rial" type="button">پرداخت ریالی</button>
+<button class="origin-btn" data-chk-method="crypto" type="button">پرداخت رمزارزی</button>
+</div>
+</div>
+<div class="bank-dest-box" id="chkMethodDetails" style="margin-bottom:0;">
+<div class="bank-dest-row"><span class="bank-dest-label">شماره کارت مقصد (نمایشی)</span><span class="bank-card-num">6037-99**-****-4821</span></div>
+<div class="bank-dest-row"><span class="bank-dest-label">نام دارنده حساب</span><span style="font-weight:600;">حساب نمونه نمایشی</span></div>
+</div>
+<div class="note-box">
+            پیام پشتیبانی پذیرنده: این نمونه برای آزمایش رابط کاربری است. وجهی واریز نکنید. وضعیت نهایی تراکنش بلافاصله به پنل پذیرنده ارسال می‌شود. (پیش‌نمایش نمایشی — تراکنش واقعی انجام نمی‌شود)
+          </div>
+</div>
+<div style="display:flex; flex-direction:column; justify-content:space-between; gap:18px; padding:24px; border-radius:20px; background:var(--background-soft); border:1px solid var(--border-subtle);">
+<div>
+<div style="display:flex; align-items:center; gap:8px; margin-bottom:16px;">
+<img alt="نشان تژاد پی" src="/brand/tazhadpay-emblem.png" style="height:24px; width:auto;"/>
+<span style="font-size:13px; font-weight:700; color:var(--text-secondary);">وضعیت فعلی تراکنش</span>
+</div>
+<div aria-live="polite" id="chkStatusBox"></div>
+</div>
+<div style="display:grid; gap:10px;">
+<button class="btn btn--primary btn--full" data-route="#/dashboard/transactions" type="button">بررسی نتیجه در پنل پذیرنده</button>
+<button class="btn btn--secondary btn--full" data-route="#home" type="button">انصراف و بازگشت</button>
+</div>
+</div>
+</div>
+</div>
+</div>
+<!-- ============================================================
+       MODALS (CONTACT / DOCS / LEGAL / TX DETAILS / DASHBOARD ACTIONS)
+  ============================================================ -->
+<div aria-labelledby="appModalTitle" aria-modal="true" class="modal-overlay" hidden="" id="appModal" role="dialog">
+<div class="modal-dialog">
+<div class="modal-header">
+<div>
+<h2 class="modal-title" id="appModalTitle">عنوان</h2>
+<p hidden="" id="appModalSub" style="font-size:13px; color:var(--text-tertiary); margin-top:4px;"></p>
+</div>
+<button aria-label="بستن پنجره" class="modal-close" data-modal-close="" type="button">
+<svg aria-hidden="true" fill="none" height="19" stroke="currentColor" stroke-linecap="round" stroke-width="1.9" viewBox="0 0 24 24" width="19"><path d="M6 6l12 12M18 6 6 18"></path></svg>
+</button>
+</div>
+<div class="modal-body" id="appModalBody"></div>
+</div>
+</div>
+<div aria-live="polite" class="toast-bar" id="toastBar" role="status"></div>
+</body></html>

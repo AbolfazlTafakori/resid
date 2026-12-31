@@ -16,7 +16,7 @@ export const metadata: Metadata = {
   description: 'پرداخت امن و تأیید خودکار تراکنش در TazhadPAY',
   icons: {
     icon: '/brand/tazhadpay-favicon.png',
-    apple: '/brand/tazhadpay-emblem.png',
+    apple: '/brand/tazhadpay-apple-touch-180.png',
   },
 };
 

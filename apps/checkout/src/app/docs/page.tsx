@@ -84,7 +84,7 @@ export default async function CheckoutDocsPage() {
         <ol className="mt-3 list-inside list-decimal space-y-2 text-muted-foreground">
           <li>
             Create an API Key (<code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">X-Api-Id</code> +{' '}
-            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">X-Api-Secret</code>) and register a Webhook Endpoint (
+            <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">secret</code>). Keep the secret on your server. Send X-Timestamp (Unix seconds), X-Nonce and X-Signature (hex HMAC-SHA256 of raw body followed by timestamp). Register a Webhook Endpoint (
             <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs text-foreground">POST /v1/webhooks</code>).
           </li>
           <li>
