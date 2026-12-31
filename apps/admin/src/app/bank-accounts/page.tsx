@@ -56,14 +56,16 @@ interface BankAccountsOverview {
 async function fetchAllPages<T>(resource: string): Promise<T[]> {
   const items: T[] = [];
   let page = 1;
-  while (true) {
+  let hasMore = true;
+  while (hasMore) {
     const result = await bffFetch<{ items: T[]; total: number }>(
       `${resource}?page=${page}&limit=100`,
     );
     items.push(...result.items);
-    if (items.length >= result.total || result.items.length === 0) return items;
-    page += 1;
+    hasMore = items.length < result.total && result.items.length > 0;
+    if (hasMore) page += 1;
   }
+  return items;
 }
 
 export default function BankAccountsPage() {
