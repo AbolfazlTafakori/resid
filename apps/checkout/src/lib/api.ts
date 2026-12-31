@@ -1,4 +1,4 @@
-import { type PublicPaymentLink } from '@resid/shared';
+import { type PublicBrand, type PublicPaymentLink } from '@resid/shared';
 import { headers } from 'next/headers';
 
 function getApiBaseUrl(): string {
@@ -38,6 +38,7 @@ export async function fetchPublicPaymentLink(id: string): Promise<PublicLinkFetc
 }
 
 export interface PublicPaymentPage {
+  brand: PublicBrand;
   crypto?: { asset: string; network: string; sources?: string[] }[];
   id: string;
   title: string;

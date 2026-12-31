@@ -120,7 +120,7 @@ export class PaymentLinksPublicService {
     const b = joined.brand;
     if (!b) {
       return {
-        accent: '#047857',
+        accent: '#0055FF',
         bg: null,
         radius: 'lg',
         font_scale: 1,
@@ -166,7 +166,11 @@ export class PaymentLinksPublicService {
     }
   }
 
-  private resolveSupportAndCallbacks(joined: JoinedPublicRow, totalRial: number, hidePoweredBy: boolean) {
+  private resolveSupportAndCallbacks(
+    joined: JoinedPublicRow,
+    totalRial: number,
+    hidePoweredBy: boolean,
+  ) {
     const s = joined.merchantSettings;
     return {
       support_telegram: s.supportTelegram ?? null,

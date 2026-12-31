@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
-import { merchants, paymentLinks, paymentPages, plans, type ResidDatabase } from '@resid/db';
-import type { MerchantSettings } from '@resid/shared';
+import {
+  merchantBrands,
+  merchants,
+  paymentLinks,
+  paymentPages,
+  plans,
+  type ResidDatabase,
+} from '@resid/db';
+import type { MerchantSettings, PublicBrand } from '@resid/shared';
 import { and, desc, eq, isNull } from 'drizzle-orm';
 import { DrizzleService } from '../../common/db/drizzle.service';
 
@@ -115,6 +122,27 @@ export class PaymentPagesRepository {
       )
       .limit(1);
     return row?.settings ?? null;
+  }
+
+  async findBrand(merchantId: string): Promise<PublicBrand | null> {
+    const [row] = await this.db
+      .select()
+      .from(merchantBrands)
+      .where(eq(merchantBrands.merchantId, merchantId))
+      .limit(1);
+    if (!row) return null;
+    return {
+      accent: row.accentColor,
+      bg: row.bgColor,
+      radius: row.radius,
+      font_scale: Number(row.fontScale),
+      logo_url: row.logoUrl,
+      logo_position: row.logoPosition,
+      instructions_text: row.instructionsText,
+      success_text: row.successText,
+      show_powered_by: row.showPoweredBy,
+      support_url: null,
+    };
   }
 
   /** The percentage this shop is charged, which the payer is asked to cover on top. */

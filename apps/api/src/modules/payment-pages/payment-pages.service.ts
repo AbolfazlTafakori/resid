@@ -120,6 +120,8 @@ export class PaymentPagesService {
   async publicView(publicId: string) {
     const page = await this.requireOpenPage(publicId);
     const feePercent = await this.feePercentFor(page.merchantId);
+    const brand =
+      typeof this.repo.findBrand === 'function' ? await this.repo.findBrand(page.merchantId) : null;
     return {
       id: page.publicId,
       title: page.title,
@@ -128,6 +130,18 @@ export class PaymentPagesService {
       max_amount_rial:
         page.maxAmountRial === null ? null : bigIntRialToSafeNumber(page.maxAmountRial),
       fee_percent: feePercent,
+      brand: brand ?? {
+        accent: '#0055FF',
+        bg: null,
+        radius: 'lg' as const,
+        font_scale: 1,
+        logo_url: null,
+        logo_position: 'top' as const,
+        instructions_text: null,
+        success_text: null,
+        show_powered_by: true,
+        support_url: null,
+      },
     };
   }
 

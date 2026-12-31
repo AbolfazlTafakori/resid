@@ -2,11 +2,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { merchantBrands, merchants } from '@resid/db';
-import {
-  ERROR_CODES,
-  MAX_BRAND_LOGO_BYTES,
-  type UpdateMerchantBrandInput,
-} from '@resid/shared';
+import { ERROR_CODES, MAX_BRAND_LOGO_BYTES, type UpdateMerchantBrandInput } from '@resid/shared';
 import { and, eq, isNull } from 'drizzle-orm';
 import { AppConfigService } from '../../common/config/app-config.service';
 import { DrizzleService } from '../../common/db/drizzle.service';
@@ -81,7 +77,7 @@ function serializeBrand(merchantId: string, row?: typeof merchantBrands.$inferSe
     return {
       merchant_id: merchantId,
       logo_url: null,
-      accent_color: '#047857',
+      accent_color: '#0055FF',
       bg_color: null,
       radius: 'lg' as const,
       font_scale: 1,
@@ -209,7 +205,12 @@ export class BrandsService {
       }
     }
     await fs.writeFile(path.resolve(merchantDir, `logo.${fmt.ext}`), rawBytes);
-    return this.updateBrand(merchantId, actorUserId, { logo_url: `/brand/${merchantId}/logo.${fmt.ext}` }, ip);
+    return this.updateBrand(
+      merchantId,
+      actorUserId,
+      { logo_url: `/brand/${merchantId}/logo.${fmt.ext}` },
+      ip,
+    );
   }
 
   async loadPublicLogo(

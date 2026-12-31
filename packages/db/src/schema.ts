@@ -648,7 +648,7 @@ export const merchantBrands = pgTable('merchant_brands', {
     .primaryKey()
     .references(() => merchants.id, { onDelete: 'cascade' }),
   logoUrl: text('logo_url'),
-  accentColor: text('accent_color').notNull().default('#047857'),
+  accentColor: text('accent_color').notNull().default('#0055FF'),
   bgColor: text('bg_color'),
   radius: brandRadiusEnum('radius').notNull().default('lg'),
   fontScale: numeric('font_scale', { precision: 3, scale: 2 }).notNull().default('1.00'),

@@ -2,6 +2,7 @@ import { LockKeyhole, Store } from 'lucide-react';
 import { notFound } from 'next/navigation';
 import { AmountEntry } from '@/components/amount-entry';
 import { fetchPublicPaymentPage } from '@/lib/api';
+import { buildBrandCssVariables, normalizeBrand } from '@/lib/brand-theme';
 
 export const dynamic = 'force-dynamic';
 
@@ -15,19 +16,31 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
   }
 
   const page = res.data;
+  const brand = normalizeBrand(page.brand);
+  const brandVars = buildBrandCssVariables(brand);
   return (
     <main
       className="grid min-h-screen min-h-[100svh] place-items-center px-3 py-6 sm:py-10"
       style={{
+        ...brandVars,
         background:
-          'radial-gradient(ellipse at 50% 40%, hsl(var(--primary) / .12), transparent 68%)',
+          'radial-gradient(ellipse at 50% 40%, color-mix(in srgb, var(--brand-accent) 14%, transparent), transparent 68%)',
       }}
     >
-      <section className="w-full min-w-0 max-w-[460px] overflow-hidden rounded-[26px] border bg-card shadow-[0_24px_70px_-20px_rgba(4,36,39,0.28)] dark:shadow-black/40">
-        <header className="relative isolate overflow-hidden bg-gradient-to-br from-[#047962] via-[#086153] to-[#073c3b] px-6 py-6 text-center text-white">
+      <section
+        className="w-full min-w-0 max-w-[460px] overflow-hidden border bg-card shadow-[0_24px_70px_-20px_rgba(7,21,54,0.22)] dark:shadow-black/40"
+        style={{ borderRadius: 'calc(var(--brand-radius, 1rem) * 1.5)' }}
+      >
+        <header
+          className="relative isolate overflow-hidden px-6 py-6 text-center text-white"
+          style={{
+            background:
+              'linear-gradient(135deg, color-mix(in srgb, var(--brand-accent) 92%, #020d36), color-mix(in srgb, var(--brand-accent) 52%, #020d36))',
+          }}
+        >
           <svg
             aria-hidden="true"
-            className="absolute inset-0 -z-10 h-full w-full text-emerald-200/25"
+            className="absolute inset-0 -z-10 h-full w-full text-white/20"
             viewBox="0 0 460 144"
             preserveAspectRatio="none"
             fill="none"
@@ -41,10 +54,18 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
               />
             ))}
           </svg>
-          <div className="mx-auto mb-3 grid size-12 place-items-center rounded-2xl border border-white/25 bg-white/15 shadow-sm">
-            <Store size={25} aria-hidden="true" />
+          <div className="mx-auto mb-3 grid size-12 place-items-center overflow-hidden rounded-2xl border border-white/25 bg-white/15 shadow-sm">
+            {brand.logo_url ? (
+              <img
+                src={brand.logo_url}
+                alt="لوگوی فروشگاه"
+                className="size-full object-contain p-1.5"
+              />
+            ) : (
+              <Store size={25} aria-hidden="true" />
+            )}
           </div>
-          <p className="text-xs text-emerald-100">پرداخت به</p>
+          <p className="text-xs text-white/75">پرداخت به</p>
           <h1 className="mt-1 break-words text-xl font-extrabold">{page.title}</h1>
         </header>
         <div className="px-5 py-5 sm:px-7 sm:py-6">

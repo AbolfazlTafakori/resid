@@ -38,7 +38,7 @@ function getCheckoutOrigin(): string {
 
 export default function MerchantBrandPage() {
   const qc = useQueryClient();
-  const [accentColor, setAccentColor] = React.useState('#047857');
+  const [accentColor, setAccentColor] = React.useState('#0055FF');
   const [bgColor, setBgColor] = React.useState('');
   const [radius, setRadius] = React.useState<'sm' | 'md' | 'lg' | 'full'>('lg');
   const [fontScale, setFontScale] = React.useState('1');
@@ -57,7 +57,7 @@ export default function MerchantBrandPage() {
   React.useEffect(() => {
     const b = brandQuery.data;
     if (!b) return;
-    setAccentColor(b.accent_color || '#047857');
+    setAccentColor(b.accent_color || '#0055FF');
     setBgColor(b.bg_color ?? '');
     setRadius(b.radius);
     setFontScale(String(b.font_scale));
@@ -151,7 +151,9 @@ export default function MerchantBrandPage() {
             ) : (
               <>
                 <div className="space-y-2 rounded-lg border bg-muted/30 p-3.5 text-xs">
-                  <Label htmlFor="mb-logo">لوگوی فروشگاه (PNG / SVG / WebP حداکثر 500 کیلوبایت)</Label>
+                  <Label htmlFor="mb-logo">
+                    لوگوی فروشگاه (PNG / SVG / WebP حداکثر 500 کیلوبایت)
+                  </Label>
                   <div className="flex flex-wrap items-center gap-3 pt-1">
                     {logoUrl && (
                       <img
@@ -162,7 +164,9 @@ export default function MerchantBrandPage() {
                     )}
                     <label className="inline-flex cursor-pointer items-center gap-2 rounded-md border bg-background px-3 py-2 font-medium hover:bg-muted">
                       <Upload className="h-4 w-4" aria-hidden="true" />
-                      <span>{uploadMutation.isPending ? 'در حال بارگذاری...' : 'انتخاب فایل لوگو'}</span>
+                      <span>
+                        {uploadMutation.isPending ? 'در حال بارگذاری...' : 'انتخاب فایل لوگو'}
+                      </span>
                       <input
                         id="mb-logo"
                         type="file"
@@ -332,7 +336,10 @@ export default function MerchantBrandPage() {
           <CardContent className="flex justify-center">
             <div className="w-full max-w-[430px] overflow-hidden rounded-[2rem] border-[6px] border-slate-800/90 bg-background shadow-elevated dark:border-slate-700/80">
               <div className="flex items-center justify-center border-b border-border/60 bg-muted/40 py-2">
-                <span className="h-1.5 w-14 rounded-full bg-muted-foreground/30" aria-hidden="true" />
+                <span
+                  className="h-1.5 w-14 rounded-full bg-muted-foreground/30"
+                  aria-hidden="true"
+                />
               </div>
               <iframe
                 title="پیش‌نمایش صفحه پرداخت"
