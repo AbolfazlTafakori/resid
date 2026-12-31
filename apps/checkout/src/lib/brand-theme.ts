@@ -70,7 +70,7 @@ export function normalizeBrand(brand?: Partial<PublicBrand> | null): PublicBrand
       : 1;
 
   return {
-    accent: sanitizeHexColor(brand?.accent, '#047857'),
+    accent: sanitizeHexColor(brand?.accent, '#0055FF'),
     bg: brand?.bg ? sanitizeHexColor(brand.bg, '') || null : null,
     radius,
     font_scale: fontScale,

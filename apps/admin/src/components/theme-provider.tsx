@@ -11,7 +11,7 @@ interface ThemeSnapshot {
   resolvedTheme: 'light' | 'dark';
 }
 
-let currentSnapshot: ThemeSnapshot = { mode: 'system', resolvedTheme: 'light' };
+let currentSnapshot: ThemeSnapshot = { mode: 'light', resolvedTheme: 'light' };
 const listeners = new Set<() => void>();
 let initialized = false;
 
@@ -37,7 +37,7 @@ function initThemeStore() {
   initialized = true;
   const stored = window.localStorage.getItem(STORAGE_KEY) as ThemeMode | null;
   const mode: ThemeMode =
-    stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'system';
+    stored === 'light' || stored === 'dark' || stored === 'system' ? stored : 'light';
   const resolvedTheme = computeResolved(mode);
   currentSnapshot = { mode, resolvedTheme };
   applyThemeClass(resolvedTheme);
@@ -65,7 +65,7 @@ function getSnapshot(): ThemeSnapshot {
   return currentSnapshot;
 }
 
-const SERVER_SNAPSHOT: ThemeSnapshot = { mode: 'system', resolvedTheme: 'light' };
+const SERVER_SNAPSHOT: ThemeSnapshot = { mode: 'light', resolvedTheme: 'light' };
 function getServerSnapshot(): ThemeSnapshot {
   return SERVER_SNAPSHOT;
 }

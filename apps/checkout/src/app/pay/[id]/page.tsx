@@ -56,7 +56,7 @@ export default async function PaymentPage({ params }: { params: Promise<{ id: st
           <AmountEntry page={page} />
           <div className="mt-5 flex items-center justify-center gap-1.5 text-xs text-muted-foreground">
             <LockKeyhole size={13} aria-hidden="true" />
-            درگاه پرداخت رسید
+            درگاه پرداخت TazhadPAY
           </div>
         </div>
       </section>

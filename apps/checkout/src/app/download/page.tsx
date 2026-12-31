@@ -16,8 +16,8 @@ import { CopyShaButton } from '@/components/download-client';
 export const dynamic = 'force-dynamic';
 
 export const metadata: Metadata = {
-  title: 'دانلود اپلیکیشن اندروید | رسید',
-  description: 'دریافت آخرین نسخه اپلیکیشن رابط پیامک و اعلان بانکی رسید به همراه راهنمای نصب',
+  title: 'دانلود اپلیکیشن اندروید | TazhadPAY',
+  description: 'دریافت آخرین نسخه اپلیکیشن رابط پیامک و اعلان بانکی TazhadPAY به همراه راهنمای نصب',
 };
 
 interface PublicReleaseMeta {
@@ -39,7 +39,7 @@ const STEPS = [
   },
   {
     title: '2. آزادسازی تنظیمات محدود (اندروید 13 و بالاتر)',
-    body: 'اگر دسترسی اعلان یا پیامک غیرفعال بود: به Settings ← Apps ← Resid بروید، آیکون سه نقطه (⋮) بالا را بزنید و گزینه Allow restricted settings را تایید کنید.',
+    body: 'اگر دسترسی اعلان یا پیامک غیرفعال بود: به Settings ← Apps ← TazhadPAY بروید، آیکون سه نقطه (⋮) بالا را بزنید و گزینه Allow restricted settings را تایید کنید.',
   },
   {
     title: '3. اتصال دستگاه با کد 8 رقمی',
@@ -115,7 +115,7 @@ export default async function DownloadPage() {
             </div>
             <div>
               <h1 className="text-xl font-extrabold tracking-tight text-foreground sm:text-2xl">
-                دریافت اپلیکیشن اندروید رسید
+                دریافت اپلیکیشن اندروید TazhadPAY
               </h1>
               <p className="mt-0.5 text-xs text-muted-foreground sm:text-sm">
                 خوانش خودکار پیامک و اعلان بانکی بدون نیاز به ارسال فیش
@@ -201,7 +201,7 @@ export default async function DownloadPage() {
                 {qrDataUrl ? (
                   <img
                     src={qrDataUrl}
-                    alt="کد QR دانلود اپلیکیشن اندروید رسید"
+                    alt="کد QR دانلود اپلیکیشن اندروید TazhadPAY"
                     width={156}
                     height={156}
                     className="h-[156px] w-[156px] rounded-md"

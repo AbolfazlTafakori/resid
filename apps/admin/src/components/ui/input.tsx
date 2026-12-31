@@ -7,7 +7,7 @@ export const Input = React.forwardRef<HTMLInputElement, React.InputHTMLAttribute
     <input
       type={type}
       className={cn(
-        'flex h-10 w-full rounded-xl border border-input bg-background/95 px-3 py-2 text-sm shadow-[0_1px_1px_rgba(7,21,54,0.02)] transition-all placeholder:text-muted-foreground/80 hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-12 w-full rounded-xl border border-input bg-background/95 px-3 py-2 text-sm shadow-[0_1px_1px_rgba(7,21,54,0.02)] transition-all placeholder:text-muted-foreground/80 hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       ref={ref}
@@ -25,7 +25,7 @@ export const Select = React.forwardRef<
     <select
       ref={ref}
       className={cn(
-        'flex h-10 w-full appearance-none rounded-xl border border-input bg-background/95 ps-3 pe-8 py-2 text-xs sm:text-sm font-medium text-foreground shadow-[0_1px_1px_rgba(7,21,54,0.02)] transition-all hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
+        'flex h-12 w-full appearance-none rounded-xl border border-input bg-background/95 ps-3 pe-8 py-2 text-xs sm:text-sm font-medium text-foreground shadow-[0_1px_1px_rgba(7,21,54,0.02)] transition-all hover:border-muted-foreground/40 focus-visible:border-primary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring/25 disabled:cursor-not-allowed disabled:opacity-50',
         className,
       )}
       {...props}

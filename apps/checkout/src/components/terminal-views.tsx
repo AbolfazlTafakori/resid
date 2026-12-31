@@ -67,9 +67,9 @@ export function PaidSuccessCard({
         <div
           className="animate-check-in mx-auto mt-1 flex h-16 w-16 items-center justify-center rounded-full ring-8"
           style={{
-            backgroundColor: 'color-mix(in srgb, var(--brand-accent, #047857) 16%, transparent)',
-            color: 'var(--brand-accent, #047857)',
-            '--tw-ring-color': 'color-mix(in srgb, var(--brand-accent, #047857) 8%, transparent)',
+            backgroundColor: 'color-mix(in srgb, var(--brand-accent, #0055FF) 16%, transparent)',
+            color: 'var(--brand-accent, #0055FF)',
+            '--tw-ring-color': 'color-mix(in srgb, var(--brand-accent, #0055FF) 8%, transparent)',
           } as React.CSSProperties}
         >
           <CheckCircle2 className="h-9 w-9" aria-hidden="true" />

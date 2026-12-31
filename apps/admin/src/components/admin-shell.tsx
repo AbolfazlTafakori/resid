@@ -410,7 +410,7 @@ export function AdminShell({
       <div className="flex h-full flex-col bg-card">
         <div
           className={cn(
-            'flex h-16 shrink-0 items-center border-b border-border/75 px-4',
+            'flex h-[68px] shrink-0 items-center border-b border-border/75 px-5',
             iconOnly ? 'justify-center px-2' : 'justify-between',
           )}
         >
@@ -623,7 +623,7 @@ export function AdminShell({
       <aside
         className={cn(
           'hidden shrink-0 border-e border-border/80 bg-card transition-[width] duration-200 lg:flex lg:flex-col',
-          collapsed ? 'w-[72px]' : 'w-[268px]',
+          collapsed ? 'w-[72px]' : 'w-[264px]',
         )}
       >
         {renderSidebarBody(false)}
@@ -650,7 +650,7 @@ export function AdminShell({
 
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Topbar (Desktop & Responsive Mobile) */}
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-2 border-b border-border/80 bg-card/90 px-3 backdrop-blur-md sm:gap-3 sm:px-5 lg:px-6">
+        <header className="sticky top-0 z-30 flex h-[68px] items-center justify-between gap-2 border-b border-border/80 bg-card/95 px-4 backdrop-blur-md sm:gap-3 sm:px-6 lg:px-7">
           <div className="flex min-w-0 flex-1 items-center gap-2">
             <Button
               ref={mobileMenuBtnRef}
@@ -983,7 +983,7 @@ export function AdminShell({
         <main
           id="main-content"
           tabIndex={-1}
-          className="mx-auto w-full min-w-0 max-w-[1440px] flex-1 p-4 md:p-6 focus:outline-none"
+          className="mx-auto w-full min-w-0 max-w-[1360px] flex-1 p-4 md:p-6 lg:px-7 focus:outline-none"
         >
           <div className="mb-6 flex flex-wrap items-start justify-between gap-4 border-b border-border/70 pb-5">
             <div className="min-w-0">

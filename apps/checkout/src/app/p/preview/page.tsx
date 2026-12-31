@@ -16,7 +16,7 @@ export default async function CheckoutPreviewPage({
 }) {
   const sp = await searchParams;
   const locale = resolveLocale(sp.lang);
-  const accent = sanitizeHexColor(readParam(sp.accent), '#047857');
+  const accent = sanitizeHexColor(readParam(sp.accent), '#0055FF');
   const bg = readParam(sp.bg) ? sanitizeHexColor(readParam(sp.bg), '') || null : null;
   const rawRadius = readParam(sp.radius);
   const radius: BrandRadius =

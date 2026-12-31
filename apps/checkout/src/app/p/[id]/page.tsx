@@ -20,7 +20,7 @@ export async function generateMetadata({
   const res = await fetchPublicPaymentLink(id);
   if (!res.ok) {
     return {
-      title: locale === 'en' ? 'Resid Checkout' : 'پرداخت امن | رسید',
+      title: locale === 'en' ? 'TazhadPAY Checkout' : 'پرداخت امن | TazhadPAY',
       description:
         locale === 'en'
           ? 'Instant card-to-card payment gateway'

@@ -1,4 +1,3 @@
-import { ShieldCheck } from 'lucide-react';
 import Link from 'next/link';
 
 export default function HomePage() {
@@ -9,14 +8,18 @@ export default function HomePage() {
           aria-hidden="true"
           className="pointer-events-none absolute inset-x-0 top-0 h-1 bg-gradient-to-r from-primary/80 via-primary to-emerald-400/70"
         />
-        <div className="mx-auto mt-1 flex h-14 w-14 items-center justify-center rounded-2xl bg-primary/12 text-primary ring-1 ring-primary/20">
-          <ShieldCheck className="h-7 w-7" aria-hidden="true" />
+        <div className="mx-auto mt-1 flex h-14 items-center justify-center">
+          <img
+            src="/brand/tazhadpay-logo.png"
+            alt="لوگوی رسمی TazhadPAY"
+            className="h-12 w-auto object-contain"
+          />
         </div>
         <span className="mt-4 inline-flex items-center rounded-full bg-primary/10 px-2.5 py-0.5 text-[11px] font-semibold text-primary">
-          Resid Checkout Gateway
+          TazhadPAY Checkout Gateway
         </span>
         <h1 className="mt-2.5 text-xl font-extrabold tracking-tight text-foreground">
-          درگاه پرداخت کارت‌به‌کارت رسید
+          درگاه پرداخت کارت‌به‌کارت TazhadPAY
         </h1>
         <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
           برای شروع پرداخت از لینک اختصاصی ارسال‌شده توسط ربات یا فروشگاه استفاده کنید.

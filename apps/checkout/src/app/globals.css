@@ -8,7 +8,7 @@
     --foreground: 222 47% 11%;
     --card: 0 0% 100%;
     --card-foreground: 222 47% 11%;
-    --primary: 160 84% 28%;
+    --primary: 220 100% 50%;
     --primary-foreground: 0 0% 100%;
     --warning: 32 95% 40%;
     --warning-foreground: 0 0% 100%;
@@ -18,28 +18,8 @@
     --muted-foreground: 215 16% 44%;
     --border: 214 24% 89%;
     --input: 214 24% 86%;
-    --ring: 160 84% 30%;
-    color-scheme: light dark;
-  }
-
-  @media (prefers-color-scheme: dark) {
-    :root {
-      --background: 222 36% 7%;
-      --foreground: 210 38% 96%;
-      --card: 222 28% 12%;
-      --card-foreground: 210 38% 96%;
-      --primary: 158 72% 42%;
-      --primary-foreground: 222 47% 7%;
-      --warning: 38 92% 54%;
-      --warning-foreground: 222 47% 7%;
-      --destructive: 0 78% 60%;
-      --destructive-foreground: 0 0% 100%;
-      --muted: 220 24% 16%;
-      --muted-foreground: 215 18% 72%;
-      --border: 218 22% 20%;
-      --input: 218 22% 24%;
-      --ring: 158 72% 42%;
-    }
+    --ring: 220 100% 50%;
+    color-scheme: light;
   }
 
   * {
@@ -60,12 +40,12 @@
   background-image:
     radial-gradient(
       ellipse 75% 45% at 50% -5%,
-      color-mix(in srgb, var(--brand-accent, #059669) 13%, transparent),
+      color-mix(in srgb, var(--brand-accent, #0055FF) 13%, transparent),
       transparent 70%
     ),
     radial-gradient(
       circle at 12% 85%,
-      color-mix(in srgb, var(--brand-accent, #059669) 6%, transparent),
+      color-mix(in srgb, var(--brand-accent, #0055FF) 6%, transparent),
       transparent 55%
     );
 }

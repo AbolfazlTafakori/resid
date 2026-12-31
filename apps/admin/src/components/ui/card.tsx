@@ -3,7 +3,7 @@ import * as React from 'react';
 import { cn } from '@/lib/format';
 
 const cardVariants = cva(
-  'rounded-xl border border-border/80 bg-card text-card-foreground shadow-card transition-all duration-200',
+  'rounded-2xl border border-border/80 bg-card text-card-foreground shadow-card transition-all duration-200',
   {
     variants: {
       variant: {

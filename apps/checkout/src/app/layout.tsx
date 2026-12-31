@@ -12,8 +12,12 @@ const vazirmatn = localFont({
 });
 
 export const metadata: Metadata = {
-  title: 'پرداخت امن کارت‌به‌کارت | رسید',
-  description: 'تأیید خودکار واریز کارت‌به‌کارت بدون نیاز به ارسال فیش',
+  title: 'TazhadPAY | پرداخت امن',
+  description: 'پرداخت امن و تأیید خودکار تراکنش در TazhadPAY',
+  icons: {
+    icon: '/brand/tazhadpay-favicon.png',
+    apple: '/brand/tazhadpay-emblem.png',
+  },
 };
 
 export const viewport: Viewport = {

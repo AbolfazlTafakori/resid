@@ -82,9 +82,9 @@ function MerchantLogoMark({
       className={`relative flex shrink-0 items-center justify-center border shadow-sm ${dimClass}`}
       style={{
         background:
-          'linear-gradient(135deg, color-mix(in srgb, var(--brand-accent, #059669) 18%, #ffffff) 0%, color-mix(in srgb, var(--brand-accent, #059669) 8%, #f8fafc) 100%)',
-        borderColor: 'color-mix(in srgb, var(--brand-accent, #059669) 30%, transparent)',
-        color: 'var(--brand-accent, #059669)',
+          'linear-gradient(135deg, color-mix(in srgb, var(--brand-accent, #0055FF) 18%, #ffffff) 0%, color-mix(in srgb, var(--brand-accent, #0055FF) 8%, #f8fafc) 100%)',
+        borderColor: 'color-mix(in srgb, var(--brand-accent, #0055FF) 30%, transparent)',
+        color: 'var(--brand-accent, #0055FF)',
         borderRadius: 'var(--brand-radius, 0.9rem)',
       }}
     >
@@ -382,7 +382,7 @@ export function CheckoutView({
                         className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold"
                         style={{
                           backgroundColor:
-                            'color-mix(in srgb, var(--brand-accent, #059669) 14%, transparent)',
+                            'color-mix(in srgb, var(--brand-accent, #0055FF) 14%, transparent)',
                           color: 'var(--brand-accent, hsl(var(--primary)))',
                         }}
                       >

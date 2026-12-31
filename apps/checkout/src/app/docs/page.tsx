@@ -57,7 +57,7 @@ export default async function CheckoutDocsPage() {
       <div className="mb-6 flex flex-wrap items-center justify-between gap-3 border-b pb-4">
         <div>
           <h1 className="text-2xl font-bold text-foreground">
-            {spec?.info?.title ?? 'Resid Payment Gateway API'}
+            {spec?.info?.title ?? 'TazhadPAY Payment Gateway API'}
           </h1>
           <p className="mt-1 text-muted-foreground">
             {spec?.info?.description ?? 'Card-to-card payment links, webhooks, and status polling'}
@@ -128,7 +128,7 @@ export default async function CheckoutDocsPage() {
 
       <footer className="mt-8 border-t pt-4 text-xs text-muted-foreground">
         <Link href="/" className="hover:underline">
-          Resid Checkout Home
+          TazhadPAY Checkout Home
         </Link>
       </footer>
     </main>
